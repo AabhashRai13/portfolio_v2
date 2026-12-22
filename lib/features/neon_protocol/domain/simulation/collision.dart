@@ -1,0 +1,54 @@
+import 'dart:math' as math;
+
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:vector_math/vector_math.dart';
+
+// Positions are 32-bit, so a body resting on a wall can round to inside it.
+const double _contactSlop = 1e-4;
+
+/// [radius] must stay below half a cell.
+Vector2 moveCircle(
+  LevelGrid grid,
+  Vector2 position,
+  Vector2 delta, {
+  double radius = 0.25,
+}) {
+  final steps = math.max(1, (delta.length / radius).ceil());
+  final step = delta / steps.toDouble();
+  final end = position.clone();
+  for (var i = 0; i < steps; i++) {
+    end.x = _slide(end.x, step.x, end.y, radius, grid.blocks);
+    end.y = _slide(
+      end.y,
+      step.y,
+      end.x,
+      radius,
+      (y, x) => grid.blocks(x, y),
+    );
+  }
+  return end;
+}
+
+double _slide(
+  double from,
+  double step,
+  double across,
+  double radius,
+  bool Function(int along, int across) blocks,
+) {
+  if (step == 0) return from;
+  final direction = step.sign.toInt();
+  var to = from + step;
+  final ahead = (to + direction * radius).floor();
+  final nearEdge = direction > 0 ? ahead : ahead + 1;
+  final last = (across + radius).floor();
+  for (var lane = (across - radius).floor(); lane <= last; lane++) {
+    if (!blocks(ahead, lane)) continue;
+    final gap = across - across.clamp(lane, lane + 1);
+    if (gap.abs() >= radius - _contactSlop) continue;
+    final contact =
+        nearEdge - direction * math.sqrt(radius * radius - gap * gap);
+    to = direction > 0 ? math.min(to, contact) : math.max(to, contact);
+  }
+  return to;
+}

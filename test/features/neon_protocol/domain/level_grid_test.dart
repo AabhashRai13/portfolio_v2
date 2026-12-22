@@ -3,7 +3,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.da
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:vector_math/vector_math.dart';
 
-const room = ['#####', '#P..#', '#...#', '#..cN', '#####'];
+import '../helpers/test_levels.dart';
 
 void main() {
   test('parses tiles and spawns', () {
