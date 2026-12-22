@@ -53,6 +53,9 @@ dependencies:
   markdown: ^7.3.0
   dartz: ^0.10.1
   cloud_functions: ^6.3.2
+  flame: ^1.38.2
+  flame_audio: ^2.12.2
+  vector_math: ^2.4.4
 
 
 

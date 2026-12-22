@@ -1,0 +1,87 @@
+import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// Mutable so that one instance serves every ray of a frame.
+class RayHit {
+  double distance = 0;
+  double textureU = 0;
+  TileType tile = TileType.floor;
+  int cellX = 0;
+  int cellY = 0;
+  bool crossedVertical = false;
+}
+
+/// [RayHit.distance] counts lengths of the direction vector rather than world
+/// units, so casting along `forward + right * k` gives fish-eye free depths.
+bool castRay(
+  LevelGrid grid,
+  double x,
+  double y,
+  double dirX,
+  double dirY,
+  RayHit out, {
+  double maxDistance = 24,
+}) {
+  var cellX = x.floor();
+  var cellY = y.floor();
+  final stepX = dirX < 0 ? -1 : 1;
+  final stepY = dirY < 0 ? -1 : 1;
+  final deltaX = dirX == 0 ? double.infinity : 1 / dirX.abs();
+  final deltaY = dirY == 0 ? double.infinity : 1 / dirY.abs();
+  var nextX = dirX == 0
+      ? double.infinity
+      : (dirX < 0 ? x - cellX : cellX + 1 - x) * deltaX;
+  var nextY = dirY == 0
+      ? double.infinity
+      : (dirY < 0 ? y - cellY : cellY + 1 - y) * deltaY;
+
+  while (true) {
+    final crossedVertical = nextX < nextY;
+    var distance = crossedVertical ? nextX : nextY;
+    if (distance > maxDistance || distance == double.infinity) return false;
+    if (crossedVertical) {
+      cellX += stepX;
+      nextX += deltaX;
+    } else {
+      cellY += stepY;
+      nextY += deltaY;
+    }
+
+    final tile = grid.tileAt(cellX, cellY);
+    final isDoor = tile == TileType.door;
+    if (!isDoor && !tile.isWall) continue;
+    if (isDoor) distance += (crossedVertical ? deltaX : deltaY) / 2;
+
+    final along = crossedVertical ? y + dirY * distance : x + dirX * distance;
+    var textureU = along - along.floorToDouble();
+    if (isDoor) {
+      final openness = grid.doorAt(cellX, cellY)!.openness;
+      final leftCell = along.floor() != (crossedVertical ? cellY : cellX);
+      if (leftCell || textureU < openness) continue;
+      textureU -= openness;
+    }
+    if (distance > maxDistance) return false;
+
+    out
+      ..distance = distance
+      ..textureU = textureU
+      ..tile = tile
+      ..cellX = cellX
+      ..cellY = cellY
+      ..crossedVertical = crossedVertical;
+    return true;
+  }
+}
+
+final _sightHit = RayHit();
+
+bool hasLineOfSight(LevelGrid grid, Vector2 from, Vector2 to) => !castRay(
+  grid,
+  from.x,
+  from.y,
+  to.x - from.x,
+  to.y - from.y,
+  _sightHit,
+  maxDistance: 1,
+);
