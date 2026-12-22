@@ -146,7 +146,7 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
     if (event.kind != PointerDeviceKind.mouse) _isTouched.value = true;
     if (_focusNode.hasPrimaryFocus) {
       _input.onPointerDown(event);
-    } else if (_controller.screen == GameScreen.playing) {
+    } else if (!_focusNode.hasFocus) {
       _focusNode.requestFocus();
     }
   }

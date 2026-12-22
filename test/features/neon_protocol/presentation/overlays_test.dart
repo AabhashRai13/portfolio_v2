@@ -2,15 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/weapon_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/game_hud.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
 
 import '../../../helpers/site_test_harness.dart';
@@ -19,8 +24,13 @@ import '../helpers/loaded_game.dart';
 import '../helpers/test_levels.dart';
 import '../helpers/test_session.dart';
 
+const _resultGuard = Duration(milliseconds: 600);
 const _sizes = [Size(375, 400), Size(768, 432), Size(1080, 608)];
 final _onDesktop = TargetPlatformVariant.only(TargetPlatform.macOS);
+const _onPhoneAndDesktop = TargetPlatformVariant({
+  TargetPlatform.android,
+  TargetPlatform.macOS,
+});
 
 final LevelDefinition _doorAhead = levelOf(['######', '#PDcX#', '######']);
 
@@ -173,6 +183,7 @@ void main() {
       expect(find.text('${controller.world!.score}'), findsOneWidget);
       expect(find.text('2:06'), findsOneWidget);
 
+      await tester.pump(_resultGuard);
       await choose(tester, 'Next level');
       expect(controller.levelIndex, 1);
       expect(controller.screen, GameScreen.playing);
@@ -185,6 +196,7 @@ void main() {
       await tester.pump();
       expect(find.text('You made it out'), findsOneWidget);
       expect(find.text('Next level'), findsNothing);
+      await tester.pump(_resultGuard);
       await choose(tester, 'Quit to menu');
       expect(find.text('Neon Protocol'), findsOneWidget);
     });
@@ -197,9 +209,51 @@ void main() {
       await tester.pump();
       expect(find.text('Unit lost'), findsOneWidget);
       expect(find.text('340'), findsOneWidget);
+      await tester.pump(_resultGuard);
       await choose(tester, 'Try again');
       expect(controller.screen, GameScreen.playing);
     });
+
+    for (final MapEntry(key: action, value: (levels, end)) in {
+      'Try again': (2, loseLevel),
+      'Next level': (2, winLevel),
+      'Play again': (1, winLevel),
+    }.entries) {
+      testWidgets('"$action" ignores a shot fired as the level ends', (
+        tester,
+      ) async {
+        await show(tester, levels: List.filled(levels, quickLevel));
+        controller.startNewGame();
+        end(controller);
+        await tester.pump();
+        await tester.pump();
+        final result = controller.screen;
+        expect(focusedLabel(), action);
+
+        await choose(tester, action);
+        expect(controller.screen, result);
+        for (final key in [
+          LogicalKeyboardKey.enter,
+          LogicalKeyboardKey.numpadEnter,
+          LogicalKeyboardKey.space,
+        ]) {
+          await press(tester, key);
+          expect(controller.screen, result, reason: key.keyLabel);
+        }
+
+        await tester.pump(_resultGuard - const Duration(milliseconds: 10));
+        final lateShot = await tester.startGesture(
+          tester.getCenter(find.text(action)),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+        await lateShot.up();
+        expect(controller.screen, result);
+
+        await press(tester, LogicalKeyboardKey.enter);
+        expect(controller.screen, GameScreen.playing);
+      });
+    }
   });
 
   group('high scores', () {
@@ -235,6 +289,7 @@ void main() {
         loseLevel(controller);
       }
       await tester.pump();
+      await tester.pump(_resultGuard);
       await choose(tester, 'High scores');
       final day = sessionTime.toLocal().day;
       expect(find.text('$day Dec 2026'), findsNWidgets(2));
@@ -242,6 +297,11 @@ void main() {
       expect(
         tester.getCenter(mark()).dy,
         tester.getCenter(find.text('340')).dy,
+      );
+      final rows = tester.widget<Table>(find.byType(Table)).children;
+      expect(
+        [for (final row in rows) (row.decoration as BoxDecoration?)?.color],
+        [null, null, NeonPalette.ceramic],
       );
 
       controller
@@ -266,6 +326,43 @@ void main() {
       expect(find.text('Reloading'), findsOneWidget);
       expect(find.text('Pulse Blaster'), findsOneWidget);
     });
+
+    for (final (name, size, isTouched) in [
+      ('on a desktop', const Size(1080, 608), false),
+      ('on a narrow desktop', const Size(375, 400), false),
+      ('on a phone', const Size(375, 400), true),
+    ]) {
+      testWidgets('keeps the weapon panel the same size $name', (tester) async {
+        setViewSize(tester, size);
+        final hud = ValueNotifier<HudState?>(null);
+        final touched = ValueNotifier(isTouched);
+        addTearDown(hud.dispose);
+        addTearDown(touched.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: GameHud(hud: hud, isTouched: touched),
+            ),
+          ),
+        );
+
+        final panelSizes = <Size>{};
+        for (final weapon in WeaponType.values) {
+          for (final isReloading in [false, true]) {
+            hud.value = _fullyLoaded(weapon, isReloading: isReloading);
+            await tester.pump();
+            final ammo = isReloading
+                ? 'Reloading'
+                : '${weapon.clipSize} / ${weapon.maxReserve ?? '∞'}';
+            for (final text in [weapon.label, ammo]) {
+              expect(_isOnOneLine(tester, text), isTrue, reason: text);
+            }
+            panelSizes.add(_plateAround(tester, weapon.label).size);
+          }
+        }
+        expect(panelSizes, hasLength(1));
+      });
+    }
 
     testWidgets('tells a screen reader the health and shield', (tester) async {
       await show(tester);
@@ -424,6 +521,39 @@ void main() {
       expect(controller.screen, GameScreen.paused);
     });
 
+    for (final key in [
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.numpadEnter,
+      LogicalKeyboardKey.space,
+    ]) {
+      testWidgets('holding ${key.keyLabel} activates only once', (
+        tester,
+      ) async {
+        await show(tester);
+        controller
+          ..startNewGame()
+          ..pause();
+        await tester.pump();
+        await tester.pump();
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        for (var i = 0; i < 4; i++) {
+          await press(tester, LogicalKeyboardKey.arrowDown);
+        }
+        expect(focusedLabel(), 'Quit to menu');
+
+        await tester.sendKeyDownEvent(key);
+        await tester.pump();
+        await tester.pump();
+        expect(controller.screen, GameScreen.mainMenu);
+        expect(focusedLabel(), 'Play');
+        expect(await tester.sendKeyRepeatEvent(key), isTrue);
+        expect(controller.screen, GameScreen.mainMenu);
+        await tester.sendKeyUpEvent(key);
+        await press(tester, key);
+        expect(controller.screen, GameScreen.playing);
+      });
+    }
+
     testWidgets('game keys do nothing in a menu', (tester) async {
       await show(tester);
       controller
@@ -490,6 +620,84 @@ void main() {
       }
       expect(seen, ['Play', 'Controls', 'Settings', 'High scores', 'A link']);
       expect(focusedLabel(), 'Play');
+    });
+
+    group('with the focus on a link, pressing the menu', () {
+      Future<void> pauseWithTab(WidgetTester tester) async {
+        await show(
+          tester,
+          around: (game) => Column(
+            children: [
+              TextButton(onPressed: () {}, child: const Text('A link')),
+              Expanded(child: game),
+            ],
+          ),
+        );
+        controller.startNewGame();
+        await tester.pump();
+        await press(tester, LogicalKeyboardKey.tab);
+        expect(controller.screen, GameScreen.paused);
+        expect(focusedLabel(), 'A link');
+      }
+
+      Future<TestGesture> pressAt(WidgetTester tester, Offset position) async {
+        final mouse = await tester.startGesture(
+          position,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await tester.pump();
+        return mouse;
+      }
+
+      testWidgets('works a button and brings the keys along', (tester) async {
+        await pauseWithTab(tester);
+        final mouse = await pressAt(
+          tester,
+          tester.getCenter(find.text('Settings')),
+        );
+        await mouse.up();
+        await tester.pump();
+        await tester.pump();
+        expect(controller.screen, GameScreen.settings);
+        expect(focusedLabel(), 'Back');
+        await press(tester, LogicalKeyboardKey.escape);
+        expect(controller.screen, GameScreen.paused);
+      });
+
+      testWidgets('resumes and keeps playing', (tester) async {
+        await pauseWithTab(tester);
+        await choose(tester, 'Resume');
+        expect(controller.screen, GameScreen.playing);
+        expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyR), isTrue);
+      });
+
+      testWidgets('drags a slider and brings the keys along', (tester) async {
+        await pauseWithTab(tester);
+        controller.open(GameScreen.settings);
+        await tester.pump();
+        await tester.pump();
+        expect(focusedLabel(), 'A link');
+        final mouse = await pressAt(
+          tester,
+          tester.getCenter(find.byType(Slider).at(1)),
+        );
+        await mouse.moveBy(const Offset(-500, 0));
+        await tester.pump();
+        await mouse.up();
+        await tester.pump();
+        expect(controller.settings.volume, 0);
+        await press(tester, LogicalKeyboardKey.escape);
+        expect(controller.screen, GameScreen.paused);
+      });
+
+      testWidgets('beside its controls focuses the first', (tester) async {
+        await pauseWithTab(tester);
+        final mouse = await pressAt(tester, const Offset(40, 300));
+        await mouse.up();
+        expect(controller.screen, GameScreen.paused);
+        expect(focusedLabel(), 'Resume');
+      });
     });
 
     testWidgets('coming back from another page shows the pause menu', (
@@ -594,6 +802,26 @@ void main() {
     }, variant: _onDesktop);
   });
 
+  testWidgets('keys are drawn in ceramic, leaving cyan to the main action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Row(
+          children: [
+            KeyCap('E'),
+            KeyCap.icon(Icons.abc, label: 'Use'),
+          ],
+        ),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('E')).style!.color,
+      NeonPalette.ceramic,
+    );
+    expect(tester.widget<Icon>(find.byType(Icon)).color, NeonPalette.ceramic);
+  });
+
   final screens = <String, void Function(NeonProtocolController)>{
     'main menu': (_) {},
     'controls': (controller) => controller.open(GameScreen.controls),
@@ -632,7 +860,7 @@ void main() {
         await tester.pump();
         expect(find.byType(OverlayFrame), findsOneWidget);
         expect(tester.takeException(), isNull);
-      });
+      }, variant: _onPhoneAndDesktop);
     }
   }
 }
@@ -646,6 +874,27 @@ const _touchLabels = [
   'Use',
   'Pause',
 ];
+
+HudState _fullyLoaded(WeaponType weapon, {required bool isReloading}) =>
+    HudState(
+      health: 100,
+      shield: 50,
+      clip: weapon.clipSize,
+      reserve: weapon.maxReserve,
+      weapon: weapon,
+      isReloading: isReloading,
+      score: 0,
+      objective: 'Reach the exit',
+      interaction: null,
+    );
+
+bool _isOnOneLine(WidgetTester tester, String text) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: find.text(text), matching: find.byType(RichText)),
+  );
+  return paragraph.getMaxIntrinsicWidth(double.infinity) <=
+      paragraph.size.width;
+}
 
 Rect _plateAround(WidgetTester tester, String text) => tester.getRect(
   find.ancestor(of: find.text(text), matching: find.byType(DecoratedBox)).first,

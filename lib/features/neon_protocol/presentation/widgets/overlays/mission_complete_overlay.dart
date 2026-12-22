@@ -18,6 +18,7 @@ class MissionCompleteOverlay extends StatelessWidget {
     return OverlayFrame(
       controller: controller,
       title: hasEscaped ? 'You made it out' : 'Mission completed',
+      ignoresFirstPresses: true,
       children: [
         if (controller.world case final world?) ...[
           Text(

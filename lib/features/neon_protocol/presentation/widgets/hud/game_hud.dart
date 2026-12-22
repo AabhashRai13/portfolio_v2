@@ -215,7 +215,7 @@ class _Status extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Plate(
     child: SizedBox(
-      width: isSmall ? 80 : 168,
+      width: isSmall ? 88 : 168,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

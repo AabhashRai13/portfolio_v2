@@ -50,7 +50,7 @@ class HighScoresOverlay extends StatelessWidget {
     final color = isLastRun ? NeonPalette.recess : NeonPalette.white;
     return TableRow(
       decoration: BoxDecoration(
-        color: isLastRun ? NeonPalette.cyanCore : null,
+        color: isLastRun ? NeonPalette.ceramic : null,
         border: Border(
           top: BorderSide(color: NeonPalette.steel.withValues(alpha: 0.4)),
         ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
@@ -14,6 +16,7 @@ class OverlayFrame extends StatefulWidget {
     this.titleColor = NeonPalette.white,
     this.titleSize = 44,
     this.width = 400,
+    this.ignoresFirstPresses = false,
     super.key,
   });
 
@@ -22,6 +25,9 @@ class OverlayFrame extends StatefulWidget {
   final Color titleColor;
   final double titleSize;
   final double width;
+
+  /// Keeps a shot fired as the level ends from pressing a button.
+  final bool ignoresFirstPresses;
   final List<Widget> children;
 
   @override
@@ -30,8 +36,16 @@ class OverlayFrame extends StatefulWidget {
 
 class _OverlayFrameState extends State<OverlayFrame> {
   static const double _scrollStep = 80;
+  static const Duration _ignoredTime = Duration(milliseconds: 600);
 
-  static const Map<ShortcutActivator, Intent> _keys = {
+  // On the web, Flutter lets Enter press buttons but no other controls.
+  static const List<LogicalKeyboardKey> _activationKeys = [
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  ];
+
+  static const Map<ShortcutActivator, Intent> _arrowKeys = {
     SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
       TraversalDirection.up,
     ),
@@ -44,10 +58,6 @@ class _OverlayFrameState extends State<OverlayFrame> {
     SingleActivator(LogicalKeyboardKey.arrowRight): DirectionalFocusIntent(
       TraversalDirection.right,
     ),
-    // On the web, Flutter lets Enter press buttons but no other controls.
-    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-    SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
-    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
   };
 
   final FocusNode _panel = FocusNode(
@@ -57,13 +67,26 @@ class _OverlayFrameState extends State<OverlayFrame> {
   );
   final ScrollController _scroll = ScrollController();
   FocusScopeNode? _gameScope;
+  late bool _isIgnoringPresses = widget.ignoresFirstPresses;
+  Timer? _ignoring;
 
   GameScreen get _screen => widget.controller.screen;
+
+  Map<ShortcutActivator, Intent> get _keys => {
+    ..._arrowKeys,
+    for (final key in _activationKeys) ...{
+      if (!_isIgnoringPresses)
+        SingleActivator(key, includeRepeats: false): const ActivateIntent(),
+      // Left alone, repeats would reach the app's own shortcuts and activate.
+      SingleActivator(key): const DoNothingIntent(),
+    },
+  };
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeFocus());
+    if (_isIgnoringPresses) _ignoring = Timer(_ignoredTime, _acceptPresses);
   }
 
   @override
@@ -78,11 +101,14 @@ class _OverlayFrameState extends State<OverlayFrame> {
 
   @override
   void dispose() {
+    _ignoring?.cancel();
     _gameScope?.removeListener(_takeFocus);
     _panel.dispose();
     _scroll.dispose();
     super.dispose();
   }
+
+  void _acceptPresses() => setState(() => _isIgnoringPresses = false);
 
   /// Focuses the first control once the game has the focus, and never takes it
   /// from the rest of the page.
@@ -129,7 +155,13 @@ class _OverlayFrameState extends State<OverlayFrame> {
           data: MediaQuery.of(
             context,
           ).copyWith(navigationMode: NavigationMode.directional),
-          child: Focus(focusNode: _panel, child: _overGame()),
+          child: Focus(
+            focusNode: _panel,
+            child: AbsorbPointer(
+              absorbing: _isIgnoringPresses,
+              child: _overGame(),
+            ),
+          ),
         ),
       ),
     ),

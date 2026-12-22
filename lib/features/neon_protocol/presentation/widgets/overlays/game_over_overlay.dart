@@ -16,6 +16,7 @@ class GameOverOverlay extends StatelessWidget {
     title: 'Unit lost',
     titleColor: NeonPalette.red,
     width: 320,
+    ignoresFirstPresses: true,
     children: [
       if (controller.world case final world?) RunResult(world),
       const SizedBox(height: 16),

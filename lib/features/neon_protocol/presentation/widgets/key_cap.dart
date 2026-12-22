@@ -32,12 +32,12 @@ class KeyCap extends StatelessWidget {
           child: icon == null
               ? Text(
                   label,
-                  style: SiteText.tagline(NeonPalette.cyanCore, size: 15),
+                  style: SiteText.tagline(NeonPalette.ceramic, size: 15),
                 )
               : Icon(
                   icon,
                   size: 16,
-                  color: NeonPalette.cyanCore,
+                  color: NeonPalette.ceramic,
                   semanticLabel: label,
                 ),
         ),
