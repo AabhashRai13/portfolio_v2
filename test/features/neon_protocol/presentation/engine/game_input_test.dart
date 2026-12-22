@@ -19,6 +19,7 @@ void main() {
   late NeonProtocolController controller;
   late FakePointerLock lock;
   late GameInput input;
+  late DateTime now;
 
   PlayerIntent intent() => controller.intent;
 
@@ -29,7 +30,12 @@ void main() {
   setUp(() {
     controller = sessionOf([levelOf(openField)]);
     lock = FakePointerLock();
-    input = GameInput(controller: controller, pointerLock: lock);
+    now = sessionTime;
+    input = GameInput(
+      controller: controller,
+      pointerLock: lock,
+      clock: () => now,
+    );
   });
 
   tearDown(() {
@@ -222,12 +228,90 @@ void main() {
 
       input.onPointerDown(press(pointer: 2));
       expect(intent().fire, isTrue);
-      expect(lock.requests, 1, reason: 'no retry until the next resume');
+    });
+
+    testWidgets('a refused lock is asked for once more, 2 seconds later', (
+      tester,
+    ) async {
+      var pointer = 0;
+      Future<int> requestsAfterClick({required int milliseconds}) async {
+        now = now.add(Duration(milliseconds: milliseconds));
+        pointer++;
+        input
+          ..onPointerDown(press(pointer: pointer))
+          ..onPointerUp(lift(pointer: pointer));
+        await tester.pump();
+        return lock.requests;
+      }
+
+      controller.startNewGame();
+      expect(await requestsAfterClick(milliseconds: 0), 1);
+      expect(await requestsAfterClick(milliseconds: 1999), 1);
+      expect(await requestsAfterClick(milliseconds: 1), 2);
+      expect(await requestsAfterClick(milliseconds: 60000), 2);
+
       controller
         ..pause()
         ..resume();
-      input.onPointerDown(press(pointer: 3));
-      expect(lock.requests, 2);
+      expect(await requestsAfterClick(milliseconds: 0), 3);
+      expect(await requestsAfterClick(milliseconds: 2000), 4);
+      expect(await requestsAfterClick(milliseconds: 60000), 4);
+    });
+
+    testWidgets('the click that takes the lock ends without Flutter hearing', (
+      tester,
+    ) async {
+      controller.startNewGame();
+      lock.grants = true;
+      input.onPointerDown(press());
+      await tester.pump();
+      expect(lock.isLocked, isTrue);
+      input.afterStep();
+      expect(intent().fire, isTrue, reason: 'the button is still down');
+
+      lock.releaseMouse();
+      expect(intent().fire, isFalse);
+      controller.pause();
+      expect(lock.isLocked, isFalse);
+      controller.resume();
+      input.onPointerMove(drag(100));
+      expect(intent().turn, 0);
+    });
+
+    testWidgets('a click can end before its lock is reported', (tester) async {
+      controller.startNewGame();
+      lock.answer = Completer();
+      input.onPointerDown(press());
+      lock.releaseMouse();
+      lock.answer!.complete(true);
+      await tester.pump();
+      expect(lock.isLocked, isTrue);
+      input.afterStep();
+      expect(intent().fire, isFalse);
+
+      lock.pressMouse();
+      expect(intent().fire, isTrue);
+    });
+
+    testWidgets('letting go of the mouse leaves a looking finger alone', (
+      tester,
+    ) async {
+      const touch = PointerDeviceKind.touch;
+      controller.startNewGame();
+      input
+        ..onPointerDown(press(kind: touch))
+        ..onPointerDown(press(pointer: 2));
+      lock.releaseMouse();
+      input.onPointerMove(drag(100, kind: touch));
+      expect(intent().turn, closeTo(0.25, 1e-9));
+    });
+
+    testWidgets('a mouse let go no longer looks', (tester) async {
+      controller.startNewGame();
+      input.onPointerDown(press());
+      lock.releaseMouse();
+      input.onPointerMove(drag(100));
+      expect(intent().turn, 0);
     });
 
     testWidgets('a locked mouse looks and fires', (tester) async {
@@ -241,9 +325,9 @@ void main() {
 
       input
         ..onPointerMove(drag(50))
-        ..onPointerUp(lift())
         ..afterStep();
       expect(intent().turn, 0, reason: 'Flutter has no useful delta now');
+      lock.releaseMouse();
       expect(intent().fire, isFalse);
 
       lock.moveMouse(-40);

@@ -28,12 +28,12 @@ PointerLock createPointerLock() => _BrowserPointerLock();
 
 class _BrowserPointerLock implements PointerLock {
   _BrowserPointerLock() {
-    for (final MapEntry(key: type, value: listener) in _listeners.entries) {
-      _document.addEventListener(type, listener);
-    }
+    _listen(_lockListeners);
+    _listen(_mouseListeners);
   }
 
   static const int _leftButton = 0;
+  static const Duration _longestWait = Duration(seconds: 5);
 
   final StreamController<double> _movement = StreamController.broadcast(
     sync: true,
@@ -46,9 +46,13 @@ class _BrowserPointerLock implements PointerLock {
   );
   final StreamController<void> _answers = StreamController.broadcast();
 
-  late final Map<String, JSFunction> _listeners = {
+  Future<bool>? _lastRequest;
+
+  late final Map<String, JSFunction> _lockListeners = {
     'pointerlockchange': _onChange.toJS,
     'pointerlockerror': _onError.toJS,
+  };
+  late final Map<String, JSFunction> _mouseListeners = {
     'mousemove': _onMouseMove.toJS,
     'mousedown': _onMouseDown.toJS,
     'mouseup': _onMouseUp.toJS,
@@ -58,11 +62,14 @@ class _BrowserPointerLock implements PointerLock {
   bool get isLocked => _document.pointerLockElement != null;
 
   @override
-  Future<bool> request() async {
+  Future<bool> request() => _lastRequest = _ask();
+
+  Future<bool> _ask() async {
     try {
       final promise = _document.documentElement.requestPointerLock();
       // Older Safari versions return nothing and only send an event.
-      await (promise?.toDart ?? _answers.stream.first);
+      final answer = promise?.toDart ?? _answers.stream.first;
+      await answer.timeout(_longestWait);
       return isLocked;
     } on Object {
       return false;
@@ -85,13 +92,33 @@ class _BrowserPointerLock implements PointerLock {
 
   @override
   void dispose() {
-    for (final MapEntry(key: type, value: listener) in _listeners.entries) {
-      _document.removeEventListener(type, listener);
-    }
+    _stopListening(_mouseListeners);
     unawaited(_movement.close());
     unawaited(_presses.close());
-    unawaited(_changes.close());
-    unawaited(_answers.close());
+    unawaited(_giveBackLastLock());
+  }
+
+  /// A lock asked for just before the game was left can still be granted.
+  Future<void> _giveBackLastLock() async {
+    if (_lastRequest case final request?) {
+      await request;
+      release();
+    }
+    _stopListening(_lockListeners);
+    await _changes.close();
+    await _answers.close();
+  }
+
+  static void _listen(Map<String, JSFunction> listeners) {
+    for (final MapEntry(key: type, value: listener) in listeners.entries) {
+      _document.addEventListener(type, listener);
+    }
+  }
+
+  static void _stopListening(Map<String, JSFunction> listeners) {
+    for (final MapEntry(key: type, value: listener) in listeners.entries) {
+      _document.removeEventListener(type, listener);
+    }
   }
 
   void _onChange(JSObject _) {
@@ -113,6 +140,6 @@ class _BrowserPointerLock implements PointerLock {
   }
 
   void _onMouseUp(_MouseEvent event) {
-    if (isLocked && event.button == _leftButton) _presses.add(false);
+    if (event.button == _leftButton) _presses.add(false);
   }
 }

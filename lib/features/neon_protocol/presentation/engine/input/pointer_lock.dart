@@ -2,8 +2,8 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/po
     if (dart.library.js_interop) 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock_web.dart';
 
 /// The browser's pointer lock, which hides the mouse and reports its movement
-/// without end. While locked, Flutter hears of no presses and no movement, so
-/// both come from here.
+/// without end. While locked, Flutter misses presses, gets no useful movement
+/// and may miss a release, so all three come from here.
 abstract interface class PointerLock {
   factory PointerLock() => createPointerLock();
 
@@ -17,7 +17,8 @@ abstract interface class PointerLock {
   /// In pixels, to the right.
   Stream<double> get horizontalMovement;
 
-  /// The left button going down (true) and up (false).
+  /// The left button going down (true) while locked, and up (false) at any
+  /// time, as a click can end before its lock is reported.
   Stream<bool> get presses;
 
   /// Whether the pointer is now locked. The browser may end the lock itself.

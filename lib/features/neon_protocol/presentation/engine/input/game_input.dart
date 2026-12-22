@@ -24,12 +24,16 @@ enum HeldAction {
 /// Turns keys, mouse and touch into the controller's [PlayerIntent] while a
 /// level is being played, and does nothing on any other screen.
 class GameInput {
-  GameInput({required this.controller, required this.pointerLock}) {
+  GameInput({
+    required this.controller,
+    required this.pointerLock,
+    DateTime Function() clock = DateTime.now,
+  }) : _clock = clock {
     _wasPlaying = _isPlaying;
     controller.addListener(_onControllerChange);
     _lockEvents = [
       pointerLock.horizontalMovement.listen(_onLockedMovement),
-      pointerLock.presses.listen(_onLockedPress),
+      pointerLock.presses.listen(_onPress),
       pointerLock.changes.listen(_onLockChange),
     ];
   }
@@ -40,7 +44,12 @@ class GameInput {
   /// Some browsers report one huge movement as the lock starts.
   static const double _longestMovement = 300;
 
-  static const Object _lockedMouseButton = #lockedMouseButton;
+  /// Browsers refuse the lock for a short time after Esc, so a refused one is
+  /// worth asking for once more.
+  static const int _lockTriesPerResume = 2;
+  static const Duration _lockRetryDelay = Duration(seconds: 2);
+
+  static const Object _leftMouseButton = #leftMouseButton;
 
   static final Map<LogicalKeyboardKey, HeldAction> _heldKeys = {
     LogicalKeyboardKey.keyW: HeldAction.walkForward,
@@ -57,6 +66,7 @@ class GameInput {
 
   final NeonProtocolController controller;
   final PointerLock pointerLock;
+  final DateTime Function() _clock;
 
   late final Map<LogicalKeyboardKey, VoidCallback> _pressedKeys = {
     LogicalKeyboardKey.keyR: reload,
@@ -76,9 +86,11 @@ class GameInput {
   final Map<Object, HeldAction> _held = {};
   Offset _stick = Offset.zero;
   int? _lookPointer;
+  int? _mousePointer;
   bool _hasUnspentShot = false;
   late bool _wasPlaying;
-  bool _mayRequestLock = true;
+  int _lockTries = 0;
+  late DateTime _lastLockTry;
   bool _isDisposed = false;
 
   ValueListenable<bool> get minimapVisible => _minimapVisible;
@@ -108,7 +120,8 @@ class GameInput {
     if (!_isPlaying) return;
     if (event.kind == PointerDeviceKind.mouse) {
       if (event.buttons & kPrimaryButton == 0) return;
-      hold(event.pointer, HeldAction.fire);
+      _mousePointer = event.pointer;
+      hold(_leftMouseButton, HeldAction.fire);
       if (_mayRequestLock) unawaited(_requestLock());
     }
     _lookPointer ??= event.pointer;
@@ -120,8 +133,8 @@ class GameInput {
   }
 
   void onPointerUp(PointerEvent event) {
+    if (event.pointer == _mousePointer) _releaseMouse();
     if (event.pointer == _lookPointer) _lookPointer = null;
-    release(event.pointer);
   }
 
   /// Keeps [action] going until [control], the key, button or finger behind
@@ -179,6 +192,7 @@ class GameInput {
     _held.clear();
     _stick = Offset.zero;
     _lookPointer = null;
+    _mousePointer = null;
     _hasUnspentShot = false;
     _intent.clear();
   }
@@ -200,15 +214,22 @@ class GameInput {
     if (_isPlaying == _wasPlaying) return;
     _wasPlaying = _isPlaying;
     if (_isPlaying) {
-      _mayRequestLock = true;
+      _lockTries = 0;
     } else {
       releaseAll();
       pointerLock.release();
     }
   }
 
+  bool get _mayRequestLock {
+    if (_lockTries == 0) return true;
+    return _lockTries < _lockTriesPerResume &&
+        _clock().difference(_lastLockTry) >= _lockRetryDelay;
+  }
+
   Future<void> _requestLock() async {
-    _mayRequestLock = false;
+    _lockTries++;
+    _lastLockTry = _clock();
     await pointerLock.request();
     if (!_isPlaying) pointerLock.release();
   }
@@ -217,9 +238,16 @@ class GameInput {
     if (_isPlaying && pixels.abs() <= _longestMovement) _look(pixels);
   }
 
-  void _onLockedPress(bool isDown) => isDown
-      ? hold(_lockedMouseButton, HeldAction.fire)
-      : release(_lockedMouseButton);
+  void _onPress(bool isDown) =>
+      isDown ? hold(_leftMouseButton, HeldAction.fire) : _releaseMouse();
+
+  /// Flutter and the browser both report the same button, and either may miss
+  /// its release as the lock starts.
+  void _releaseMouse() {
+    if (_lookPointer == _mousePointer) _lookPointer = null;
+    _mousePointer = null;
+    release(_leftMouseButton);
+  }
 
   /// The browser keeps the Esc key that ends the lock to itself.
   void _onLockChange(bool isLocked) {
