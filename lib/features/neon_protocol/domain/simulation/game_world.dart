@@ -69,9 +69,9 @@ class GameWorld {
       .where((pickup) => pickup.type == PickupType.energyCell)
       .length;
 
-  bool get _isExtractionUnlocked => cellsCollected == cellsTotal;
+  bool get isExtractionUnlocked => cellsCollected == cellsTotal;
 
-  String get objective => _isExtractionUnlocked
+  String get objective => isExtractionUnlocked
       ? 'Reach the extraction point'
       : 'Collect energy cells: $cellsCollected / $cellsTotal';
 
@@ -278,7 +278,7 @@ class GameWorld {
     cellsCollected++;
     score += _scorePerCell;
     _emit(GameEventType.cellCollected, position);
-    if (_isExtractionUnlocked) {
+    if (isExtractionUnlocked) {
       _emit(GameEventType.extractionUnlocked, position);
     }
   }
@@ -288,7 +288,7 @@ class GameWorld {
 
   void _extractIfReady() {
     final (x, y) = _playerCell;
-    if (!_isExtractionUnlocked) return;
+    if (!isExtractionUnlocked) return;
     if (grid.tileAt(x, y) != TileType.extraction) return;
     final secondsUnderPar = math.max<double>(0, level.parSeconds - elapsed);
     score += (_extractionScore + _scorePerSecondUnderPar * secondsUnderPar)

@@ -33,6 +33,7 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(tester.takeException(), isStateError);
     expect(find.text('The game could not load.'), findsOneWidget);
     expect(find.text('Reload page'), findsOneWidget);
   });

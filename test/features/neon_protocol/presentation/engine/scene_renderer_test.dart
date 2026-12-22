@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,9 +12,16 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:vector_math/vector_math.dart';
 
+import '../../helpers/rendered_pixels.dart';
 import '../../helpers/test_levels.dart';
 
 const _size = Size(240, 160);
+
+final List<String> _corridor = [
+  '#' * 40,
+  '#P${'.' * 37}#',
+  '#' * 40,
+];
 
 void main() {
   Future<SceneRenderer> createRenderer(WidgetTester tester) async {
@@ -29,6 +35,7 @@ void main() {
     List<String> level,
     Player player, {
     double fovDegrees = 20,
+    bool Function(int x, int y)? isChargerSpent,
   }) {
     final recorder = PictureRecorder();
     final camera = CameraView()
@@ -41,26 +48,10 @@ void main() {
       RenderDetail.low,
       LevelTheme.facility,
       0,
+      isChargerSpent: isChargerSpent ?? (_, _) => false,
     );
     return recorder.endRecording();
   }
-
-  Future<ByteData> pixelsOf(WidgetTester tester, Picture picture) async {
-    final bytes = await tester.runAsync(() async {
-      final image = await picture.toImage(
-        _size.width.toInt(),
-        _size.height.toInt(),
-      );
-      final data = await image.toByteData();
-      image.dispose();
-      return data;
-    });
-    picture.dispose();
-    return bytes!;
-  }
-
-  int pixelAt(ByteData pixels, int x, int y) =>
-      pixels.getUint32((y * _size.width.toInt() + x) * 4);
 
   testWidgets('fills the depth buffer with a flat wall', (tester) async {
     final renderer = await createRenderer(tester);
@@ -73,15 +64,10 @@ void main() {
   testWidgets('a column that meets no wall leaves the depth open', (
     tester,
   ) async {
-    final corridor = [
-      '#' * 40,
-      '#P${'.' * 37}#',
-      '#' * 40,
-    ];
     final renderer = await createRenderer(tester);
     draw(
       renderer,
-      corridor,
+      _corridor,
       Player(position: Vector2(1.5, 1.5)),
       fovDegrees: 1,
     ).dispose();
@@ -92,27 +78,44 @@ void main() {
   });
 
   testWidgets('what lies past the view distance is plain fog', (tester) async {
-    final hall = [
-      '#' * 40,
-      '#P${'.' * 37}#',
-      '#' * 40,
-    ];
     final renderer = await createRenderer(tester);
     final pixels = await pixelsOf(
       tester,
       draw(
         renderer,
-        hall,
+        _corridor,
         Player(position: Vector2(1.5, 1.5)),
         fovDegrees: 1,
       ),
+      _size,
     );
     final fog = NeonPalette.fog(LevelTheme.facility);
     final rgba = (fog.toARGB32() << 8 | 0xFF) & 0xFFFFFFFF;
     expect(
-      pixelAt(pixels, _size.width ~/ 2, _size.height ~/ 2),
+      pixels.at(_size.width ~/ 2, _size.height ~/ 2),
       rgba,
     );
+  });
+
+  testWidgets('a spent charger goes dark', (tester) async {
+    const alcove = ['#####', '#P.S#', '#####'];
+    final renderer = await createRenderer(tester);
+    Future<int> lightOf({required bool isSpent}) async {
+      final pixels = await pixelsOf(
+        tester,
+        draw(
+          renderer,
+          alcove,
+          Player(position: Vector2(1.5, 1.5)),
+          isChargerSpent: (x, y) => isSpent && (x, y) == (3, 1),
+        ),
+        _size,
+      );
+      return pixels.greenAt(_size.width ~/ 2, _size.height ~/ 2);
+    }
+
+    final charged = await lightOf(isSpent: false);
+    expect(await lightOf(isSpent: true), lessThan(charged ~/ 2));
   });
 
   testWidgets('wall art reads the same way round from every side', (
@@ -142,11 +145,12 @@ void main() {
           Player(position: position, angle: turn),
           fovDegrees: 40,
         ),
+        _size,
       );
       // Red over black survives the per-side shading; the exact colours do not.
       return [
         for (var y = 72; y < 90; y += 3)
-          for (var x = 60; x < 180; x += 6) (pixelAt(pixels, x, y) >> 24) > 60,
+          for (var x = 60; x < 180; x += 6) (pixels.at(x, y) >> 24) > 60,
       ];
     }
 

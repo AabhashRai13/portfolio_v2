@@ -1,29 +1,24 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/neon_light.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
-
-const double _viewDistance = 24;
-const double _fogDensity = 0.16;
-
-// Lower than the fog's, so neon still burns where its wall has faded.
-const double _glowFogDensity = 0.07;
 
 /// Draws the walls, floor and ceiling of a level as the player sees them.
 class SceneRenderer {
   SceneRenderer(this._art);
 
   static const double _sideWallBrightness = 0.78;
+  static const double _spentBrightness = 0.4;
   static const double _wallFramesPerSecond = 2.5;
 
   /// Rows are split so that neon light can vary across the screen.
@@ -36,13 +31,15 @@ class SceneRenderer {
   final QuadBatch _wallGlow = QuadBatch(RenderDetail.high.rayCount);
   final QuadBatch _rows = QuadBatch(RenderDetail.high.floorRows * _rowSegments);
   final Paint _fogPaint = Paint();
-  final Paint _untexturedPaint = Paint()..color = const Color(0xFFFFFFFF);
+  final Paint _untexturedPaint = Paint()..color = NeonPalette.white;
   final RayHit _hit = RayHit();
 
+  bool Function(int x, int y) _isChargerSpent = _neverSpent;
   LevelGrid? _litGrid;
-  late _NeonLight _light;
+  late NeonLight _light;
 
-  /// Distance to the wall in each column, infinite where there is none.
+  /// Distance to the wall in each column, infinite where there is none. Only
+  /// the first [RenderDetail.rayCount] entries belong to the last frame.
   Float32List get depth => _depth;
 
   void render(
@@ -52,10 +49,11 @@ class SceneRenderer {
     CameraView camera,
     RenderDetail detail,
     LevelTheme theme,
-    double time,
-  ) {
+    double time, {
+    bool Function(int x, int y) isChargerSpent = _neverSpent,
+  }) {
     if (!identical(grid, _litGrid)) {
-      _light = _NeonLight.of(grid);
+      _light = NeonLight.of(grid);
       _litGrid = grid;
     }
     _fogPaint.color = NeonPalette.fog(theme);
@@ -64,6 +62,7 @@ class SceneRenderer {
     _rows.draw(canvas, _art.floor(theme));
     _addRows(size.width, 0, camera, detail.floorRows);
     _rows.draw(canvas, _art.ceiling(theme));
+    _isChargerSpent = isChargerSpent;
     _addWalls(size.width, grid, camera, detail.rayCount, time);
     _wallBacking.draw(canvas, _untexturedPaint);
     _walls.draw(canvas, _art.walls);
@@ -82,7 +81,7 @@ class SceneRenderer {
     for (var row = 0; row < rowCount; row++) {
       final fromHorizon = rowHeight.abs() * (row + 0.5);
       final distance = 0.5 * camera.focalLength / fromHorizon;
-      if (distance > _viewDistance) continue;
+      if (distance > viewDistance) continue;
       final depthSpan = distance / (row + 0.5);
       _addRow(
         width,
@@ -105,7 +104,7 @@ class SceneRenderer {
     double distance,
     double depthSpan,
   ) {
-    final alpha = _fogAlpha(distance);
+    final alpha = surfaceVisibility(distance);
     final reach = distance * camera.planeHalfWidth;
     final towardsEyeX = -camera.forwardX * depthSpan;
     final towardsEyeY = -camera.forwardY * depthSpan;
@@ -152,7 +151,17 @@ class SceneRenderer {
           camera.planeHalfWidth * (2 * (column + 0.5) / rayCount - 1);
       final dirX = camera.forwardX + camera.rightX * across;
       final dirY = camera.forwardY + camera.rightY * across;
-      final isWall = castRay(grid, camera.x, camera.y, dirX, dirY, _hit);
+      final isWall = castRay(
+        grid,
+        camera.x,
+        camera.y,
+        dirX,
+        dirY,
+        _hit,
+        // castRay's default must be free to differ from what the scene draws.
+        // ignore: avoid_redundant_argument_values
+        maxDistance: viewDistance,
+      );
       _depth[column] = isWall ? _hit.distance : double.infinity;
       if (!isWall) continue;
       _addWallColumn(
@@ -174,55 +183,68 @@ class SceneRenderer {
     double dirY,
     int frame,
   ) {
-    final distance = _hit.distance;
-    final halfHeight = camera.focalLength / distance / 2;
-    final top = camera.horizon - halfHeight;
-    final bottom = camera.horizon + halfHeight;
+    final halfHeight = camera.focalLength / _hit.distance / 2;
+    final column = Rect.fromLTRB(
+      left,
+      camera.horizon - halfHeight,
+      right,
+      camera.horizon + halfHeight,
+    );
     final u = wallAtlasU(
       _hit.tile,
       frame: frame + _hit.cellX + _hit.cellY,
       along: _alongAsSeen(dirX, dirY),
     );
-    _wallBacking.add(
-      left,
-      top,
-      right,
-      bottom,
-      u0: 0,
-      v0: 0,
-      u1: 0,
-      v1: 0,
-      color: _fogPaint.color.toARGB32(),
-    );
-    _walls.add(
-      left,
-      top,
-      right,
-      bottom,
-      u0: u,
-      v0: 0,
-      u1: u,
-      v1: textureSize,
-      color: _light.colorAt(
-        camera.x + dirX * distance,
-        camera.y + dirY * distance,
-        alpha: _fogAlpha(distance),
-        brightness: _hit.crossedVertical ? _sideWallBrightness : 1,
+    final isPowered = !_isChargerSpent(_hit.cellX, _hit.cellY);
+    _addBacking(column);
+    _addSurface(
+      column,
+      u,
+      _light.colorAt(
+        camera.x + dirX * _hit.distance,
+        camera.y + dirY * _hit.distance,
+        alpha: surfaceVisibility(_hit.distance),
+        brightness: _sideBrightness * (isPowered ? 1 : _spentBrightness),
       ),
     );
-    if (!wallGlows(_hit.tile)) return;
-    _wallGlow.add(
-      left,
-      top,
-      right,
-      bottom,
-      u0: u,
-      v0: 0,
-      u1: u,
-      v1: textureSize,
-      color: _argb(math.exp(-_glowFogDensity * distance), 1, 1, 1),
-    );
+    if (isPowered && wallGlows(_hit.tile)) _addGlow(column, u);
   }
+
+  double get _sideBrightness => _hit.crossedVertical ? _sideWallBrightness : 1;
+
+  void _addBacking(Rect column) => _addColumn(
+    _wallBacking,
+    column,
+    u: 0,
+    color: _fogPaint.color.toARGB32(),
+  );
+
+  void _addSurface(Rect column, double u, int color) =>
+      _addColumn(_walls, column, u: u, color: color);
+
+  void _addGlow(Rect column, double u) => _addColumn(
+    _wallGlow,
+    column,
+    u: u,
+    color: packColor(glowVisibility(_hit.distance), 1, 1, 1),
+  );
+
+  void _addColumn(
+    QuadBatch batch,
+    Rect column, {
+    required double u,
+    required int color,
+  }) => batch.add(
+    column.left,
+    column.top,
+    column.right,
+    column.bottom,
+    u0: u,
+    v0: 0,
+    u1: u,
+    v1: textureSize,
+    color: color,
+  );
 
   /// [RayHit.textureU] follows the map axes, which run right to left on the
   /// two faces seen while looking towards -x or +y.
@@ -231,89 +253,5 @@ class SceneRenderer {
     return isMirrored ? 1 - _hit.textureU : _hit.textureU;
   }
 
-  static double _fogAlpha(double distance) => math.exp(-_fogDensity * distance);
+  static bool _neverSpent(int x, int y) => false;
 }
-
-/// How much cyan and red light reaches each cell from the walls around it.
-class _NeonLight {
-  _NeonLight.of(LevelGrid grid)
-    : _width = grid.width,
-      _height = grid.height,
-      _cyan = _strengths(grid, TileType.neonWall),
-      _red = _strengths(grid, TileType.hazardWall);
-
-  static const int _reach = 3;
-  static const double _ambient = 0.66;
-
-  final int _width;
-  final int _height;
-  final Float32List _cyan;
-  final Float32List _red;
-
-  static Float32List _strengths(LevelGrid grid, TileType source) {
-    final strengths = Float32List(grid.width * grid.height);
-    for (var y = 0; y < grid.height; y++) {
-      for (var x = 0; x < grid.width; x++) {
-        strengths[y * grid.width + x] = _strengthAt(grid, x, y, source);
-      }
-    }
-    return strengths;
-  }
-
-  static double _strengthAt(LevelGrid grid, int x, int y, TileType source) {
-    var strongest = 0.0;
-    for (var dy = -_reach; dy <= _reach; dy++) {
-      for (var dx = -_reach; dx <= _reach; dx++) {
-        if (grid.tileAt(x + dx, y + dy) != source) continue;
-        final distance = math.sqrt(dx * dx + dy * dy);
-        strongest = math.max(strongest, 1 - distance / _reach);
-      }
-    }
-    return strongest;
-  }
-
-  /// Blends between cell centres so that light has no visible cell edges.
-  int colorAt(
-    double x,
-    double y, {
-    required double alpha,
-    double brightness = 1,
-  }) {
-    final column = (x - 0.5).clamp(0.0, _width - 1.001);
-    final row = (y - 0.5).clamp(0.0, _height - 1.001);
-    final cell = row.floor() * _width + column.floor();
-    final towardsRight = column - column.floor();
-    final towardsBottom = row - row.floor();
-    final cyan = _blend(_cyan, cell, towardsRight, towardsBottom);
-    final red = _blend(_red, cell, towardsRight, towardsBottom);
-    return _argb(
-      alpha,
-      brightness * (_ambient + (1 - _ambient) * red - 0.3 * cyan),
-      brightness * (_ambient + (1 - _ambient) * cyan - 0.4 * red),
-      brightness * (_ambient + (1 - _ambient) * cyan - 0.35 * red),
-    );
-  }
-
-  double _blend(
-    Float32List strengths,
-    int cell,
-    double towardsRight,
-    double towardsBottom,
-  ) {
-    final top =
-        strengths[cell] * (1 - towardsRight) +
-        strengths[cell + 1] * towardsRight;
-    final bottom =
-        strengths[cell + _width] * (1 - towardsRight) +
-        strengths[cell + _width + 1] * towardsRight;
-    return top * (1 - towardsBottom) + bottom * towardsBottom;
-  }
-}
-
-int _argb(double alpha, double red, double green, double blue) =>
-    _channel(alpha) << 24 |
-    _channel(red) << 16 |
-    _channel(green) << 8 |
-    _channel(blue);
-
-int _channel(double value) => (value * 255).round().clamp(0, 255);

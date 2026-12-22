@@ -11,7 +11,7 @@ class Enemy implements ShotTarget {
     : health = type.health * difficulty,
       damage = type.damage * difficulty;
 
-  static const double _windUpSeconds = 0.3;
+  static const double windUpSeconds = 0.3;
   static const double _guardianStaggerDamage = 40;
 
   final EnemyType type;
@@ -35,13 +35,15 @@ class Enemy implements ShotTarget {
   @override
   bool get canBeHit => state != EnemyState.destroyed;
 
-  bool get isReadyToStrike =>
-      state == EnemyState.attack &&
-      stateTime >= _windUpSeconds &&
-      _strikeCooldown <= 0;
+  /// Null unless this enemy is attacking; zero or less once it may strike.
+  double? get secondsToStrike => state == EnemyState.attack
+      ? math.max(windUpSeconds - stateTime, _strikeCooldown)
+      : null;
+
+  bool get isReadyToStrike => (secondsToStrike ?? 1) <= 0;
 
   bool get _isWindingUp =>
-      state == EnemyState.attack && stateTime < _windUpSeconds;
+      state == EnemyState.attack && stateTime < windUpSeconds;
 
   void enter(EnemyState next) {
     state = next;

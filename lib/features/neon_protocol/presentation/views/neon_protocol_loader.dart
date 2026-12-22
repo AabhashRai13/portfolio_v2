@@ -18,7 +18,23 @@ class NeonProtocolLoader extends StatefulWidget {
 }
 
 class _NeonProtocolLoaderState extends State<NeonProtocolLoader> {
-  late final Future<void> _download = (widget.load ?? game.loadLibrary)();
+  late final Future<void> _download = _load();
+
+  Future<void> _load() async {
+    try {
+      await (widget.load ?? game.loadLibrary)();
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'Neon Protocol',
+          context: ErrorDescription('while downloading the game'),
+        ),
+      );
+      rethrow;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(

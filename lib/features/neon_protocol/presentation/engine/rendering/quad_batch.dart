@@ -37,6 +37,10 @@ class QuadBatch {
     double vDown = 0,
   }) {
     assert(_count < capacity, 'The batch is full');
+    assert(
+      alongRow || (uDown == 0 && vDown == 0),
+      'uDown and vDown only shift a row',
+    );
     final corner = _count * 8;
     _positions
       ..[corner] = left
@@ -65,7 +69,12 @@ class QuadBatch {
     _count++;
   }
 
-  void draw(Canvas canvas, Paint paint) {
+  /// [colorBlend] combines the texture, as the source, with the quad colours.
+  void draw(
+    Canvas canvas,
+    Paint paint, {
+    BlendMode colorBlend = BlendMode.modulate,
+  }) {
     if (_count == 0) return;
     final vertices = Vertices.raw(
       VertexMode.triangles,
@@ -78,7 +87,7 @@ class QuadBatch {
       colors: Int32List.sublistView(_colors, 0, _count * 4),
       indices: Uint16List.sublistView(_indices, 0, _count * 6),
     );
-    canvas.drawVertices(vertices, BlendMode.modulate, paint);
+    canvas.drawVertices(vertices, colorBlend, paint);
     vertices.dispose();
     _count = 0;
   }

@@ -1,6 +1,9 @@
 import 'dart:ui';
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/enemy_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
 
 /// Every colour drawn inside the game.
 abstract final class NeonPalette {
@@ -11,6 +14,11 @@ abstract final class NeonPalette {
   static const redDim = Color(0xFF8C1422);
   static const redCore = Color(0xFFFFC9C4);
   static const amber = Color(0xFFFFB13B);
+  static const amberCore = Color(0xFFFFF0C9);
+  static const violet = Color(0xFF9A7BFF);
+  static const ember = Color(0xFFFF6A2B);
+  static const green = Color(0xFF45F29A);
+  static const white = Color(0xFFFFFFFF);
 
   static const steelLight = Color(0xFF7C8896);
   static const steel = Color(0xFF58636F);
@@ -23,6 +31,36 @@ abstract final class NeonPalette {
   static const rack = Color(0xFF20262D);
   static const doorLight = Color(0xFF6D7F93);
   static const doorDark = Color(0xFF2C3744);
+
+  static const ceramic = Color(0xFFB9C6CF);
+  static const ceramicShade = Color(0xFF7E8D99);
+  static const oxide = Color(0xFF8E3A34);
+  static const oxideLight = Color(0xFFC05A4C);
+  static const oxideShade = Color(0xFF552322);
+  static const sand = Color(0xFFC7A876);
+  static const sandShade = Color(0xFF86704D);
+  static const graphite = Color(0xFF3A3F49);
+  static const graphiteLight = Color(0xFF5C6472);
+
+  static Color robotLight(EnemyType type) => switch (type) {
+    EnemyType.scout => cyan,
+    EnemyType.guardian => red,
+    EnemyType.sentinel => amber,
+  };
+
+  static Color weaponLight(WeaponType weapon) => switch (weapon) {
+    WeaponType.pulseBlaster => cyan,
+    WeaponType.arcRepeater => violet,
+    WeaponType.railLance => ember,
+  };
+
+  static Color pickupLight(PickupType type) => switch (type) {
+    PickupType.energyCell => cyan,
+    PickupType.health => green,
+    PickupType.ammo => amber,
+    PickupType.arcRepeater => weaponLight(WeaponType.arcRepeater),
+    PickupType.railLance => weaponLight(WeaponType.railLance),
+  };
 
   static Color fog(LevelTheme theme) => switch (theme) {
     LevelTheme.facility => const Color(0xFF101E28),
