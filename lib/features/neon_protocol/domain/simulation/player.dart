@@ -11,6 +11,7 @@ import 'package:vector_math/vector_math.dart';
 class Player {
   Player({required this.position, this.angle = 0});
 
+  static const double radius = 0.25;
   static const double walkSpeed = 3;
   static const double sprintSpeed = 4.8;
   static const double maxHealth = 100;

@@ -64,9 +64,11 @@ double? _distanceToCircle(
   ShotTarget target,
 ) {
   final toCentre = target.position - origin;
+  final radiusSquared = target.radius * target.radius;
+  if (toCentre.length2 <= radiusSquared) return 0;
   final along = toCentre.dot(direction);
   final missSquared = toCentre.length2 - along * along;
-  final halfChordSquared = target.radius * target.radius - missSquared;
+  final halfChordSquared = radiusSquared - missSquared;
   if (along < 0 || halfChordSquared < 0) return null;
   return along - math.sqrt(halfChordSquared);
 }

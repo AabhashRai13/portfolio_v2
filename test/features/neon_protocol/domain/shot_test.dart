@@ -63,6 +63,16 @@ void main() {
     expect(result.distance, closeTo(9.5, 1e-3));
   });
 
+  test('a robot the shooter stands inside is hit at once', () {
+    for (final x in [1.4, 1.5, 1.7]) {
+      final robot = FakeTarget(Vector2(x, 1.5));
+      final result = shoot([FakeTarget(Vector2(4.5, 1.5)), robot]);
+      expect(result.target, robot);
+      expect(result.distance, 0);
+      expect(result.point, Vector2(1.5, 1.5));
+    }
+  });
+
   test('a shot passes through what cannot be hit', () {
     final wreck = FakeTarget(Vector2(3.5, 1.5), canBeHit: false);
     final robot = FakeTarget(Vector2(5.5, 1.5));
