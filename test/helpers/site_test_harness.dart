@@ -13,7 +13,6 @@ import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_high_score_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/high_score_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/projects/data/repositories/static_projects_repository.dart';
 import 'package:my_portfolio/features/projects/domain/repositories/projects_repository.dart';
 import 'package:my_portfolio/features/projects/presentation/controllers/work_controller.dart';
@@ -69,12 +68,6 @@ Future<FakeLaunchService> registerSiteFakes() async {
     )
     ..registerSingleton<HighScoreRepository>(
       LocalHighScoreRepository(storage: () => gameStorage),
-    )
-    ..registerFactory<NeonProtocolController>(
-      () => NeonProtocolController(
-        settingsRepository: getIt<GameSettingsRepository>(),
-        highScoreRepository: getIt<HighScoreRepository>(),
-      ),
     );
   return launch;
 }

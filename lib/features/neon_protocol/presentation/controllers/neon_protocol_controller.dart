@@ -22,7 +22,6 @@ enum GameScreen {
   gameOver,
   campaignComplete;
 
-  /// Whether this screen opens over another one and leads back to it.
   bool get isSideScreen =>
       this == controls || this == settings || this == highScores;
 }
@@ -132,7 +131,6 @@ class NeonProtocolController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves the level on by [dt] seconds and returns what happened in it.
   List<GameEvent> tick(double dt) {
     final world = _world;
     if (world == null || _screen != GameScreen.playing) return const [];

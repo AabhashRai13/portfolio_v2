@@ -123,6 +123,32 @@ void main() {
     });
   });
 
+  test('blocked storage still remembers until the page closes', () {
+    final scores = LocalHighScoreRepository(storage: blocked)
+      ..add(scoreOf(50))
+      ..add(scoreOf(80));
+    expect(scores.read(), [scoreOf(80), scoreOf(50)]);
+
+    const louder = GameSettings(volume: 1);
+    final settings = LocalGameSettingsRepository(storage: blocked)
+      ..write(louder);
+    expect(settings.read(), louder);
+  });
+
+  test('storage that works again takes over from memory', () {
+    final stored = <String, String>{};
+    var isBlocked = true;
+    final scores = LocalHighScoreRepository(
+      storage: () => isBlocked ? blocked() : stored,
+    )..add(scoreOf(50));
+    isBlocked = false;
+    scores.add(scoreOf(80));
+    final reloaded = LocalHighScoreRepository(storage: () => stored);
+    expect(reloaded.read(), [scoreOf(80), scoreOf(50)]);
+    stored.clear();
+    expect(scores.read(), isEmpty);
+  });
+
   test('corrupt or blocked storage falls back to defaults', () {
     final corrupt = {_scoresKey: '{oops', _settingsKey: '[]'};
     expect(LocalHighScoreRepository(storage: () => corrupt).read(), isEmpty);

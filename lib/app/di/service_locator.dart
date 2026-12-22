@@ -28,7 +28,6 @@ import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_high_score_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/high_score_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/newsletter/data/datasources/newsletter_remote_data_source.dart';
 import 'package:my_portfolio/features/newsletter/data/repositories/buttondown_newsletter_repository.dart';
 import 'package:my_portfolio/features/newsletter/domain/repositories/newsletter_repository.dart';
@@ -174,11 +173,5 @@ void setupDependencies() {
     )
     ..registerLazySingleton<HighScoreRepository>(
       LocalHighScoreRepository.new,
-    )
-    ..registerFactory(
-      () => NeonProtocolController(
-        settingsRepository: getIt.get<GameSettingsRepository>(),
-        highScoreRepository: getIt.get<HighScoreRepository>(),
-      ),
     );
 }
