@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
@@ -31,8 +32,13 @@ class ScreenEffects {
   final Paint _stroke = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.butt;
+  final Paint _dotPaint = Paint()..color = NeonPalette.cyanCore;
   final Paint _edgePaint = Paint();
+  Gradient? _edge;
   Size? _edgeSize;
+
+  @visibleForTesting
+  Gradient? get edgeGradient => _edge;
 
   /// Kick of the last shot, from 1 down to 0.
   double get recoil => _recoil;
@@ -94,6 +100,15 @@ class ScreenEffects {
     canvas.restore();
   }
 
+  void dispose() => _releaseEdge();
+
+  void _releaseEdge() {
+    _edgePaint.shader = null;
+    _edge?.dispose();
+    _edge = null;
+    _edgeSize = null;
+  }
+
   void _kick(WeaponType weapon) {
     _recoil = 1;
     _recoilSeconds = switch (weapon) {
@@ -124,11 +139,7 @@ class ScreenEffects {
       _drawTick(canvas, gap, gap + 7, NeonPalette.cyanCore, width: 2);
       canvas.restore();
     }
-    canvas.drawCircle(
-      Offset.zero,
-      1.3,
-      Paint()..color = NeonPalette.cyanCore,
-    );
+    canvas.drawCircle(Offset.zero, 1.3, _dotPaint);
   }
 
   void _drawMarker(Canvas canvas) {
@@ -204,8 +215,9 @@ class ScreenEffects {
   void _drawDamageEdge(Canvas canvas, Size size) {
     if (_damage <= 0) return;
     if (size != _edgeSize) {
+      _releaseEdge();
       _edgeSize = size;
-      _edgePaint.shader = _edgeGradient(size);
+      _edgePaint.shader = _edge = _edgeGradient(size);
     }
     final strength = _damage * (reducedMotion ? 0.5 : 1);
     canvas.drawRect(

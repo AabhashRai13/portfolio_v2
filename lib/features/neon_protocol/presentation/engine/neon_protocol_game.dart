@@ -85,6 +85,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   void onRemove() {
     _minimap.dispose();
+    _effects.dispose();
     unawaited(_art.then((art) => art.dispose()));
     super.onRemove();
   }

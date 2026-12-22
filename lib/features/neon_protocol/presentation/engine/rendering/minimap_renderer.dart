@@ -23,6 +23,13 @@ class MinimapRenderer {
   final Paint _border = Paint()
     ..style = PaintingStyle.stroke
     ..color = NeonPalette.steelEdge.withValues(alpha: 0.35);
+  final Path _playerArrow = Path()
+    ..addPolygon(const [
+      Offset(1.3, 0),
+      Offset(-0.9, 0.85),
+      Offset(-0.45, 0),
+      Offset(-0.9, -0.85),
+    ], true);
   LevelGrid? _grid;
   Uint8List _explored = Uint8List(0);
 
@@ -143,12 +150,7 @@ class MinimapRenderer {
       ..translate(player.position.x, player.position.y)
       ..rotate(player.angle)
       ..drawPath(
-        Path()..addPolygon(const [
-          Offset(1.3, 0),
-          Offset(-0.9, 0.85),
-          Offset(-0.45, 0),
-          Offset(-0.9, -0.85),
-        ], true),
+        _playerArrow,
         _paint..color = NeonPalette.white,
       )
       ..restore();

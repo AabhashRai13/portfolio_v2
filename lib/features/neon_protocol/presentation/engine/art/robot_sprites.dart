@@ -411,9 +411,9 @@ void _paintBreakUp(SpriteBrush brush, EnemyType type, RobotPose pose) {
   switch (pose) {
     case RobotPose.burst:
       brush
-        ..halo(centre, 46, light, strength: 1)
-        ..halo(centre, 30, NeonPalette.amberCore, strength: 1)
-        ..lampDisc(centre, 9, NeonPalette.white);
+        ..halo(centre, 40, light, strength: 0.5)
+        ..halo(centre, 22, NeonPalette.ember, strength: 0.9)
+        ..lampDisc(centre, 5, NeonPalette.amberCore);
     case RobotPose.shatter:
       brush
         ..halo(centre, 44, NeonPalette.ember)

@@ -44,13 +44,15 @@ class CameraView {
   /// A point beside or behind the eye has a depth of zero or less and no
   /// meaningful screen position.
   ({double depth, double screenX}) project(double worldX, double worldY) {
-    final offsetX = worldX - x;
-    final offsetY = worldY - y;
-    final depth = offsetX * forwardX + offsetY * forwardY;
-    final sideways = offsetX * rightX + offsetY * rightY;
-    return (
-      depth: depth,
-      screenX: _screenCentreX + sideways / depth * focalLength,
-    );
+    final depth = depthOf(worldX, worldY);
+    return (depth: depth, screenX: screenXOf(worldX, worldY, depth));
+  }
+
+  double depthOf(double worldX, double worldY) =>
+      (worldX - x) * forwardX + (worldY - y) * forwardY;
+
+  double screenXOf(double worldX, double worldY, double depth) {
+    final sideways = (worldX - x) * rightX + (worldY - y) * rightY;
+    return _screenCentreX + sideways / depth * focalLength;
   }
 }

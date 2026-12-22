@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
@@ -36,6 +37,7 @@ class SceneRenderer {
 
   bool Function(int x, int y) _isChargerSpent = _neverSpent;
   LevelGrid? _litGrid;
+  int _fogColor = 0;
   late NeonLight _light;
 
   /// Distance to the wall in each column, infinite where there is none. Only
@@ -56,7 +58,9 @@ class SceneRenderer {
       _light = NeonLight.of(grid);
       _litGrid = grid;
     }
-    _fogPaint.color = NeonPalette.fog(theme);
+    final fog = NeonPalette.fog(theme);
+    _fogPaint.color = fog;
+    _fogColor = fog.toARGB32();
     canvas.drawRect(Offset.zero & size, _fogPaint);
     _addRows(size.width, size.height, camera, detail.floorRows);
     _rows.draw(canvas, _art.floor(theme));
@@ -184,61 +188,46 @@ class SceneRenderer {
     int frame,
   ) {
     final halfHeight = camera.focalLength / _hit.distance / 2;
-    final column = Rect.fromLTRB(
-      left,
-      camera.horizon - halfHeight,
-      right,
-      camera.horizon + halfHeight,
-    );
+    final top = camera.horizon - halfHeight;
+    final bottom = camera.horizon + halfHeight;
     final u = wallAtlasU(
       _hit.tile,
       frame: frame + _hit.cellX + _hit.cellY,
       along: _alongAsSeen(dirX, dirY),
     );
-    final isPowered = !_isChargerSpent(_hit.cellX, _hit.cellY);
-    _addBacking(column);
-    _addSurface(
-      column,
-      u,
-      _light.colorAt(
-        camera.x + dirX * _hit.distance,
-        camera.y + dirY * _hit.distance,
-        alpha: surfaceVisibility(_hit.distance),
-        brightness: _sideBrightness * (isPowered ? 1 : _spentBrightness),
-      ),
+    final isPowered = !_hitsSpentCharger;
+    final surface = _light.colorAt(
+      camera.x + dirX * _hit.distance,
+      camera.y + dirY * _hit.distance,
+      alpha: surfaceVisibility(_hit.distance),
+      brightness: _sideBrightness * (isPowered ? 1 : _spentBrightness),
     );
-    if (isPowered && wallGlows(_hit.tile)) _addGlow(column, u);
+    _addColumn(_wallBacking, left, top, right, bottom, u: 0, color: _fogColor);
+    _addColumn(_walls, left, top, right, bottom, u: u, color: surface);
+    if (!isPowered || !wallGlows(_hit.tile)) return;
+    final glow = packColor(glowVisibility(_hit.distance), 1, 1, 1);
+    _addColumn(_wallGlow, left, top, right, bottom, u: u, color: glow);
   }
+
+  bool get _hitsSpentCharger =>
+      _hit.tile == TileType.shieldCharger &&
+      _isChargerSpent(_hit.cellX, _hit.cellY);
 
   double get _sideBrightness => _hit.crossedVertical ? _sideWallBrightness : 1;
 
-  void _addBacking(Rect column) => _addColumn(
-    _wallBacking,
-    column,
-    u: 0,
-    color: _fogPaint.color.toARGB32(),
-  );
-
-  void _addSurface(Rect column, double u, int color) =>
-      _addColumn(_walls, column, u: u, color: color);
-
-  void _addGlow(Rect column, double u) => _addColumn(
-    _wallGlow,
-    column,
-    u: u,
-    color: packColor(glowVisibility(_hit.distance), 1, 1, 1),
-  );
-
-  void _addColumn(
+  static void _addColumn(
     QuadBatch batch,
-    Rect column, {
+    double left,
+    double top,
+    double right,
+    double bottom, {
     required double u,
     required int color,
   }) => batch.add(
-    column.left,
-    column.top,
-    column.right,
-    column.bottom,
+    left,
+    top,
+    right,
+    bottom,
     u0: u,
     v0: 0,
     u1: u,

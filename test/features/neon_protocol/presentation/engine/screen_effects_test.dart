@@ -83,4 +83,23 @@ void main() {
     expect(full, greaterThan(100));
     expect(await edgeStrength(reducedMotion: true), closeTo(full / 2, 3));
   });
+
+  testWidgets('the damage edge is released on resize and on disposal', (
+    tester,
+  ) async {
+    final effects = ScreenEffects()..onEvent(event(GameEventType.playerHurt));
+    Future<Shader> edgeAt(Size size) async {
+      await drawn(tester, size, (canvas) => effects.render(canvas, size));
+      return effects.edgeGradient!;
+    }
+
+    final first = await edgeAt(const Size(400, 400));
+    expect(await edgeAt(const Size(400, 400)), same(first));
+    final second = await edgeAt(const Size(300, 200));
+    expect(first.debugDisposed, isTrue);
+    expect(second.debugDisposed, isFalse);
+
+    effects.dispose();
+    expect(second.debugDisposed, isTrue);
+  });
 }

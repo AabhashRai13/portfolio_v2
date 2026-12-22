@@ -16,6 +16,8 @@ import '../../helpers/test_levels.dart';
 const _size = Size(120, 80);
 const _columns = 60;
 
+double _noWalls(int column) => double.infinity;
+
 void main() {
   group('visibleRuns', () {
     test('a sprite is cut where a wall is nearer', () {
@@ -44,23 +46,13 @@ void main() {
   });
 
   group('SpriteRenderer', () {
-    /// Draws a guardian [ahead] of the player, with [walls] as the distance to
-    /// the wall in each column.
-    Future<RenderedPixels> drawGuardian(
-      WidgetTester tester, {
-      required double ahead,
-      required double Function(int column) walls,
-    }) async {
-      final art = (await tester.runAsync(GameArt.paint))!;
-      addTearDown(art.dispose);
-      final world = GameWorld(levelOf(openField));
-      world.player.angle = 0;
-      world.enemies.add(
-        Enemy(
-          type: EnemyType.guardian,
-          position: world.player.position + Vector2(ahead, 0),
-        ),
-      );
+    /// [walls] is the distance to the wall in each column.
+    Future<RenderedPixels> drawWorld(
+      WidgetTester tester,
+      GameArt art,
+      GameWorld world, {
+      double Function(int column) walls = _noWalls,
+    }) {
       final camera = CameraView()
         ..update(size: _size, fovDegrees: 70, player: world.player);
       return drawn(
@@ -76,6 +68,25 @@ void main() {
           0,
         ),
       );
+    }
+
+    /// Draws a guardian [ahead] of the player.
+    Future<RenderedPixels> drawGuardian(
+      WidgetTester tester, {
+      required double ahead,
+      required double Function(int column) walls,
+    }) async {
+      final art = (await tester.runAsync(GameArt.paint))!;
+      addTearDown(art.dispose);
+      final world = GameWorld(levelOf(openField));
+      world.player.angle = 0;
+      world.enemies.add(
+        Enemy(
+          type: EnemyType.guardian,
+          position: world.player.position + Vector2(ahead, 0),
+        ),
+      );
+      return drawWorld(tester, art, world, walls: walls);
     }
 
     bool isPainted(RenderedPixels pixels, int x) =>
@@ -106,9 +117,38 @@ void main() {
         final pixels = await drawGuardian(
           tester,
           ahead: ahead,
-          walls: (_) => double.infinity,
+          walls: _noWalls,
         );
         expect(pixels.bytes, everyElement(0));
+      }
+    });
+
+    testWidgets('a robot destroyed at close range does not whiten the view', (
+      tester,
+    ) async {
+      final art = (await tester.runAsync(GameArt.paint))!;
+      addTearDown(art.dispose);
+      for (final type in EnemyType.values) {
+        final world = GameWorld(levelOf(openField));
+        world.player.angle = 0;
+        world.enemies.add(
+          Enemy(type: type, position: world.player.position + Vector2(1, 0))
+            ..enter(EnemyState.destroyed),
+        );
+        final pixels = await drawWorld(tester, art, world);
+        final whitePixels = [
+          for (var y = 0; y < _size.height; y++)
+            for (var x = 0; x < _size.width; x++)
+              if (pixels.redAt(x, y) > 210 &&
+                  pixels.greenAt(x, y) > 210 &&
+                  pixels.blueAt(x, y) > 210)
+                (x, y),
+        ];
+        expect(
+          whitePixels.length / (_size.width * _size.height),
+          lessThan(0.03),
+          reason: type.name,
+        );
       }
     });
   });

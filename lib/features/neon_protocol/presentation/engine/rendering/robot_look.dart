@@ -92,8 +92,8 @@ class RobotLook {
         RobotPose.burst,
         size: 1.12,
         light: 1,
-        charge: 1,
-        heat: 0.5,
+        charge: 0.25,
+        heat: 0.15,
       );
     }
     if (elapsed < _shatterSeconds) {

@@ -7,118 +7,97 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 
 const double _nearestDepth = 0.2;
 
-/// A flat picture standing in the level and always facing the player, or lying
-/// level when [isFlat]. Lengths are in cells.
+/// Neither behind the player nor lost in the fog.
+bool isDepthInSight(double depth) =>
+    depth >= _nearestDepth && depth <= viewDistance;
+
+/// A flat picture placed on the screen, either standing and facing the player
+/// or lying level. Mutable, so that each frame can reuse the last one's.
 class Billboard {
-  const Billboard({
-    required this.x,
-    required this.y,
-    required this.frame,
-    required this.width,
-    this.height = 0,
-    this.bottom = 0,
-    this.isFlat = false,
-    this.isMirrored = false,
-    this.hasBody = true,
-    this.light = 1,
-    this.lightColor = NeonPalette.white,
-    this.heat = 0,
-    this.nudge = 0,
-  });
-
-  final double x;
-  final double y;
-  final Rect frame;
-  final double width;
-  final double height;
-
-  /// Height of the lower edge above the floor.
-  final double bottom;
-  final bool isFlat;
-  final bool isMirrored;
-  final bool hasBody;
+  Rect frame = Rect.zero;
+  double depth = 0;
+  double left = 0;
+  double top = 0;
+  double right = 0;
+  double bottom = 0;
+  bool isFlat = false;
+  bool isMirrored = false;
+  bool hasBody = true;
 
   /// Brightness of the light layer, from 0 to 1.
-  final double light;
-  final Color lightColor;
+  double light = 1;
+  Color lightColor = NeonPalette.white;
 
   /// How far the body has turned white, from 0 to 1.
-  final double heat;
+  double heat = 0;
 
   /// Moves it this much nearer when sorting, to lie on top of its owner.
-  final double nudge;
+  double nudge = 0;
 
-  /// Null when it is behind the player or lost in the fog.
-  PlacedBillboard? placeIn(CameraView camera) {
-    final (:depth, :screenX) = camera.project(x, y);
-    if (depth < _nearestDepth || depth > viewDistance) return null;
+  double get width => right - left;
+  double get height => bottom - top;
+
+  /// Lengths and heights above the floor are in cells.
+  void stand(
+    CameraView camera, {
+    required double screenX,
+    required double width,
+    required double height,
+    required double foot,
+  }) {
     final scale = camera.focalLength / depth;
-    final halfWidth = width / 2 * scale;
-    if (isFlat) {
-      final radius = width / 2;
-      final nearEdge = _screenY(
-        camera,
-        bottom,
-        math.max(_nearestDepth, depth - radius),
-      );
-      final farEdge = _screenY(camera, bottom, depth + radius);
-      return PlacedBillboard(
-        this,
-        depth,
-        Rect.fromLTRB(
-          screenX - halfWidth,
-          math.min(nearEdge, farEdge),
-          screenX + halfWidth,
-          math.max(nearEdge, farEdge),
-        ),
-      );
-    }
-    final foot = _screenY(camera, bottom, depth);
-    return PlacedBillboard(
-      this,
-      depth,
-      Rect.fromLTRB(
-        screenX - halfWidth,
-        foot - height * scale,
-        screenX + halfWidth,
-        foot,
-      ),
-    );
+    isFlat = false;
+    left = screenX - width / 2 * scale;
+    right = screenX + width / 2 * scale;
+    bottom = _screenY(camera, foot, depth);
+    top = bottom - height * scale;
+  }
+
+  void lie(
+    CameraView camera, {
+    required double screenX,
+    required double width,
+    required double rise,
+  }) {
+    final radius = width / 2;
+    final nearDepth = math.max(_nearestDepth, depth - radius);
+    final nearEdge = _screenY(camera, rise, nearDepth);
+    final farEdge = _screenY(camera, rise, depth + radius);
+    final reach = radius * camera.focalLength / depth;
+    isFlat = true;
+    left = screenX - reach;
+    right = screenX + reach;
+    top = math.min(nearEdge, farEdge);
+    bottom = math.max(nearEdge, farEdge);
   }
 
   static double _screenY(CameraView camera, double height, double depth) =>
       camera.horizon + (0.5 - height) * camera.focalLength / depth;
-}
 
-class PlacedBillboard {
-  const PlacedBillboard(this.billboard, this.depth, this.area);
-
-  final Billboard billboard;
-  final double depth;
-  final Rect area;
-
-  /// Flat ones lie under everything that stands.
-  int compareTo(PlacedBillboard other) {
-    if (billboard.isFlat != other.billboard.isFlat) {
-      return billboard.isFlat ? -1 : 1;
-    }
-    return (other.depth - other.billboard.nudge).compareTo(
-      depth - billboard.nudge,
-    );
+  /// Farthest first, with flat ones under everything that stands.
+  static int compareForDrawing(Billboard a, Billboard b) {
+    if (a.isFlat != b.isFlat) return a.isFlat ? -1 : 1;
+    return (b.depth - b.nudge).compareTo(a.depth - a.nudge);
   }
 
   /// Blended over the picture, so its alpha is how much of it is hidden.
   int bodyTint(Color fog) {
     final hidden = 1 - spriteVisibility(depth);
-    final heat = billboard.heat * (1 - hidden);
-    final alpha = hidden + heat;
+    final glow = heat * (1 - hidden);
+    final alpha = hidden + glow;
     if (alpha == 0) return 0;
-    double channel(double fogChannel) => (fogChannel * hidden + heat) / alpha;
-    return packColor(alpha, channel(fog.r), channel(fog.g), channel(fog.b));
+    return packColor(
+      alpha,
+      (fog.r * hidden + glow) / alpha,
+      (fog.g * hidden + glow) / alpha,
+      (fog.b * hidden + glow) / alpha,
+    );
   }
 
-  int get lightTint {
-    final Color(:r, :g, :b) = billboard.lightColor;
-    return packColor(billboard.light * lampVisibility(depth), r, g, b);
-  }
+  int get lightTint => packColor(
+    light * lampVisibility(depth),
+    lightColor.r,
+    lightColor.g,
+    lightColor.b,
+  );
 }
