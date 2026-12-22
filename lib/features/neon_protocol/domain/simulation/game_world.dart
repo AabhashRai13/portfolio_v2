@@ -77,6 +77,8 @@ class GameWorld {
 
   Interaction? get availableInteraction => _fixtures.availableTo(player);
 
+  bool isChargerSpent(int x, int y) => _fixtures.isChargerSpent(x, y);
+
   List<GameEvent> takeEvents() {
     final events = _events;
     _events = [];

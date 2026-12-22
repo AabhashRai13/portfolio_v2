@@ -217,18 +217,18 @@ void main() {
       expect(world.grid.doors.single.openness, 0);
     });
 
-    test('are held by a living robot, not by its wreck', () {
+    test('are held by the edge of a living robot, not by its wreck', () {
       final world = GameWorld(levelOf(['#########', '#P#.D..g#', '#########']));
       final door = world.grid.doors.single;
       final guardian = world.enemies.single;
-      void park() => guardian.position = Vector2(4.5, 1.5);
+      void parkEdgeInDoorway() => guardian.position = Vector2(3.7, 1.5);
 
       door.open();
       run(
         world,
         seconds: 8,
         until: () {
-          park();
+          parkEdgeInDoorway();
           return false;
         },
       );
@@ -264,6 +264,16 @@ void main() {
       expect(world.availableInteraction, isNull);
       expect(run(world, intent: PlayerIntent()..interact = true), isEmpty);
       expect(world.player.shield, 20);
+    });
+
+    test('are known to be spent only after use', () {
+      final world = GameWorld(levelOf(['#####', 'S..PS', '#####']))
+        ..player.angle = 0
+        ..player.takeDamage(30);
+      expect(world.isChargerSpent(4, 1), isFalse);
+      run(world, intent: PlayerIntent()..interact = true);
+      expect(world.isChargerSpent(4, 1), isTrue);
+      expect(world.isChargerSpent(0, 1), isFalse);
     });
 
     test('are left alone while the shield is full', () {
@@ -525,6 +535,25 @@ void main() {
         ],
       );
       expect(world.player.weapons.owns(WeaponType.railLance), isTrue);
+    });
+
+    test('a new weapon is taken in hand', () {
+      final world = GameWorld(levelOf(['#####', '#Pr.#', '#####']));
+      walkTo(world, x: 2.5);
+      expect(world.player.weapons.current, WeaponType.arcRepeater);
+    });
+
+    test('a weapon already owned only adds ammo', () {
+      final weapons = WeaponInventory()..collect(WeaponType.arcRepeater);
+      final world = GameWorld(
+        levelOf(['#####', '#Pr.#', '#####']),
+        weapons: weapons,
+      );
+      walkTo(world, x: 2.5);
+      expect(world.pickups.single.collected, isTrue);
+      expect(world.player.weapons.current, WeaponType.pulseBlaster);
+      world.player.weapons.select(WeaponType.arcRepeater);
+      expect(world.player.weapons.reserve, 160);
     });
   });
 }

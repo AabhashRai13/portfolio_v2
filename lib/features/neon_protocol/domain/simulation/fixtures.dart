@@ -21,6 +21,8 @@ class Fixtures {
   final Set<(int, int)> _spentChargers = {};
   final RayHit _faced = RayHit();
 
+  bool isChargerSpent(int x, int y) => _spentChargers.contains((x, y));
+
   Interaction? availableTo(Player player) {
     final reachesFixture = castRay(
       _grid,
@@ -45,7 +47,7 @@ class Fixtures {
       case Interaction.door:
         _facedDoor.open();
       case Interaction.charger:
-        _spentChargers.add(_facedCell);
+        _spentChargers.add((_faced.cellX, _faced.cellY));
         player.shield = Player.maxShield;
       case null:
         break;
@@ -66,12 +68,11 @@ class Fixtures {
     return changed;
   }
 
-  (int, int) get _facedCell => (_faced.cellX, _faced.cellY);
-
   Door get _facedDoor => _grid.doorAt(_faced.cellX, _faced.cellY)!;
 
   bool _canCharge(Player player) =>
-      player.shield < Player.maxShield && !_spentChargers.contains(_facedCell);
+      player.shield < Player.maxShield &&
+      !isChargerSpent(_faced.cellX, _faced.cellY);
 
   bool _isOccupied(Door door, Player player, List<Enemy> enemies) =>
       overlapsCell(player.position, Player.radius, door.x, door.y) ||

@@ -81,7 +81,9 @@ class Player {
 
   bool _arm(WeaponType type) {
     if (!weapons.canCollect(type)) return false;
+    final isNew = !weapons.owns(type);
     weapons.collect(type);
+    if (isNew) weapons.select(type);
     return true;
   }
 
