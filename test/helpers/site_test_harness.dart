@@ -9,6 +9,11 @@ import 'package:my_portfolio/core/services/theme_preference_store.dart';
 import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
 import 'package:my_portfolio/features/contact/domain/repositories/contact_repository.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
+import 'package:my_portfolio/features/neon_protocol/data/repositories/local_high_score_repository.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/repositories/high_score_repository.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/projects/data/repositories/static_projects_repository.dart';
 import 'package:my_portfolio/features/projects/domain/repositories/projects_repository.dart';
 import 'package:my_portfolio/features/projects/presentation/controllers/work_controller.dart';
@@ -40,6 +45,7 @@ class _NoopContactRepository implements ContactRepository {
 Future<FakeLaunchService> registerSiteFakes() async {
   await getIt.reset();
   final launch = FakeLaunchService();
+  final gameStorage = <String, String>{};
   getIt
     ..registerSingleton<AppLaunchService>(launch)
     ..registerSingleton<AppThemeController>(
@@ -56,6 +62,18 @@ Future<FakeLaunchService> registerSiteFakes() async {
       () => WorkController(
         launchService: launch,
         projectsRepository: getIt<ProjectsRepository>(),
+      ),
+    )
+    ..registerSingleton<GameSettingsRepository>(
+      LocalGameSettingsRepository(storage: () => gameStorage),
+    )
+    ..registerSingleton<HighScoreRepository>(
+      LocalHighScoreRepository(storage: () => gameStorage),
+    )
+    ..registerFactory<NeonProtocolController>(
+      () => NeonProtocolController(
+        settingsRepository: getIt<GameSettingsRepository>(),
+        highScoreRepository: getIt<HighScoreRepository>(),
       ),
     );
   return launch;

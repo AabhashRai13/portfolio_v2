@@ -32,6 +32,7 @@ class Fixtures {
       math.sin(player.angle),
       _faced,
       maxDistance: _reach,
+      movingDoorsAreShut: true,
     );
     if (!reachesFixture) return null;
     return switch (_faced.tile) {

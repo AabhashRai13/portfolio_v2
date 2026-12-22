@@ -14,6 +14,7 @@ class RayHit {
 
 /// [RayHit.distance] counts lengths of the direction vector rather than world
 /// units, so casting along `forward + right * k` gives fish-eye free depths.
+/// With [movingDoorsAreShut], only a fully open door lets the ray through.
 bool castRay(
   LevelGrid grid,
   double x,
@@ -22,6 +23,7 @@ bool castRay(
   double dirY,
   RayHit out, {
   double maxDistance = 24,
+  bool movingDoorsAreShut = false,
 }) {
   var cellX = x.floor();
   var cellY = y.floor();
@@ -57,9 +59,10 @@ bool castRay(
     var textureU = along - along.floorToDouble();
     if (isDoor) {
       final openness = grid.doorAt(cellX, cellY)!.openness;
+      final gap = movingDoorsAreShut && openness < 1 ? 0.0 : openness;
       final leftCell = along.floor() != (crossedVertical ? cellY : cellX);
-      if (leftCell || textureU < openness) continue;
-      textureU -= openness;
+      if (leftCell || textureU < gap) continue;
+      textureU -= gap;
     }
     if (distance > maxDistance) return false;
 

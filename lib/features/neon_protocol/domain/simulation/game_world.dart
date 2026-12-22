@@ -80,6 +80,7 @@ class GameWorld {
   bool isChargerSpent(int x, int y) => _fixtures.isChargerSpent(x, y);
 
   List<GameEvent> takeEvents() {
+    if (_events.isEmpty) return const [];
     final events = _events;
     _events = [];
     return events;
@@ -244,6 +245,7 @@ class GameWorld {
   }
 
   void _hurtPlayer(double damage, {required Vector2 towardsAttacker}) {
+    if (!player.isAlive) return;
     player.takeDamage(damage);
     _emit(
       GameEventType.playerHurt,

@@ -148,6 +148,11 @@ void main() {
       expect(world.takeEvents(), isNotEmpty);
       expect(world.takeEvents(), isEmpty);
     });
+
+    test('a quiet step allocates no list of events', () {
+      final world = GameWorld(levelOf(room))..step(_step, PlayerIntent());
+      expect(world.takeEvents(), same(world.takeEvents()));
+    });
   });
 
   group('the start', () {
@@ -204,6 +209,41 @@ void main() {
       walkTo(world, x: 4.5);
     });
 
+    test('can be reopened at any point while closing', () {
+      final world = GameWorld(levelOf(corridor));
+      final door = world.grid.doors.single..open();
+      run(world, seconds: 6, until: () => door.openness == 1);
+      expect(world.availableInteraction, isNull);
+      run(world, seconds: 6, until: () => door.openness < 1);
+      while (door.openness > 0) {
+        expect(
+          world.availableInteraction,
+          Interaction.door,
+          reason: 'openness ${door.openness}',
+        );
+        run(world);
+      }
+
+      door.open();
+      run(world, seconds: 6, until: () => door.openness == 1);
+      run(world, seconds: 6, until: () => door.openness < 0.9);
+      final events = run(world, intent: PlayerIntent()..interact = true);
+      expect(typesOf(events), [GameEventType.doorOpened]);
+      run(world, seconds: 0.5);
+      expect(door.openness, 1);
+    });
+
+    test('leave a charger beyond them in reach once fully open', () {
+      final world = GameWorld(levelOf(['#####', '#PDS#', '#####']));
+      world.player
+        ..position = Vector2(1.7, 1.5)
+        ..takeDamage(30);
+      world.grid.doors.single
+        ..open()
+        ..update(1, occupied: false);
+      expect(world.availableInteraction, Interaction.charger);
+    });
+
     test('are out of reach beyond 1.4 cells or behind the player', () {
       final world = GameWorld(levelOf(['#######', '#P.D..#', '#######']));
       expect(world.availableInteraction, isNull);
@@ -255,6 +295,40 @@ void main() {
       scout.enter(EnemyState.chase);
       run(world, seconds: 3);
       expect(scout.position.x, lessThan(3.5));
+    });
+  });
+
+  group('the way to the player', () {
+    const aroundTheCorner = ['########', '#P.D...#', '######.#', '######s#'];
+
+    late GameWorld world;
+    late Enemy scout;
+
+    setUp(() {
+      world = GameWorld(levelOf([...aroundTheCorner, '########']));
+      scout = world.enemies.single..enter(EnemyState.chase);
+    });
+
+    test('is found again when a door opens', () {
+      run(world, seconds: 0.5);
+      expect(scout.position, Vector2(6.5, 3.5));
+      world.grid.doors.single.open();
+      run(world, seconds: 1);
+      expect(scout.position.y, lessThan(3.4));
+    });
+
+    test('is otherwise only found again when the player changes cell', () {
+      final doorOpenedUnseen = world.grid.doors.single
+        ..open()
+        ..update(1, occupied: false);
+      expect(doorOpenedUnseen.isPassable, isTrue);
+      world.player.position = Vector2(1.7, 1.5);
+      run(world, seconds: 0.5);
+      expect(scout.position, Vector2(6.5, 3.5));
+
+      world.player.position = Vector2(2.5, 1.5);
+      run(world, seconds: 0.5);
+      expect(scout.position.y, lessThan(3.4));
     });
   });
 
@@ -552,6 +626,32 @@ void main() {
       run(world, seconds: 2);
       expect(world.status, WorldStatus.playerDestroyed);
       expect(world.player.health, 0);
+    });
+
+    test('only the first of two killing strikes in a step hurts', () {
+      final world = GameWorld(levelOf(['#####', '#gPg#', '#####']));
+      world.player.takeDamage(149);
+      for (final guardian in world.enemies) {
+        guardian.enter(EnemyState.attack);
+      }
+      final events = run(world, seconds: 2);
+      expect(world.status, WorldStatus.playerDestroyed);
+      expect(countOf(GameEventType.playerHurt, events), 1);
+    });
+
+    test('only the first of two killing bolts in a step hurts', () {
+      final world = GameWorld(levelOf(openField));
+      final player = world.player
+        ..position = Vector2(6, 6)
+        ..takeDamage(149);
+      for (final start in [Vector2(4, 6), Vector2(8, 6)]) {
+        world.bolts.add(
+          EnergyBolt.aimed(from: start, at: player.position, damage: 12),
+        );
+      }
+      final events = run(world, seconds: 1);
+      expect(world.status, WorldStatus.playerDestroyed);
+      expect(countOf(GameEventType.playerHurt, events), 1);
     });
   });
 

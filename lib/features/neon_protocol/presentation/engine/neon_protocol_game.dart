@@ -6,9 +6,11 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart' hide Matrix4;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
@@ -21,11 +23,12 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/weapon_renderer.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
-  NeonProtocolGame({required this.gameWorld});
+  NeonProtocolGame({required this.controller}) {
+    // Flame would resume by itself when the tab returns.
+    pauseWhenBackgrounded = false;
+  }
 
-  static const double _fovDegrees = 70;
   static const double _turnSpeed = 2.4;
-  static const RenderDetail _detail = RenderDetail.high;
 
   /// Cells walked per bob, and heights as shares of the screen's.
   static const double _stride = 1.4;
@@ -53,24 +56,21 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     LogicalKeyboardKey.digit3,
   ];
 
-  final GameWorld gameWorld;
-
-  /// Turns off camera bob, weapon sway and shake, and softens flashes.
-  bool get reducedMotion => _effects.reducedMotion;
-  set reducedMotion(bool value) => _effects.reducedMotion = value;
+  final NeonProtocolController controller;
 
   final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
-  final PlayerIntent _intent = PlayerIntent();
-  final ScreenEffects _effects = ScreenEffects();
-  final ParticlePool _particles = ParticlePool(_detail.maxParticles);
   final MinimapRenderer _minimap = MinimapRenderer();
+  ScreenEffects _effects = ScreenEffects();
+  late ParticlePool _particles = ParticlePool(_detail.maxParticles);
+  GameWorld? _world;
   Set<LogicalKeyboardKey> _held = const {};
   _Renderers? _renderers;
   double _time = 0;
 
   @override
-  Color backgroundColor() => NeonPalette.fog(gameWorld.level.theme);
+  Color backgroundColor() =>
+      NeonPalette.fog(controller.world?.level.theme ?? LevelTheme.facility);
 
   @override
   Future<void> onLoad() async {
@@ -93,68 +93,103 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   void update(double dt) {
     super.update(dt);
+    if (!identical(controller.world, _world)) _enterWorld();
+    _applySettings();
+    if (_isInterrupted) return;
     _time += dt;
-    _readHeldKeys(dt);
-    gameWorld.step(dt, _intent);
-    gameWorld.takeEvents().forEach(_show);
+    if (_isPlaying) _readHeldKeys(dt);
+    controller.tick(dt).forEach(_show);
     _effects.update(dt);
     _particles.update(dt);
   }
 
+  bool get _isPlaying => controller.screen == GameScreen.playing;
+
+  /// Once a level has ended, its last sparks and flashes still die down.
+  bool get _isInterrupted =>
+      !_isPlaying && _world?.status == WorldStatus.running;
+
+  RenderDetail get _detail => switch (controller.settings.quality) {
+    GraphicsQuality.low => RenderDetail.low,
+    GraphicsQuality.medium => RenderDetail.medium,
+    GraphicsQuality.high || GraphicsQuality.auto => RenderDetail.high,
+  };
+
+  void _enterWorld() {
+    _world = controller.world;
+    _time = 0;
+    _effects.dispose();
+    _effects = ScreenEffects();
+    _particles = ParticlePool(_detail.maxParticles);
+  }
+
+  void _applySettings() {
+    _effects.reducedMotion = controller.reducedMotion;
+    final capacity = _detail.maxParticles;
+    if (_particles.capacity != capacity) _particles = ParticlePool(capacity);
+  }
+
   @override
   void render(Canvas canvas) {
-    final size = canvasSize.toSize();
+    if ((_world, _renderers) case (final world?, final renderers?)) {
+      _renderWorld(world, renderers, canvas, canvasSize.toSize());
+    }
+    super.render(canvas);
+  }
+
+  void _renderWorld(
+    GameWorld world,
+    _Renderers renderers,
+    Canvas canvas,
+    Size size,
+  ) {
+    final (:scene, :sprites, :weapon) = renderers;
+    final detail = _detail;
+    final reducedMotion = _effects.reducedMotion;
     _view.update(
       size: size,
-      fovDegrees: _fovDegrees,
-      player: gameWorld.player,
-      horizonShift: _headMovement * size.height,
+      fovDegrees: controller.settings.fieldOfView,
+      player: world.player,
+      horizonShift: reducedMotion ? 0 : _headMovement(world) * size.height,
     );
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    if (_renderers case final renderers?) _renderWith(renderers, canvas, size);
-    canvas.restore();
-    super.render(canvas);
-  }
-
-  void _renderWith(_Renderers renderers, Canvas canvas, Size size) {
-    final (:scene, :sprites, :weapon) = renderers;
     scene.render(
       canvas,
       size,
-      gameWorld.grid,
+      world.grid,
       _view,
-      _detail,
-      gameWorld.level.theme,
+      detail,
+      world.level.theme,
       _time,
-      isChargerSpent: gameWorld.isChargerSpent,
+      isChargerSpent: world.isChargerSpent,
     );
     sprites.render(
       canvas,
       size,
-      gameWorld,
+      world,
       _view,
       scene.depth,
-      _detail.rayCount,
+      detail.rayCount,
       _time,
     );
-    _particles.render(canvas, size, _view, scene.depth, _detail.rayCount);
+    _particles.render(canvas, size, _view, scene.depth, detail.rayCount);
     weapon.render(
       canvas,
       size,
-      gameWorld.player,
+      world.player,
       recoil: _effects.recoil,
       reducedMotion: reducedMotion,
     );
     _effects.render(canvas, size);
-    _minimap.render(canvas, size, gameWorld);
+    _minimap.render(canvas, size, world);
+    canvas.restore();
   }
 
   /// Camera bob and shake, as a share of the screen's height.
-  double get _headMovement {
-    if (reducedMotion) return 0;
-    final step = gameWorld.player.bobPhase / _stride * 2 * math.pi;
+  double _headMovement(GameWorld world) {
+    final step = world.player.bobPhase / _stride * 2 * math.pi;
     return math.sin(step) * _bobHeight +
         math.sin(_time * _shakeSpeed) * _effects.shake * _shakeHeight;
   }
@@ -168,7 +203,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     );
     switch (event.type) {
       case GameEventType.wallHit:
-        burst(9, NeonPalette.weaponLight(gameWorld.player.weapons.current));
+        burst(9, NeonPalette.weaponLight(_world!.player.weapons.current));
       case GameEventType.enemyHit:
         burst(12, NeonPalette.amber);
       case GameEventType.enemyDestroyed:
@@ -196,7 +231,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   }
 
   void _readHeldKeys(double dt) {
-    _intent
+    controller.intent
       ..forward = _axis(LogicalKeyboardKey.keyW, LogicalKeyboardKey.keyS)
       ..strafe = _axis(LogicalKeyboardKey.keyD, LogicalKeyboardKey.keyA)
       ..turn =
