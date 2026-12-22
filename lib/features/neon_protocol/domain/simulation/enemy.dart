@@ -63,8 +63,12 @@ class Enemy implements ShotTarget {
       enter(EnemyState.destroyed);
     } else if (_isStaggeredBy(amount)) {
       enter(EnemyState.hurt);
+    } else if (_isUnaware) {
+      enter(EnemyState.detect);
     }
   }
+
+  bool get _isUnaware => state == EnemyState.idle || state == EnemyState.patrol;
 
   bool _isStaggeredBy(double amount) =>
       type != EnemyType.guardian || amount >= _guardianStaggerDamage;

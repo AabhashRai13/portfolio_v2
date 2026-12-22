@@ -99,7 +99,7 @@ void main() {
 
     test('only a heavy hit staggers a guardian', () {
       final guardian = robot(EnemyType.guardian, 2.5, 1.5)..takeDamage(39);
-      expect(guardian.state, EnemyState.idle);
+      expect(guardian.state, isNot(EnemyState.hurt));
       guardian.takeDamage(40);
       expect(guardian.state, EnemyState.hurt);
     });
@@ -367,6 +367,34 @@ void main() {
         ..run(1, until: () => scout.state != EnemyState.hurt);
       expect(scout.state, EnemyState.chase);
       expect(arena.elapsed, closeTo(0.18, 0.02));
+    });
+
+    test('a light hit from afar alerts a resting or patrolling guardian', () {
+      for (final state in [EnemyState.idle, EnemyState.patrol]) {
+        final guardian = robot(
+          EnemyType.guardian,
+          13.5,
+          1.5,
+          facing: 0,
+          state: state,
+        )..takeDamage(20);
+        final arena = Arena(
+          ['################', '#P....#........#', '################'],
+          enemies: [guardian],
+        )..run(0.5);
+        expect(arena.statesVisited, [EnemyState.detect, EnemyState.chase]);
+        expect(math.cos(guardian.facing), closeTo(-1, 1e-3));
+      }
+    });
+
+    test('a light hit leaves a guardian in the middle of a chase', () {
+      final guardian = robot(
+        EnemyType.guardian,
+        8.5,
+        1.5,
+        state: EnemyState.chase,
+      )..takeDamage(20);
+      expect(guardian.state, EnemyState.chase);
     });
 
     test('a hit during the wind-up cancels that strike', () {
