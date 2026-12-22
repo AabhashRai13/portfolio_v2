@@ -6,13 +6,13 @@ import 'package:vector_math/vector_math.dart';
 // Positions are 32-bit, so a body resting on a wall can round to inside it.
 const double _contactSlop = 1e-4;
 
-/// [radius] must stay below half a cell.
 Vector2 moveCircle(
   LevelGrid grid,
   Vector2 position,
   Vector2 delta, {
   double radius = 0.25,
 }) {
+  assert(radius > 0 && radius < 0.5, 'A body must fit inside one cell');
   final steps = math.max(1, (delta.length / radius).ceil());
   final step = delta / steps.toDouble();
   final end = position.clone();
