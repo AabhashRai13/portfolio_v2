@@ -1,22 +1,32 @@
 import 'package:flame/game.dart' hide Matrix4;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
 
 import '../../../helpers/site_test_harness.dart';
+import '../helpers/fake_sound_player.dart';
+import '../helpers/loaded_game.dart';
+import '../helpers/test_levels.dart';
 import '../helpers/test_session.dart';
 
 void main() {
   Future<NeonProtocolController> show(
     WidgetTester tester, {
     NeonProtocolController? controller,
+    FakeSoundPlayer? soundPlayer,
   }) async {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: NeonProtocolGameView(controller: controller),
+        child: NeonProtocolGameView(
+          controller: controller,
+          soundPlayer: soundPlayer ?? FakeSoundPlayer(),
+        ),
       ),
     );
     final host = tester.widget<GameWidget<NeonProtocolGame>>(
@@ -50,5 +60,85 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     listenBriefly(controller);
+  });
+
+  group('sound', () {
+    late NeonProtocolController controller;
+    late FakeSoundPlayer sounds;
+
+    setUp(() {
+      controller = sessionOf([levelOf(openField)]);
+      sounds = FakeSoundPlayer();
+    });
+
+    tearDown(() => controller.dispose());
+
+    Future<void> open(WidgetTester tester) async {
+      await show(tester, controller: controller, soundPlayer: sounds);
+      await letGameLoad(tester);
+      await tester.pump();
+    }
+
+    Future<void> play(WidgetTester tester) async {
+      await tester.tap(find.text('Play'));
+      await tester.pump();
+    }
+
+    testWidgets('loads on Play, not before', (tester) async {
+      await open(tester);
+      controller
+        ..open(GameScreen.settings)
+        ..updateSettings(const GameSettings(volume: 0.5))
+        ..back();
+      await tester.pump();
+      expect(sounds.loads, isEmpty);
+
+      await play(tester);
+      expect(sounds.loads, unorderedEquals(GameSound.values));
+      expect(sounds.loopVolume, 0.5);
+    });
+
+    testWidgets('loads when a key starts play', (tester) async {
+      await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(controller.screen, GameScreen.playing);
+      expect(sounds.loads, isNotEmpty);
+    });
+
+    testWidgets('the ambience stops with the game', (tester) async {
+      await open(tester);
+      await play(tester);
+      expect(sounds.loopVolume, 0.7);
+
+      controller.pause();
+      expect(sounds.loopVolume, isNull);
+      controller
+        ..open(GameScreen.settings)
+        ..updateSettings(const GameSettings(volume: 0.2));
+      expect(sounds.loopVolume, isNull);
+      controller
+        ..back()
+        ..resume();
+      expect(sounds.loopVolume, 0.2);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(sounds.loopVolume, isNull, reason: 'the tab is hidden');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      controller.resume();
+      expect(sounds.loopVolume, 0.2);
+
+      loseLevel(controller);
+      expect(sounds.loopVolume, isNull);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('its player goes with the view', (tester) async {
+      await open(tester);
+      await play(tester);
+      await tester.pumpWidget(const SizedBox());
+      expect(sounds.disposals, 1);
+      expect(sounds.loopVolume, isNull);
+    });
   });
 }

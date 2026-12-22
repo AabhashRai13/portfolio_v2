@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flame/game.dart' hide Matrix4;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -7,6 +9,7 @@ import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/high_score_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
@@ -21,13 +24,21 @@ import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlay
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
 
 class NeonProtocolGameView extends StatefulWidget {
-  const NeonProtocolGameView({this.controller, this.pointerLock, super.key});
+  const NeonProtocolGameView({
+    this.controller,
+    this.pointerLock,
+    this.soundPlayer,
+    super.key,
+  });
 
   /// Left out, the view makes a controller of its own and disposes it.
   final NeonProtocolController? controller;
 
   /// Disposed with the view.
   final PointerLock? pointerLock;
+
+  /// Disposed with the view.
+  final SoundPlayer? soundPlayer;
 
   @override
   State<NeonProtocolGameView> createState() => _NeonProtocolGameViewState();
@@ -42,7 +53,14 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
     controller: _controller,
     pointerLock: widget.pointerLock ?? PointerLock(),
   );
-  late final _game = NeonProtocolGame(controller: _controller, input: _input);
+  late final GameAudio _audio = GameAudio(
+    player: widget.soundPlayer ?? FlameSoundPlayer(),
+  );
+  late final _game = NeonProtocolGame(
+    controller: _controller,
+    input: _input,
+    audio: _audio,
+  );
   late final AppLifecycleListener _lifecycle;
   late final Widget _gameWidget;
   late final Map<String, OverlayWidgetBuilder<NeonProtocolGame>> _overlays = {
@@ -81,6 +99,7 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
       ..removeListener(_onControllerChange)
       ..pause();
     _input.dispose();
+    unawaited(_audio.dispose());
     if (widget.controller == null) _controller.dispose();
     _focusNode.dispose();
     _isTouched.dispose();
@@ -124,9 +143,18 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
 
   void _onControllerChange() {
     _showOverlays();
+    _updateAudio();
     if (_controller.screen != GameScreen.playing) return;
     _focusNode.requestFocus();
     if (_mayLockMouse) _input.lockMouse();
+  }
+
+  void _updateAudio() {
+    final isPlaying = _controller.screen == GameScreen.playing;
+    _audio
+      ..volume = _controller.settings.volume
+      ..setPaused(paused: !isPlaying);
+    if (isPlaying) _audio.unlock();
   }
 
   /// Browsers do not count Esc as a request from the player.

@@ -88,6 +88,7 @@ flutter:
   assets:
     - assets/images/
     - assets/projects/
+    - assets/audio/neon_protocol/
 
   fonts:
     - family: ArchivoExtraCondensed

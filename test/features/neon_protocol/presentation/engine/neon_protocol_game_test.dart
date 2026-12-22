@@ -4,12 +4,16 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/game_setting
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/energy_bolt.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../../helpers/fake_pointer_lock.dart';
+import '../../helpers/fake_sound_player.dart';
 import '../../helpers/rendered_pixels.dart';
 import '../../helpers/test_input.dart';
 import '../../helpers/test_levels.dart';
@@ -38,6 +42,7 @@ void main() {
   Future<NeonProtocolGame> openGame(
     WidgetTester tester, {
     bool systemReducesMotion = false,
+    FakeSoundPlayer? soundPlayer,
   }) async {
     final controller = sessionOf(
       levels,
@@ -49,8 +54,12 @@ void main() {
       pointerLock: FakePointerLock(),
     );
     addTearDown(input.dispose);
-    final game = NeonProtocolGame(controller: controller, input: input)
-      ..onGameResize(Vector2(_size.width, _size.height));
+    final audio = GameAudio(player: soundPlayer ?? FakeSoundPlayer())..unlock();
+    final game = NeonProtocolGame(
+      controller: controller,
+      input: input,
+      audio: audio,
+    )..onGameResize(Vector2(_size.width, _size.height));
     await tester.runAsync(game.onLoad);
     addTearDown(game.onRemove);
     return game;
@@ -220,6 +229,45 @@ void main() {
       ..pause()
       ..quitToMenu();
     expect(await nextView(tester, game), first);
+  });
+
+  testWidgets('what happens in the level is heard, farther away softer', (
+    tester,
+  ) async {
+    final sounds = FakeSoundPlayer();
+    final game = await openGame(tester, soundPlayer: sounds);
+    game.controller.startNewGame();
+    game.controller.intent.fire = true;
+    game.update(frame);
+    expect(sounds.playedSounds, [GameSound.pulseShot, GameSound.wallHit]);
+    final [shot, hit] = sounds.played;
+    expect(hit.volume, lessThan(shot.volume / 2));
+  });
+
+  testWidgets('a level that ends says so once, after its last events', (
+    tester,
+  ) async {
+    final sounds = FakeSoundPlayer();
+    final game = await openGame(tester, soundPlayer: sounds);
+    game.controller.startNewGame();
+    _finishLevel(game);
+    game.controller
+      ..open(GameScreen.highScores)
+      ..back();
+    playFor(game, seconds: 0.5);
+    expect(sounds.playedSounds, [
+      GameSound.cell,
+      GameSound.unlocked,
+      GameSound.missionComplete,
+    ]);
+
+    sounds.played.clear();
+    game.controller.nextLevel();
+    final world = game.controller.world!;
+    world.player.takeDamage(Player.maxShield + Player.maxHealth - 1);
+    _strikePlayer(world);
+    playFor(game, seconds: 1);
+    expect(sounds.playedSounds, [GameSound.playerHurt, GameSound.gameOver]);
   });
 
   testWidgets('it never resumes by itself when the tab returns', (

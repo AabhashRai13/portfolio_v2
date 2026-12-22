@@ -13,6 +13,8 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dar
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
@@ -24,7 +26,11 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/weapon_renderer.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
-  NeonProtocolGame({required this.controller, required this.input}) {
+  NeonProtocolGame({
+    required this.controller,
+    required this.input,
+    required this.audio,
+  }) {
     // Flame would resume by itself when the tab returns.
     pauseWhenBackgrounded = false;
   }
@@ -36,6 +42,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   final NeonProtocolController controller;
   final GameInput input;
+  final GameAudio audio;
 
   late final GameWorld _backdrop = GameWorld(controller.firstLevel);
   final Future<GameArt> _art = GameArt.paint();
@@ -81,7 +88,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     if (_isInterrupted || dt == 0) return;
     _time += dt;
     input.beforeStep(dt);
-    controller.tick(dt).forEach(_show);
+    final wasPlaying = controller.screen == GameScreen.playing;
+    controller.tick(dt).forEach(_present);
+    if (wasPlaying) _soundEnding();
     input.afterStep();
     _effects.update(dt);
     _particles.update(dt);
@@ -182,8 +191,20 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
         math.sin(_time * _shakeSpeed) * _effects.shake * _shakeHeight;
   }
 
-  void _show(GameEvent event) {
+  void _soundEnding() {
+    switch (controller.screen) {
+      case GameScreen.levelComplete || GameScreen.campaignComplete:
+        audio.play(GameSound.missionComplete);
+      case GameScreen.gameOver:
+        audio.play(GameSound.gameOver);
+      case _:
+        break;
+    }
+  }
+
+  void _present(GameEvent event) {
     _effects.onEvent(event);
+    audio.onEvent(event, heardFrom: _world!.player.position);
     void burst(int count, Color color) => _particles.burst(
       event.position,
       count: count,
