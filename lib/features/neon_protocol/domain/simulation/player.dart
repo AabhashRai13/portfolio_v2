@@ -14,6 +14,9 @@ class Player {
   static const double radius = 0.25;
   static const double walkSpeed = 3;
   static const double sprintSpeed = 4.8;
+
+  /// Cells walked per step.
+  static const double stride = 1.4;
   static const double maxHealth = 100;
   static const double maxShield = 50;
   static const double _healthPerPack = 25;

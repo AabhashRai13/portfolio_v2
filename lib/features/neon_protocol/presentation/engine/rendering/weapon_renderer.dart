@@ -13,8 +13,6 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 class WeaponRenderer {
   WeaponRenderer(this._art);
 
-  /// Steps come once per this many cells walked.
-  static const double _stride = 1.4;
   static const double _swayAcross = 5;
   static const double _swayDown = 4;
   static const double _reloadDrop = 95;
@@ -27,28 +25,31 @@ class WeaponRenderer {
   final QuadBatch _flash = QuadBatch(2);
   final Paint _beam = Paint()..blendMode = BlendMode.plus;
 
+  /// The flash and beam are those of [firedWeapon], even when the player has
+  /// already switched to another.
   void render(
     Canvas canvas,
     Size size,
     Player player, {
     required double recoil,
+    required WeaponType firedWeapon,
     required bool reducedMotion,
   }) {
     final weapon = player.weapons.current;
     final aim = size.center(Offset.zero);
     final scale = _scaleFor(size);
-    final kick = 1 + _kickOf(weapon) * recoil * (reducedMotion ? 0.4 : 1);
+    final kick = weapon == firedWeapon ? _kickOf(weapon) * recoil : 0;
     canvas
       ..save()
       ..translate(aim.dx, size.height - _reach * scale)
-      ..scale(scale * kick);
+      ..scale(scale * (1 + kick * (reducedMotion ? 0.4 : 1)));
     if (!reducedMotion) _sway(canvas, player.bobPhase);
     _lowerForReload(canvas, player.weapons.reloadProgress);
     canvas.translate(-weaponAim.dx, -weaponAim.dy);
     final flash = (recoil - _flashEnds) / (1 - _flashEnds);
-    if (flash > 0) _drawBeam(canvas, weapon, flash);
+    if (flash > 0) _drawBeam(canvas, firedWeapon, flash);
     _drawWeapon(canvas, weapon);
-    if (flash > 0) _drawFlash(canvas, weapon, flash);
+    if (flash > 0) _drawFlash(canvas, firedWeapon, flash);
     canvas.restore();
   }
 
@@ -68,7 +69,7 @@ class WeaponRenderer {
 
   /// Only ever downwards, so the cut end of the arm never shows.
   static void _sway(Canvas canvas, double bobPhase) {
-    final step = bobPhase / _stride * math.pi;
+    final step = bobPhase / Player.stride * math.pi;
     canvas.translate(
       math.sin(step) * _swayAcross,
       (1 - math.cos(step * 2)) / 2 * _swayDown,

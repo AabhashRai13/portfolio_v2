@@ -5,10 +5,13 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/energy_bolt.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
 import 'package:vector_math/vector_math.dart';
 
+import '../../helpers/fake_pointer_lock.dart';
 import '../../helpers/rendered_pixels.dart';
+import '../../helpers/test_input.dart';
 import '../../helpers/test_levels.dart';
 import '../../helpers/test_session.dart';
 
@@ -41,7 +44,12 @@ void main() {
       systemReducesMotion: systemReducesMotion,
     );
     addTearDown(controller.dispose);
-    final game = NeonProtocolGame(controller: controller)
+    final input = GameInput(
+      controller: controller,
+      pointerLock: FakePointerLock(),
+    );
+    addTearDown(input.dispose);
+    final game = NeonProtocolGame(controller: controller, input: input)
       ..onGameResize(Vector2(_size.width, _size.height));
     await tester.runAsync(game.onLoad);
     addTearDown(game.onRemove);
@@ -71,9 +79,9 @@ void main() {
     world.player.position = start;
     _strikePlayer(world);
     world.player.angle = _towardsSideWallInView;
-    _holdFire(game, isHeld: true);
+    game.controller.intent.fire = true;
     playFor(game, seconds: 0.2);
-    _holdFire(game, isHeld: false);
+    game.controller.intent.fire = false;
   }
 
   testWidgets('a restarted level looks as it did at first', (tester) async {
@@ -166,6 +174,39 @@ void main() {
     expect(await damageEdge(reducing), full);
   });
 
+  testWidgets('M takes the map off the screen', (tester) async {
+    final game = await openGame(tester);
+    game.controller.startNewGame();
+    final withMap = await nextView(tester, game);
+    game.onKeyEvent(keyDown(LogicalKeyboardKey.keyM), const {});
+    expect(await view(tester, game), isNot(withMap));
+    game.onKeyEvent(keyDown(LogicalKeyboardKey.keyM), const {});
+    expect(await view(tester, game), withMap);
+  });
+
+  testWidgets('a held arrow key turns while time passes', (tester) async {
+    final game = await openGame(tester);
+    game.controller.startNewGame();
+    game.onKeyEvent(keyDown(LogicalKeyboardKey.arrowRight), const {});
+    playFor(game, seconds: 0.5);
+    expect(game.controller.world!.player.angle, closeTo(1.2, 1e-6));
+  });
+
+  testWidgets('a layout pass, which takes no time, tells no listener', (
+    tester,
+  ) async {
+    final game = await openGame(tester);
+    game.controller.startNewGame();
+    game.update(frame);
+    var changes = 0;
+    game.controller.hud.addListener(() => changes++);
+    game.controller.intent.fire = true;
+    game.update(0);
+    expect(changes, 0);
+    game.update(frame);
+    expect(changes, 1);
+  });
+
   testWidgets('without a level there is nothing to draw', (tester) async {
     final game = await openGame(tester);
     expect(await nextView(tester, game), everyElement(0));
@@ -182,18 +223,6 @@ void _strikePlayer(GameWorld world) {
   final target = world.player.position;
   world.bolts.add(
     EnergyBolt.aimed(from: target + Vector2(0.4, 0), at: target, damage: 12),
-  );
-}
-
-void _holdFire(NeonProtocolGame game, {required bool isHeld}) {
-  const key = LogicalKeyboardKey.space;
-  game.onKeyEvent(
-    const KeyDownEvent(
-      physicalKey: PhysicalKeyboardKey.space,
-      logicalKey: key,
-      timeStamp: Duration.zero,
-    ),
-    {if (isHeld) key},
   );
 }
 

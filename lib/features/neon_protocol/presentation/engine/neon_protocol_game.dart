@@ -10,9 +10,11 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/game_setting
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/particle_pool.dart';
@@ -23,40 +25,18 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/weapon_renderer.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
-  NeonProtocolGame({required this.controller}) {
+  NeonProtocolGame({required this.controller, required this.input}) {
     // Flame would resume by itself when the tab returns.
     pauseWhenBackgrounded = false;
   }
 
-  static const double _turnSpeed = 2.4;
-
-  /// Cells walked per bob, and heights as shares of the screen's.
-  static const double _stride = 1.4;
+  /// Heights as shares of the screen's.
   static const double _bobHeight = 0.007;
   static const double _shakeHeight = 0.012;
   static const double _shakeSpeed = 75;
 
-  static final Set<LogicalKeyboardKey> _controls = {
-    LogicalKeyboardKey.keyW,
-    LogicalKeyboardKey.keyA,
-    LogicalKeyboardKey.keyS,
-    LogicalKeyboardKey.keyD,
-    LogicalKeyboardKey.arrowLeft,
-    LogicalKeyboardKey.arrowRight,
-    LogicalKeyboardKey.keyE,
-    LogicalKeyboardKey.keyR,
-    LogicalKeyboardKey.keyM,
-    LogicalKeyboardKey.space,
-    ..._weaponKeys,
-  };
-
-  static const List<LogicalKeyboardKey> _weaponKeys = [
-    LogicalKeyboardKey.digit1,
-    LogicalKeyboardKey.digit2,
-    LogicalKeyboardKey.digit3,
-  ];
-
   final NeonProtocolController controller;
+  final GameInput input;
 
   final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
@@ -64,7 +44,6 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   ScreenEffects _effects = ScreenEffects();
   late ParticlePool _particles = ParticlePool(_detail.maxParticles);
   GameWorld? _world;
-  Set<LogicalKeyboardKey> _held = const {};
   _Renderers? _renderers;
   double _time = 0;
 
@@ -95,19 +74,21 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     super.update(dt);
     if (!identical(controller.world, _world)) _enterWorld();
     _applySettings();
-    if (_isInterrupted) return;
+    // Flame also calls this while laying out, with no time passed. Listeners
+    // could not rebuild then, so nothing may change.
+    if (_isInterrupted || dt == 0) return;
     _time += dt;
-    if (_isPlaying) _readHeldKeys(dt);
+    input.beforeStep(dt);
     controller.tick(dt).forEach(_show);
+    input.afterStep();
     _effects.update(dt);
     _particles.update(dt);
   }
 
-  bool get _isPlaying => controller.screen == GameScreen.playing;
-
   /// Once a level has ended, its last sparks and flashes still die down.
   bool get _isInterrupted =>
-      !_isPlaying && _world?.status == WorldStatus.running;
+      controller.screen != GameScreen.playing &&
+      _world?.status == WorldStatus.running;
 
   RenderDetail get _detail => switch (controller.settings.quality) {
     GraphicsQuality.low => RenderDetail.low,
@@ -180,16 +161,19 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       size,
       world.player,
       recoil: _effects.recoil,
+      firedWeapon: _effects.firedWeapon,
       reducedMotion: reducedMotion,
     );
     _effects.render(canvas, size);
-    _minimap.render(canvas, size, world);
+    _minimap
+      ..visible = input.minimapVisible.value
+      ..render(canvas, size, world);
     canvas.restore();
   }
 
   /// Camera bob and shake, as a share of the screen's height.
   double _headMovement(GameWorld world) {
-    final step = world.player.bobPhase / _stride * 2 * math.pi;
+    final step = world.player.bobPhase / Player.stride * 2 * math.pi;
     return math.sin(step) * _bobHeight +
         math.sin(_time * _shakeSpeed) * _effects.shake * _shakeHeight;
   }
@@ -220,37 +204,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   KeyEventResult onKeyEvent(
     KeyEvent event,
     Set<LogicalKeyboardKey> keysPressed,
-  ) {
-    _held = keysPressed.intersection(_controls);
-    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyM) {
-      _minimap.visible = !_minimap.visible;
-    }
-    return _controls.contains(event.logicalKey)
-        ? KeyEventResult.handled
-        : KeyEventResult.ignored;
-  }
-
-  void _readHeldKeys(double dt) {
-    controller.intent
-      ..forward = _axis(LogicalKeyboardKey.keyW, LogicalKeyboardKey.keyS)
-      ..strafe = _axis(LogicalKeyboardKey.keyD, LogicalKeyboardKey.keyA)
-      ..turn =
-          _axis(LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowLeft) *
-          _turnSpeed *
-          dt
-      ..interact = _held.contains(LogicalKeyboardKey.keyE)
-      ..reload = _held.contains(LogicalKeyboardKey.keyR)
-      ..fire = _held.contains(LogicalKeyboardKey.space)
-      ..weaponSlot = _heldWeaponSlot;
-  }
-
-  int? get _heldWeaponSlot {
-    final index = _weaponKeys.indexWhere(_held.contains);
-    return index < 0 ? null : index + 1;
-  }
-
-  double _axis(LogicalKeyboardKey positive, LogicalKeyboardKey negative) =>
-      (_held.contains(positive) ? 1 : 0) - (_held.contains(negative) ? 1 : 0);
+  ) => input.onKeyEvent(event);
 }
 
 typedef _Renderers = ({

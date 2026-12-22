@@ -15,6 +15,7 @@ void main() {
   Future<List<int>> view(
     WidgetTester tester, {
     WeaponType weapon = WeaponType.pulseBlaster,
+    WeaponType? firedWeapon,
     double bobPhase = 0,
     double recoil = 0,
     bool reducedMotion = false,
@@ -33,6 +34,7 @@ void main() {
         _size,
         player,
         recoil: recoil,
+        firedWeapon: firedWeapon ?? weapon,
         reducedMotion: reducedMotion,
       ),
     );
@@ -65,4 +67,23 @@ void main() {
     final firing = brightness(await view(tester, recoil: 1));
     expect(firing, greaterThan(resting * 1.2));
   });
+
+  testWidgets('a beam keeps the look of the weapon that fired it', (
+    tester,
+  ) async {
+    Future<List<int>> blasterAfter(WeaponType fired) =>
+        view(tester, recoil: 0.9, firedWeapon: fired);
+    final own = await blasterAfter(WeaponType.pulseBlaster);
+    final fromLance = await blasterAfter(WeaponType.railLance);
+    expect(fromLance, isNot(own));
+    expect(_redness(fromLance), greaterThan(_redness(own)));
+  });
+}
+
+int _redness(List<int> rgba) {
+  var total = 0;
+  for (var pixel = 0; pixel < rgba.length; pixel += 4) {
+    total += rgba[pixel] - rgba[pixel + 2];
+  }
+  return total;
 }

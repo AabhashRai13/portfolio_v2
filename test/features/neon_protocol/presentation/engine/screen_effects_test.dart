@@ -31,6 +31,18 @@ void main() {
     expect(effects.recoil, 0);
   });
 
+  test('the kick remembers which weapon it came from', () {
+    final effects = ScreenEffects()
+      ..onEvent(
+        GameEvent(
+          GameEventType.shotFired,
+          Vector2.zero(),
+          weapon: WeaponType.railLance,
+        ),
+      );
+    expect(effects.firedWeapon, WeaponType.railLance);
+  });
+
   test('damage shakes the view, except with reduced motion', () {
     final effects = ScreenEffects()..onEvent(event(GameEventType.playerHurt));
     expect(effects.shake, greaterThan(0));

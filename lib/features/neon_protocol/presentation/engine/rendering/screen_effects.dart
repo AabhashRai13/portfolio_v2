@@ -24,6 +24,7 @@ class ScreenEffects {
 
   double _recoil = 0;
   double _recoilSeconds = 1;
+  WeaponType _firedWeapon = WeaponType.pulseBlaster;
   double _shake = 0;
   double _damage = 0;
   ({double remaining, bool isKill}) _marker = (remaining: 0, isKill: false);
@@ -42,6 +43,8 @@ class ScreenEffects {
 
   /// Kick of the last shot, from 1 down to 0.
   double get recoil => _recoil;
+
+  WeaponType get firedWeapon => _firedWeapon;
 
   /// Strength of the camera shake, from 0 to 1.
   double get shake => reducedMotion ? 0 : _shake;
@@ -110,6 +113,7 @@ class ScreenEffects {
   }
 
   void _kick(WeaponType weapon) {
+    _firedWeapon = weapon;
     _recoil = 1;
     _recoilSeconds = switch (weapon) {
       WeaponType.pulseBlaster => 0.18,

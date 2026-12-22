@@ -1,0 +1,204 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
+
+import '../../../helpers/site_test_harness.dart';
+import '../helpers/fake_pointer_lock.dart';
+import '../helpers/loaded_game.dart';
+import '../helpers/test_levels.dart';
+import '../helpers/test_session.dart';
+
+const _alwaysShown = ['Move', 'Fire', 'Reload', 'Sprint', 'Swap', 'Pause'];
+const _phone = Size(327, 660);
+
+final LevelDefinition _doorAhead = levelOf(['######', '#PD.X#', '######']);
+
+void main() {
+  late NeonProtocolController controller;
+  late FakePointerLock lock;
+
+  Future<void> show(
+    WidgetTester tester, {
+    LevelDefinition? level,
+    Size size = _phone,
+  }) async {
+    setViewSize(tester, size);
+    controller = sessionOf([level ?? levelOf(openField)]);
+    addTearDown(controller.dispose);
+    lock = FakePointerLock();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: NeonProtocolGameView(controller: controller, pointerLock: lock),
+      ),
+    );
+    await letGameLoad(tester);
+  }
+
+  Finder control(String label) => find.bySemanticsLabel(label);
+
+  Future<TestGesture> touch(WidgetTester tester, String label) =>
+      tester.startGesture(tester.getCenter(control(label)));
+
+  testWidgets('moving and firing with two fingers', (tester) async {
+    await show(tester);
+    final left = await touch(tester, 'Move');
+    await left.moveBy(const Offset(0, -28));
+    expect(controller.intent.forward, closeTo(0.5, 0.01));
+    final right = await touch(tester, 'Fire');
+    expect(controller.intent.fire, isTrue);
+    await left.moveBy(const Offset(0, -200));
+    expect(controller.intent.forward, 1);
+    expect(controller.intent.sprint, isTrue);
+    expect(controller.intent.fire, isTrue);
+
+    await left.up();
+    expect(controller.intent.forward, 0);
+    expect(controller.intent.fire, isTrue);
+    await right.up();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.intent.fire, isFalse);
+  });
+
+  testWidgets('a third finger looks around meanwhile', (tester) async {
+    await show(tester);
+    final left = await touch(tester, 'Move');
+    final right = await touch(tester, 'Sprint');
+    final look = await tester.startGesture(const Offset(160, 200));
+    await look.moveBy(const Offset(40, 0));
+    expect(controller.intent.turn, closeTo(0.1, 1e-9));
+    expect(controller.intent.sprint, isTrue);
+    expect(lock.requests, 0);
+    for (final finger in [left, right, look]) {
+      await finger.up();
+    }
+  });
+
+  testWidgets('a thumb that slides off a button lets it go', (tester) async {
+    await show(tester);
+    final thumb = await touch(tester, 'Sprint');
+    await thumb.moveBy(const Offset(4, 4));
+    expect(controller.intent.sprint, isTrue);
+    await thumb.moveBy(const Offset(-80, 0));
+    expect(controller.intent.sprint, isFalse);
+    await thumb.up();
+  });
+
+  testWidgets('a cancelled touch lets go', (tester) async {
+    await show(tester);
+    final sprint = await touch(tester, 'Sprint');
+    final stick = await touch(tester, 'Move');
+    await stick.moveBy(const Offset(20, 0));
+    final look = await tester.startGesture(const Offset(160, 200));
+    await sprint.cancel();
+    await stick.cancel();
+    await look.cancel();
+    expect(controller.intent.sprint, isFalse);
+    expect(controller.intent.strafe, 0);
+
+    final again = await tester.startGesture(const Offset(160, 200));
+    await again.moveBy(const Offset(40, 0));
+    expect(controller.intent.turn, closeTo(0.1, 1e-9));
+    await again.up();
+  });
+
+  testWidgets('one tap reloads', (tester) async {
+    await show(tester);
+    controller.world!.player.weapons.tryFire();
+    final tap = await touch(tester, 'Reload');
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.hud.value!.isReloading, isTrue);
+    await tap.up();
+  });
+
+  testWidgets('Use shows only beside something to use', (tester) async {
+    await show(tester);
+    expect(control('Use'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, level: _doorAhead);
+    expect(control('Use'), findsOneWidget);
+    final tap = await touch(tester, 'Use');
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.world!.grid.doors.single.isOpening, isTrue);
+    await tap.up();
+    await tester.pump();
+    expect(control('Use'), findsNothing);
+  });
+
+  testWidgets('Pause takes the controls away until play goes on', (
+    tester,
+  ) async {
+    await show(tester);
+    final tap = await touch(tester, 'Pause');
+    await tester.pump();
+    expect(controller.screen, GameScreen.paused);
+    expect(find.byType(TouchControls), findsNothing);
+    await tap.moveBy(const Offset(90, 0));
+    await tap.up();
+    expect(tester.takeException(), isNull);
+
+    controller.resume();
+    await tester.pump();
+    expect(find.byType(TouchControls), findsOneWidget);
+  });
+
+  testWidgets(
+    'on a desktop they appear with the first touch',
+    (tester) async {
+      await show(tester);
+      final mouse = await tester.startGesture(
+        const Offset(160, 200),
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.up();
+      await tester.pump();
+      expect(find.byType(TouchControls), findsNothing);
+      final finger = await tester.startGesture(const Offset(160, 200));
+      await finger.up();
+      await tester.pump();
+      expect(find.byType(TouchControls), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  for (final size in const [
+    Size(272, 400),
+    _phone,
+    Size(720, 900),
+    Size(764, 260),
+  ]) {
+    testWidgets('controls are roomy and apart at $size', (tester) async {
+      await show(tester, level: _doorAhead, size: size);
+      expect(tester.takeException(), isNull);
+      final areas = {
+        for (final label in [..._alwaysShown, 'Use'])
+          label: tester.getRect(control(label)),
+      };
+      final screen = (Offset.zero & size).deflate(12);
+      for (final MapEntry(key: label, value: area) in areas.entries) {
+        expect(area.shortestSide, greaterThanOrEqualTo(48), reason: label);
+        expect(screen.expandToInclude(area), screen, reason: label);
+        for (final MapEntry(key: other, value: otherArea) in areas.entries) {
+          if (other == label) continue;
+          expect(area.overlaps(otherArea), isFalse, reason: '$label, $other');
+        }
+      }
+    });
+  }
+
+  testWidgets('controls stay clear of a notch', (tester) async {
+    await show(tester);
+    final before = tester.getRect(control('Move'));
+    tester.view.padding = const FakeViewPadding(left: 50, bottom: 34);
+    await tester.pump();
+    final after = tester.getRect(control('Move'));
+    expect(after.left, 50);
+    expect(after.bottom, _phone.height - 34);
+    expect(after, isNot(before));
+  });
+}

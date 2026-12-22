@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
+
+/// A stick and buttons over the game. Touches that miss them fall through to
+/// the view below, where they look around.
+class TouchControls extends StatelessWidget {
+  const TouchControls({
+    required this.controller,
+    required this.input,
+    super.key,
+  });
+
+  static const double _margin = 16;
+  static const double _gap = 10;
+
+  final NeonProtocolController controller;
+  final GameInput input;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    minimum: const EdgeInsets.all(_margin),
+    child: Stack(
+      children: [
+        Align(
+          alignment: Alignment.topLeft,
+          child: _TouchButton(
+            label: 'Pause',
+            icon: Icons.pause_sharp,
+            onPress: (_) => controller.pause(),
+          ),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              _Stick(onPush: input.moveStick),
+              const SizedBox(width: _gap),
+              Expanded(child: _buttons()),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buttons() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      _pressedButtons(),
+      const SizedBox(height: _gap),
+      _fromTheRight([
+        _heldButton('Fire', Icons.gps_fixed_sharp, HeldAction.fire, size: 72),
+        _heldButton('Sprint', Icons.directions_run_sharp, HeldAction.sprint),
+      ]),
+    ],
+  );
+
+  Widget _pressedButtons() => ValueListenableBuilder<HudState?>(
+    valueListenable: controller.hud,
+    builder: (context, hud, _) => _fromTheRight([
+      _TouchButton(
+        label: 'Reload',
+        icon: Icons.refresh_sharp,
+        onPress: (_) => input.reload(),
+      ),
+      _TouchButton(
+        label: 'Swap',
+        icon: Icons.swap_horiz_sharp,
+        onPress: (_) => input.swapWeapon(),
+      ),
+      if (hud?.interaction != null)
+        _TouchButton(
+          label: 'Use',
+          icon: Icons.touch_app_sharp,
+          onPress: (_) => input.interact(),
+        ),
+    ]),
+  );
+
+  /// Buttons without room go above the others, which keep their places.
+  Widget _fromTheRight(List<Widget> buttons) => Wrap(
+    spacing: _gap,
+    runSpacing: _gap,
+    textDirection: TextDirection.rtl,
+    verticalDirection: VerticalDirection.up,
+    children: buttons,
+  );
+
+  Widget _heldButton(
+    String label,
+    IconData icon,
+    HeldAction action, {
+    double size = _TouchButton.defaultSize,
+  }) => _TouchButton(
+    label: label,
+    icon: icon,
+    size: size,
+    onPress: (pointer) => input.hold(pointer, action),
+    onRelease: input.release,
+  );
+}
+
+class _TouchButton extends StatefulWidget {
+  const _TouchButton({
+    required this.label,
+    required this.icon,
+    required this.onPress,
+    this.onRelease,
+    this.size = defaultSize,
+  });
+
+  static const double defaultSize = 52;
+
+  final String label;
+  final IconData icon;
+  final double size;
+  final ValueChanged<int> onPress;
+  final ValueChanged<int>? onRelease;
+
+  @override
+  State<_TouchButton> createState() => _TouchButtonState();
+}
+
+class _TouchButtonState extends State<_TouchButton> {
+  int? _pointer;
+
+  void _press(PointerDownEvent event) {
+    if (_pointer != null) return;
+    setState(() => _pointer = event.pointer);
+    widget.onPress(event.pointer);
+  }
+
+  void _releaseOutside(PointerMoveEvent event) {
+    final area = Offset.zero & Size.square(widget.size);
+    if (!area.contains(event.localPosition)) _release(event);
+  }
+
+  void _release(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    widget.onRelease?.call(event.pointer);
+    _pointer = null;
+    // Pausing removes the buttons from under the fingers that hold them.
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: widget.label,
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: _press,
+      onPointerMove: _releaseOutside,
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: DecoratedBox(
+        decoration: _plate(
+          shape: BeveledRectangleBorder(
+            side: _edge,
+            borderRadius: const BorderRadius.all(Radius.circular(9)),
+          ),
+          isPressed: _pointer != null,
+        ),
+        child: SizedBox.square(
+          dimension: widget.size,
+          child: Icon(
+            widget.icon,
+            size: widget.size * 0.46,
+            color: NeonPalette.cyanCore.withValues(alpha: 0.85),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Stick extends StatefulWidget {
+  const _Stick({required this.onPush});
+
+  /// Told how far the stick is from its centre, at most 1 in any direction.
+  final ValueChanged<Offset> onPush;
+
+  @override
+  State<_Stick> createState() => _StickState();
+}
+
+class _StickState extends State<_Stick> {
+  static const double _radius = 56;
+  static const double _thumbRadius = 24;
+
+  int? _pointer;
+  Offset _push = Offset.zero;
+
+  void _grab(PointerDownEvent event) {
+    if (_pointer != null) return;
+    _pointer = event.pointer;
+    _follow(event);
+  }
+
+  void _follow(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    final reach =
+        (event.localPosition - const Offset(_radius, _radius)) / _radius;
+    _moveTo(reach.distance > 1 ? reach / reach.distance : reach);
+  }
+
+  void _letGo(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    _pointer = null;
+    _moveTo(Offset.zero);
+  }
+
+  void _moveTo(Offset push) {
+    // Pausing removes the stick from under the finger that holds it.
+    if (!mounted) return;
+    setState(() => _push = push);
+    widget.onPush(push);
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Move',
+    child: Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: _grab,
+      onPointerMove: _follow,
+      onPointerUp: _letGo,
+      onPointerCancel: _letGo,
+      child: DecoratedBox(
+        decoration: _plate(shape: CircleBorder(side: _edge)),
+        child: SizedBox.square(
+          dimension: _radius * 2,
+          child: Center(
+            child: Transform.translate(
+              offset: _push * (_radius - _thumbRadius),
+              child: DecoratedBox(
+                decoration: _plate(
+                  shape: CircleBorder(side: _edge),
+                  isPressed: true,
+                ),
+                child: const SizedBox.square(dimension: _thumbRadius * 2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+final BorderSide _edge = BorderSide(
+  color: NeonPalette.cyan.withValues(alpha: 0.55),
+  width: 1.5,
+);
+
+ShapeDecoration _plate({required ShapeBorder shape, bool isPressed = false}) =>
+    ShapeDecoration(
+      shape: shape,
+      color: isPressed
+          ? NeonPalette.cyan.withValues(alpha: 0.35)
+          : NeonPalette.recess.withValues(alpha: 0.45),
+    );
