@@ -10,6 +10,7 @@ import 'package:my_portfolio/features/blog_list/presentation/controllers/blog_li
 import 'package:my_portfolio/features/blog_list/presentation/views/blog_list_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/contact_landing_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/landing_page.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
 import 'package:my_portfolio/features/newsletter/presentation/controllers/newsletter_controller.dart';
 import 'package:my_portfolio/features/newsletter/presentation/views/newsletter_page.dart';
 import 'package:my_portfolio/features/projects/presentation/controllers/work_controller.dart';
@@ -52,6 +53,13 @@ class AppRouter {
                     controller: getIt.get<WorkController>(),
                   ),
                 ),
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.neonProtocolSegment,
+              pageBuilder: (context, state) => _sitePage(
+                state,
+                const AppThemeScope(child: NeonProtocolPage()),
               ),
             ),
           ],

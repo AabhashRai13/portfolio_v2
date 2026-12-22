@@ -3,6 +3,8 @@ abstract final class AppRoutes {
   static const String work = '/work';
   static const String allWorkSegment = 'all';
   static const String allWork = '$work/$allWorkSegment';
+  static const String neonProtocolSegment = 'neon-protocol';
+  static const String neonProtocol = '$work/$neonProtocolSegment';
   static const String about = '/about';
   static const String contact = '/contact';
   static const String blog = '/blog';
