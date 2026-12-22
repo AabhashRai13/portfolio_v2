@@ -185,6 +185,26 @@ void main() {
       expect(scout.position.distanceTo(start), inInclusiveRange(0.9, 4));
     });
 
+    test('never picks a doorway to rest in', () {
+      final arena = Arena(
+        ['######', '#D.D.#', '######', '#...P#', '######'],
+        enemies: [robot(EnemyType.scout, 2.5, 1.5)],
+      );
+      for (final door in arena.grid.doors) {
+        door
+          ..open()
+          ..update(1, occupied: false);
+      }
+      final goals = <Vector2>{};
+      arena.run(
+        60,
+        afterEachStep: () => goals.addAll([?arena.enemies.single.patrolGoal]),
+      );
+      expect(goals, contains(Vector2(4.5, 1.5)));
+      expect(goals, isNot(contains(Vector2(1.5, 1.5))));
+      expect(goals, isNot(contains(Vector2(3.5, 1.5))));
+    });
+
     test('a robot with nowhere to go keeps resting', () {
       final scout = robot(EnemyType.scout, 3.5, 1.5);
       Arena(['#####', '#P#.#', '#####'], enemies: [scout]).run(10);
@@ -507,6 +527,35 @@ void main() {
       expect(bolt.position.x, closeTo(3, 1e-3));
       bolt.update(1, LevelGrid.parse(_divided));
       expect(bolt.position.x, closeTo(3, 1e-3));
+    });
+
+    test('stops at a wall when a step ends exactly on its face', () {
+      final grid = LevelGrid.parse([
+        '#########################',
+        '#P.......#..............#',
+        '#########################',
+      ]);
+      final bolt = EnergyBolt.aimed(
+        from: Vector2(5.5, 1.5),
+        at: Vector2(12.5, 1.5),
+        damage: 12,
+      );
+      for (var i = 0; i < 300; i++) {
+        bolt.update(0.02, grid);
+      }
+      expect(bolt.spent, isTrue);
+      expect(bolt.position.x, closeTo(9, 1e-3));
+    });
+
+    test('stops in a closed doorway, wherever its steps end', () {
+      final grid = LevelGrid.parse(['########', '#P..D..#', '########']);
+      for (final dt in [0.01, 0.02, 0.035, 0.05]) {
+        final bolt = boltTowards(Vector2(6.5, 1.5));
+        for (var i = 0; i < 100; i++) {
+          bolt.update(dt, grid);
+        }
+        expect(bolt.position.x, inInclusiveRange(4, 4.51), reason: 'dt $dt');
+      }
     });
   });
 }

@@ -10,7 +10,7 @@ Vector2 moveCircle(
   LevelGrid grid,
   Vector2 position,
   Vector2 delta, {
-  double radius = 0.25,
+  required double radius,
 }) {
   assert(radius > 0 && radius < 0.5, 'A body must fit inside one cell');
   final steps = math.max(1, (delta.length / radius).ceil());
@@ -27,6 +27,14 @@ Vector2 moveCircle(
     );
   }
   return end;
+}
+
+bool overlapsCell(Vector2 position, double radius, int x, int y) {
+  final nearest = Vector2(
+    position.x.clamp(x, x + 1).toDouble(),
+    position.y.clamp(y, y + 1).toDouble(),
+  );
+  return position.distanceTo(nearest) < radius - _contactSlop;
 }
 
 double _slide(

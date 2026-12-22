@@ -26,10 +26,12 @@ class EnergyBolt {
   Vector2 velocity;
   double damage;
   bool spent = false;
+  late Vector2 _previousPosition = position;
 
   void update(double dt, LevelGrid grid) {
     if (spent) return;
-    spent = castRay(
+    _previousPosition = position;
+    final hitsWall = castRay(
       grid,
       position.x,
       position.y,
@@ -38,6 +40,18 @@ class EnergyBolt {
       _wallHit,
       maxDistance: dt,
     );
-    position += velocity * (spent ? _wallHit.distance : dt);
+    position += velocity * (hitsWall ? _wallHit.distance : dt);
+    // The next ray would skip a wall or door that this step ended inside.
+    spent = hitsWall || grid.blocks(position.x.floor(), position.y.floor());
+  }
+
+  /// Whether the last step's path came within [radius] of [centre].
+  bool crossed(Vector2 centre, double radius) {
+    final path = position - _previousPosition;
+    final toCentre = centre - _previousPosition;
+    final along = path.length2 == 0
+        ? 0.0
+        : (toCentre.dot(path) / path.length2).clamp(0.0, 1.0);
+    return (path * along).distanceTo(toCentre) < radius;
   }
 }

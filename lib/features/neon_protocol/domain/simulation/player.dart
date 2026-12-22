@@ -33,7 +33,12 @@ class Player {
 
   void move(PlayerIntent intent, LevelGrid grid, double dt) {
     angle += intent.turn;
-    final end = moveCircle(grid, position, _velocity(intent) * dt);
+    final end = moveCircle(
+      grid,
+      position,
+      _velocity(intent) * dt,
+      radius: Player.radius,
+    );
     final walked = end.distanceTo(position);
     position = end;
     bobPhase += walked;
@@ -80,10 +85,16 @@ class Player {
     return true;
   }
 
+  /// Radians clockwise from the view, from -π to π.
+  double bearingOf(Vector2 direction) =>
+      math.atan2(direction.dot(_right), direction.dot(_forward));
+
+  Vector2 get _forward => Vector2(math.cos(angle), math.sin(angle));
+
+  Vector2 get _right => Vector2(-math.sin(angle), math.cos(angle));
+
   Vector2 _velocity(PlayerIntent intent) {
-    final forward = Vector2(math.cos(angle), math.sin(angle));
-    final right = Vector2(-forward.y, forward.x);
-    final heading = forward * intent.forward + right * intent.strafe;
+    final heading = _forward * intent.forward + _right * intent.strafe;
     if (heading.length > 1) heading.normalize();
     final isSprinting = intent.sprint && intent.forward > 0;
     return heading * (isSprinting ? sprintSpeed : walkSpeed);

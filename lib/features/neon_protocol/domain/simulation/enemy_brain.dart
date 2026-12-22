@@ -169,7 +169,8 @@ class EnemyBrain {
         for (var dx = -_patrolRange; dx <= _patrolRange; dx++)
           if ((dx != 0 || dy != 0) &&
               dx * dx + dy * dy <= _patrolRange * _patrolRange &&
-              !turn.grid.blocks(cellX + dx, cellY + dy))
+              !turn.grid.blocks(cellX + dx, cellY + dy) &&
+              turn.grid.doorAt(cellX + dx, cellY + dy) == null)
             Vector2(cellX + dx + 0.5, cellY + dy + 0.5),
     ].where(turn.canWalkStraightTo).toList();
     return goals.isEmpty ? null : goals[_random.nextInt(goals.length)];

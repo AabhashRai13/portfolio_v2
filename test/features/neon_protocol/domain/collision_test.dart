@@ -8,20 +8,30 @@ import '../helpers/test_levels.dart';
 void main() {
   test('slides along a wall instead of sticking', () {
     final grid = LevelGrid.parse(room);
-    final end = moveCircle(grid, Vector2(1.3, 1.5), Vector2(-0.5, 0.4));
+    final end = moveCircle(
+      grid,
+      Vector2(1.3, 1.5),
+      Vector2(-0.5, 0.4),
+      radius: 0.25,
+    );
     expect(end.x, closeTo(1.25, 1e-3));
     expect(end.y, closeTo(1.9, 1e-3));
   });
 
   test('a huge step cannot pass through a wall', () {
     final grid = LevelGrid.parse(room);
-    final end = moveCircle(grid, Vector2(1.5, 1.5), Vector2(40, 0));
+    final end = moveCircle(
+      grid,
+      Vector2(1.5, 1.5),
+      Vector2(40, 0),
+      radius: 0.25,
+    );
     expect(end.x, lessThan(4));
   });
 
   test('leaves the starting position untouched', () {
     final start = Vector2(1.5, 1.5);
-    moveCircle(LevelGrid.parse(room), start, Vector2(1, 1));
+    moveCircle(LevelGrid.parse(room), start, Vector2(1, 1), radius: 0.25);
     expect(start, Vector2(1.5, 1.5));
   });
 
@@ -52,19 +62,35 @@ void main() {
 
   test('a corner is met by the circle, not by its bounding box', () {
     final grid = LevelGrid.parse(['#####', '#P..#', '#.#.#', '#...#', '#####']);
-    final end = moveCircle(grid, Vector2(1.5, 1.8), Vector2(0.3, 0));
+    final end = moveCircle(
+      grid,
+      Vector2(1.5, 1.8),
+      Vector2(0.3, 0),
+      radius: 0.25,
+    );
     expect(end.x, closeTo(1.8, 1e-3));
-    final stopped = moveCircle(grid, Vector2(1.5, 1.8), Vector2(1, 0));
+    final stopped = moveCircle(
+      grid,
+      Vector2(1.5, 1.8),
+      Vector2(1, 0),
+      radius: 0.25,
+    );
     expect(stopped.x, closeTo(1.85, 1e-3));
   });
 
   test('a closed door blocks until it opens', () {
     final grid = LevelGrid.parse(['#####', '#PD.#', '#####']);
     final start = Vector2(1.5, 1.5);
-    expect(moveCircle(grid, start, Vector2(2, 0)).x, closeTo(1.75, 1e-3));
+    expect(
+      moveCircle(grid, start, Vector2(2, 0), radius: 0.25).x,
+      closeTo(1.75, 1e-3),
+    );
     grid.doorAt(2, 1)!
       ..open()
       ..update(1, occupied: false);
-    expect(moveCircle(grid, start, Vector2(2, 0)).x, closeTo(3.5, 1e-3));
+    expect(
+      moveCircle(grid, start, Vector2(2, 0), radius: 0.25).x,
+      closeTo(3.5, 1e-3),
+    );
   });
 }

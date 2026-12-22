@@ -14,6 +14,8 @@ class Door {
   bool _isOpening = false;
   double _secondsUnoccupied = 0;
 
+  bool get isOpening => _isOpening;
+
   bool get isPassable => openness >= _passableOpenness;
 
   void open() {
