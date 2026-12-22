@@ -32,10 +32,10 @@ void main() {
       ..removeListener(ignore);
   }
 
-  testWidgets('the game is playable as soon as it is shown', (tester) async {
+  testWidgets('the game opens on its menu', (tester) async {
     await registerSiteFakes();
     final controller = await show(tester);
-    expect(controller.screen, GameScreen.playing);
+    expect(controller.screen, GameScreen.mainMenu);
 
     await tester.pumpWidget(const SizedBox());
     expect(() => listenBriefly(controller), throwsFlutterError);

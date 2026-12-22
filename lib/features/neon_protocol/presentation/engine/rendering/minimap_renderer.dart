@@ -37,17 +37,24 @@ class MinimapRenderer {
   Picture? _cells;
   bool _cellsShowUnlocked = false;
 
-  void render(Canvas canvas, Size size, GameWorld world) {
-    _explore(world);
-    if (!visible) return;
-    final extent = size.width < _narrowScreen ? _narrowExtent : _wideExtent;
-    final grid = world.grid;
-    final frame = Rect.fromLTWH(
-      size.width - extent - _margin,
+  static bool isNarrow(Size screen) => screen.width < _narrowScreen;
+
+  static Rect frameOn(Size screen) {
+    final extent = isNarrow(screen) ? _narrowExtent : _wideExtent;
+    return Rect.fromLTWH(
+      screen.width - extent - _margin,
       _margin,
       extent,
       extent,
     );
+  }
+
+  void render(Canvas canvas, Size size, GameWorld world) {
+    _explore(world);
+    if (!visible) return;
+    final grid = world.grid;
+    final frame = frameOn(size);
+    final extent = frame.width;
     final cell = extent / math.max(grid.width, grid.height);
     canvas
       ..drawRect(

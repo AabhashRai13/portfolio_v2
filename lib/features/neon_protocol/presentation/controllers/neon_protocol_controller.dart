@@ -60,6 +60,7 @@ class NeonProtocolController extends ChangeNotifier {
   _Loadout _loadoutAtStart = (score: 0, weapons: WeaponInventory());
   GameSettings _settings;
   List<HighScore> _highScores;
+  HighScore? _lastRun;
 
   GameScreen get screen => _screen;
 
@@ -74,6 +75,12 @@ class NeonProtocolController extends ChangeNotifier {
 
   /// Best first.
   List<HighScore> get highScores => _highScores;
+
+  /// The run just finished, until play goes on. Null if it was not recorded.
+  HighScore? get lastRun => _lastRun;
+
+  /// Shown behind the menu.
+  LevelDefinition get firstLevel => _levels.first;
 
   bool get reducedMotion => _settings.reducedMotion ?? _systemReducesMotion();
 
@@ -150,6 +157,7 @@ class NeonProtocolController extends ChangeNotifier {
   void _startLevel(int index, _Loadout loadout) {
     _levelIndex = index;
     _loadoutAtStart = loadout;
+    _lastRun = null;
     final world = _world = GameWorld(
       _levels[index],
       score: loadout.score,
@@ -177,14 +185,14 @@ class NeonProtocolController extends ChangeNotifier {
 
   void _record(int score, {required bool completed}) {
     if (score == 0) return;
-    _highScores = _highScoreRepository.add(
-      HighScore(
-        score: score,
-        levelReached: _levelIndex + 1,
-        completed: completed,
-        achievedAt: _clock(),
-      ),
+    final run = HighScore(
+      score: score,
+      levelReached: _levelIndex + 1,
+      completed: completed,
+      achievedAt: _clock(),
     );
+    _lastRun = run;
+    _highScores = _highScoreRepository.add(run);
   }
 
   void _show(GameScreen screen) {

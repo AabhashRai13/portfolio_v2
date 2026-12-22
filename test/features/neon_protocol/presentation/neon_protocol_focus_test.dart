@@ -44,6 +44,7 @@ void main() {
         ),
       ),
     );
+    controller.startNewGame();
     await tester.pump();
   }
 
@@ -108,22 +109,6 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(controller.screen, GameScreen.paused);
-  });
-
-  testWidgets('the click that resumes does not fire', (tester) async {
-    await showInPage(tester);
-    controller.pause();
-    await tester.pump();
-    final click = await pressGame(tester);
-    await click.moveBy(const Offset(40, 0));
-    expect(controller.screen, GameScreen.playing);
-    expect(controller.intent.fire, isFalse);
-    expect(controller.intent.turn, 0);
-    await click.up();
-
-    final shot = await pressGame(tester);
-    expect(controller.intent.fire, isTrue);
-    await shot.up();
   });
 
   testWidgets('the click that focuses the game does not fire', (tester) async {

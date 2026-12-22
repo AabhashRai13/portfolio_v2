@@ -7,7 +7,6 @@ import 'package:flame/game.dart' hide Matrix4;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -38,6 +37,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final NeonProtocolController controller;
   final GameInput input;
 
+  late final GameWorld _backdrop = GameWorld(controller.firstLevel);
   final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
   final MinimapRenderer _minimap = MinimapRenderer();
@@ -47,9 +47,11 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   _Renderers? _renderers;
   double _time = 0;
 
+  /// The level in play, or the first one standing still behind the menu.
+  GameWorld get _worldInView => controller.world ?? _backdrop;
+
   @override
-  Color backgroundColor() =>
-      NeonPalette.fog(controller.world?.level.theme ?? LevelTheme.facility);
+  Color backgroundColor() => NeonPalette.fog(_worldInView.level.theme);
 
   @override
   Future<void> onLoad() async {
@@ -72,7 +74,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   void update(double dt) {
     super.update(dt);
-    if (!identical(controller.world, _world)) _enterWorld();
+    if (!identical(_worldInView, _world)) _enterWorld();
     _applySettings();
     // Flame also calls this while laying out, with no time passed. Listeners
     // could not rebuild then, so nothing may change.
@@ -97,7 +99,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   };
 
   void _enterWorld() {
-    _world = controller.world;
+    _world = _worldInView;
     _time = 0;
     _effects.dispose();
     _effects = ScreenEffects();
@@ -164,10 +166,12 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       firedWeapon: _effects.firedWeapon,
       reducedMotion: reducedMotion,
     );
-    _effects.render(canvas, size);
-    _minimap
-      ..visible = input.minimapVisible.value
-      ..render(canvas, size, world);
+    if (!identical(world, _backdrop)) {
+      _effects.render(canvas, size);
+      _minimap
+        ..visible = input.minimapVisible.value
+        ..render(canvas, size, world);
+    }
     canvas.restore();
   }
 

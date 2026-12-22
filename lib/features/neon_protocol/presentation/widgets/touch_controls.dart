@@ -4,6 +4,16 @@ import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neo
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 
+/// What the buttons show, for the prompts and help that name them.
+abstract final class TouchIcons {
+  static const IconData pause = Icons.pause_sharp;
+  static const IconData fire = Icons.gps_fixed_sharp;
+  static const IconData sprint = Icons.directions_run_sharp;
+  static const IconData reload = Icons.refresh_sharp;
+  static const IconData swap = Icons.swap_horiz_sharp;
+  static const IconData use = Icons.touch_app_sharp;
+}
+
 /// A stick and buttons over the game. Touches that miss them fall through to
 /// the view below, where they look around.
 class TouchControls extends StatelessWidget {
@@ -13,7 +23,8 @@ class TouchControls extends StatelessWidget {
     super.key,
   });
 
-  static const double _margin = 16;
+  static const double margin = 16;
+  static const double buttonSize = 52;
   static const double _gap = 10;
 
   final NeonProtocolController controller;
@@ -21,14 +32,14 @@ class TouchControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-    minimum: const EdgeInsets.all(_margin),
+    minimum: const EdgeInsets.all(margin),
     child: Stack(
       children: [
         Align(
           alignment: Alignment.topLeft,
           child: _TouchButton(
             label: 'Pause',
-            icon: Icons.pause_sharp,
+            icon: TouchIcons.pause,
             onPress: (_) => controller.pause(),
           ),
         ),
@@ -54,8 +65,8 @@ class TouchControls extends StatelessWidget {
       _pressedButtons(),
       const SizedBox(height: _gap),
       _fromTheRight([
-        _heldButton('Fire', Icons.gps_fixed_sharp, HeldAction.fire, size: 72),
-        _heldButton('Sprint', Icons.directions_run_sharp, HeldAction.sprint),
+        _heldButton('Fire', TouchIcons.fire, HeldAction.fire, size: 72),
+        _heldButton('Sprint', TouchIcons.sprint, HeldAction.sprint),
       ]),
     ],
   );
@@ -65,18 +76,18 @@ class TouchControls extends StatelessWidget {
     builder: (context, hud, _) => _fromTheRight([
       _TouchButton(
         label: 'Reload',
-        icon: Icons.refresh_sharp,
+        icon: TouchIcons.reload,
         onPress: (_) => input.reload(),
       ),
       _TouchButton(
         label: 'Swap',
-        icon: Icons.swap_horiz_sharp,
+        icon: TouchIcons.swap,
         onPress: (_) => input.swapWeapon(),
       ),
       if (hud?.interaction != null)
         _TouchButton(
           label: 'Use',
-          icon: Icons.touch_app_sharp,
+          icon: TouchIcons.use,
           onPress: (_) => input.interact(),
         ),
     ]),
@@ -95,7 +106,7 @@ class TouchControls extends StatelessWidget {
     String label,
     IconData icon,
     HeldAction action, {
-    double size = _TouchButton.defaultSize,
+    double size = buttonSize,
   }) => _TouchButton(
     label: label,
     icon: icon,
@@ -111,10 +122,8 @@ class _TouchButton extends StatefulWidget {
     required this.icon,
     required this.onPress,
     this.onRelease,
-    this.size = defaultSize,
+    this.size = TouchControls.buttonSize,
   });
-
-  static const double defaultSize = 52;
 
   final String label;
   final IconData icon;

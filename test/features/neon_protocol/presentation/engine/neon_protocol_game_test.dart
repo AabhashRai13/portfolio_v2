@@ -207,9 +207,19 @@ void main() {
     expect(changes, 1);
   });
 
-  testWidgets('without a level there is nothing to draw', (tester) async {
+  testWidgets('behind the menu the first level stands still', (tester) async {
     final game = await openGame(tester);
-    expect(await nextView(tester, game), everyElement(0));
+    final first = await nextView(tester, game);
+    expect(first.toSet().length, greaterThan(10), reason: 'it is drawn');
+    playFor(game, seconds: 0.5);
+    expect(await view(tester, game), first);
+
+    game.controller.startNewGame();
+    await nextView(tester, game);
+    game.controller
+      ..pause()
+      ..quitToMenu();
+    expect(await nextView(tester, game), first);
   });
 
   testWidgets('it never resumes by itself when the tab returns', (

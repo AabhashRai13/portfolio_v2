@@ -122,9 +122,15 @@ class GameInput {
       if (event.buttons & kPrimaryButton == 0) return;
       _mousePointer = event.pointer;
       hold(_leftMouseButton, HeldAction.fire);
-      if (_mayRequestLock) unawaited(_requestLock());
+      lockMouse();
     }
     _lookPointer ??= event.pointer;
+  }
+
+  /// For a press that starts or resumes play. A refused lock is asked for once
+  /// more on a later one.
+  void lockMouse() {
+    if (_isPlaying && _mayRequestLock) unawaited(_requestLock());
   }
 
   void onPointerMove(PointerMoveEvent event) {
@@ -213,12 +219,10 @@ class GameInput {
   void _onControllerChange() {
     if (_isPlaying == _wasPlaying) return;
     _wasPlaying = _isPlaying;
-    if (_isPlaying) {
-      _lockTries = 0;
-    } else {
-      releaseAll();
-      pointerLock.release();
-    }
+    if (_isPlaying) return;
+    _lockTries = 0;
+    releaseAll();
+    pointerLock.release();
   }
 
   bool get _mayRequestLock {

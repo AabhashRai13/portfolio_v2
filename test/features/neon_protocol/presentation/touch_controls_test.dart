@@ -36,6 +36,7 @@ void main() {
         child: NeonProtocolGameView(controller: controller, pointerLock: lock),
       ),
     );
+    controller.startNewGame();
     await letGameLoad(tester);
   }
 
