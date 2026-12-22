@@ -126,7 +126,8 @@ class GameWorld {
 
   void _selectWeapon(int? slot) {
     if (slot == null || slot < 1 || slot > WeaponType.values.length) return;
-    player.weapons.select(WeaponType.values[slot - 1]);
+    final hasSwitched = player.weapons.select(WeaponType.values[slot - 1]);
+    if (hasSwitched) _hasClickedEmpty = false;
   }
 
   void _reload() {
@@ -144,9 +145,8 @@ class GameWorld {
   }
 
   void _clickEmpty() {
-    if (_hasClickedEmpty) return;
+    if (!_hasClickedEmpty) _emitFromWeapon(GameEventType.emptyClip);
     _hasClickedEmpty = true;
-    _emitFromWeapon(GameEventType.emptyClip);
     _reload();
   }
 

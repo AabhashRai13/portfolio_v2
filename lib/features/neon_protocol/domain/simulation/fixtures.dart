@@ -62,7 +62,8 @@ class Fixtures {
     var changed = false;
     for (final door in _grid.doors) {
       final wasPassable = door.isPassable;
-      door.update(dt, occupied: _isOccupied(door, player, enemies));
+      final occupied = door.openness > 0 && _isOccupied(door, player, enemies);
+      door.update(dt, occupied: occupied);
       if (door.isPassable != wasPassable) changed = true;
     }
     return changed;

@@ -65,6 +65,14 @@ void emptyClip(WeaponInventory weapons) {
   }
 }
 
+void spendEverything(WeaponInventory weapons) {
+  emptyClip(weapons);
+  while (weapons.startReload()) {
+    weapons.update(weapons.current.reloadSeconds);
+    emptyClip(weapons);
+  }
+}
+
 void main() {
   group('extraction', () {
     test('needs every cell', () {
@@ -365,19 +373,55 @@ void main() {
 
     test('with nothing left it clicks once per pull of the trigger', () {
       final weapons = armedWith(WeaponType.railLance);
-      while (weapons.reserve! > 0) {
-        emptyClip(weapons);
-        weapons
-          ..startReload()
-          ..update(2);
-      }
-      emptyClip(weapons);
+      spendEverything(weapons);
       final world = GameWorld(levelOf(room), weapons: weapons);
       expect(typesOf(run(world, seconds: 2, intent: firing())), [
         GameEventType.emptyClip,
       ]);
       run(world);
       expect(typesOf(run(world, intent: firing())), [GameEventType.emptyClip]);
+    });
+
+    test('a switch to another empty weapon clicks and reloads that one', () {
+      final weapons = WeaponInventory();
+      emptyClip(weapons);
+      weapons
+        ..collect(WeaponType.arcRepeater)
+        ..select(WeaponType.arcRepeater);
+      emptyClip(weapons);
+      final world = GameWorld(levelOf(room), weapons: weapons);
+      run(world, seconds: 0.5, intent: firing());
+      expect(world.player.weapons.isReloading, isTrue);
+
+      final events = run(
+        world,
+        seconds: 1.5,
+        intent: firing()..weaponSlot = 1,
+      );
+      expect(
+        events.take(3).map((event) => (event.type, event.weapon)),
+        [
+          (GameEventType.emptyClip, WeaponType.pulseBlaster),
+          (GameEventType.reloadStarted, WeaponType.pulseBlaster),
+          (GameEventType.shotFired, WeaponType.pulseBlaster),
+        ],
+      );
+    });
+
+    test('ammo found while the trigger is held is loaded', () {
+      final weapons = armedWith(WeaponType.railLance);
+      spendEverything(weapons);
+      final world = GameWorld(
+        levelOf(['#####', '#Pa.#', '#####']),
+        weapons: weapons,
+      );
+      final events = run(world, seconds: 4, intent: firing()..forward = 1);
+      expect(typesOf(events).take(4), [
+        GameEventType.emptyClip,
+        GameEventType.pickupCollected,
+        GameEventType.reloadStarted,
+        GameEventType.shotFired,
+      ]);
     });
 
     test('reloads on request, unless the clip is full', () {

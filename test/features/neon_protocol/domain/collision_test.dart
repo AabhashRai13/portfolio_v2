@@ -93,4 +93,16 @@ void main() {
       closeTo(3.5, 1e-3),
     );
   });
+
+  test('a body overlaps a cell by its edge, not by touching it', () {
+    bool overlaps(double x, double y) =>
+        overlapsCell(Vector2(x, y), 0.25, 2, 1);
+    expect(overlaps(2.5, 1.5), isTrue);
+    expect(overlaps(1.8, 1.5), isTrue);
+    expect(overlaps(1.75, 1.5), isFalse);
+    expect(overlaps(3.2, 1.5), isTrue);
+    expect(overlaps(3.3, 1.5), isFalse);
+    expect(overlaps(1.85, 0.85), isTrue);
+    expect(overlaps(1.8, 0.8), isFalse);
+  });
 }

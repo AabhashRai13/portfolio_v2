@@ -30,11 +30,10 @@ Vector2 moveCircle(
 }
 
 bool overlapsCell(Vector2 position, double radius, int x, int y) {
-  final nearest = Vector2(
-    position.x.clamp(x, x + 1).toDouble(),
-    position.y.clamp(y, y + 1).toDouble(),
-  );
-  return position.distanceTo(nearest) < radius - _contactSlop;
+  final gapX = position.x - position.x.clamp(x, x + 1);
+  final gapY = position.y - position.y.clamp(y, y + 1);
+  final reach = radius - _contactSlop;
+  return gapX * gapX + gapY * gapY < reach * reach;
 }
 
 double _slide(
