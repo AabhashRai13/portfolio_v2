@@ -95,6 +95,20 @@ void main() {
       expect(player.loads, unorderedEquals(GameSound.values));
     });
 
+    test('a later unlock retries only what failed', () async {
+      player.missing.addAll([GameSound.door, GameSound.ambience]);
+      await unlock();
+      expect(player.loopVolume, isNull);
+      player
+        ..loads.clear()
+        ..missing.clear();
+      await unlock();
+      expect(player.loads, [GameSound.door, GameSound.ambience]);
+      expect(player.loopVolume, 0.8);
+      audio.onEvent(_event(GameEventType.doorOpened));
+      expect(player.playedSounds, [GameSound.door]);
+    });
+
     test('a sound asked for too early is skipped, not queued', () async {
       player.download = Completer();
       await unlock();

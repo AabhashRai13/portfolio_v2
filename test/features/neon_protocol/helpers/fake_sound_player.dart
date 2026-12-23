@@ -8,6 +8,7 @@ typedef PlayedSound = ({GameSound sound, double volume});
 class FakeSoundPlayer implements SoundPlayer {
   /// Loads wait for this when given.
   Completer<void>? download;
+  final Set<GameSound> missing = {};
 
   final List<GameSound> loads = [];
   final List<PlayedSound> played = [];
@@ -24,6 +25,7 @@ class FakeSoundPlayer implements SoundPlayer {
   Future<void> load(GameSound sound) async {
     loads.add(sound);
     await download?.future;
+    if (missing.contains(sound)) throw StateError('No such file');
   }
 
   @override

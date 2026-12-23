@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flame_audio/flame_audio.dart';
@@ -45,10 +46,10 @@ class GameAudio {
   final SoundPlayer _player;
   final math.Random _random;
   final Duration Function() _now;
+  final Set<GameSound> _requested = {};
   final Set<GameSound> _loaded = {};
   final Map<GameSound, Duration> _lastPlayed = {};
   double _volume = 1;
-  bool _isUnlocked = false;
   bool _isPaused = false;
   bool _isDisposed = false;
 
@@ -61,13 +62,11 @@ class GameAudio {
     _updateAmbience();
   }
 
-  /// Browsers allow sound only once the player has pressed something.
+  /// Browsers allow sound only once the player has pressed something. Later
+  /// calls retry what failed to load.
   void unlock() {
-    if (_isUnlocked) return;
-    _isUnlocked = true;
-    for (final sound in GameSound.values) {
-      unawaited(_load(sound));
-    }
+    if (_isDisposed) return;
+    GameSound.values.where(_requested.add).forEach(_load);
   }
 
   void onEvent(GameEvent event, {Vector2? heardFrom}) {
@@ -103,7 +102,11 @@ class GameAudio {
 
   Future<void> _load(GameSound sound) async {
     final isLoaded = await _succeeds(() => _player.load(sound));
-    if (!isLoaded || _isDisposed) return;
+    if (_isDisposed) return;
+    if (!isLoaded) {
+      _requested.remove(sound);
+      return;
+    }
     _loaded.add(sound);
     if (sound == GameSound.ambience) _updateAmbience();
   }
@@ -140,26 +143,37 @@ class GameAudio {
   }
 }
 
+/// Makes all its players while loading: each costs the browser an audio context
+/// and a few milliseconds, too much to spend in the middle of a fight.
 class FlameSoundPlayer implements SoundPlayer {
   static const Duration _betweenPlayers = Duration(milliseconds: 20);
+  static const Set<GameSound> _overlapping = {
+    GameSound.pulseShot,
+    GameSound.repeaterShot,
+    GameSound.wallHit,
+    GameSound.enemyHit,
+  };
 
+  /// Every player not yet released.
+  final Set<AudioPlayer> _players = {};
   final Map<GameSound, _Effect> _effects = {};
+  _Loop? _loop;
   Future<void> _lastTurn = Future.value();
-  AudioPlayer? _loop;
-  bool _isLooping = false;
   bool _isDisposed = false;
 
   @override
   Future<void> load(GameSound sound) async {
     final file = 'neon_protocol/${sound.file}';
-    // A player whose file fails to load cannot be released, so a blocked file
-    // has to fail here, before it has one.
     await FlameAudio.audioCache.load(file);
-    await _takeTurn();
-    if (_isDisposed) return;
-    await (sound == GameSound.ambience
-        ? _loadLoop(file)
-        : _loadEffect(sound, file));
+    if (sound == GameSound.ambience) {
+      final [player] = await _makePlayers(file, 1, ReleaseMode.loop);
+      _loop = _Loop(player);
+    } else {
+      final count = _overlapping.contains(sound) ? 2 : 1;
+      _effects[sound] = _Effect(
+        await _makePlayers(file, count, ReleaseMode.stop),
+      );
+    }
   }
 
   @override
@@ -167,82 +181,118 @@ class FlameSoundPlayer implements SoundPlayer {
       _effects[sound]?.play(volume);
 
   @override
-  Future<void> startLoop(GameSound sound, double volume) async {
-    final loop = _loop;
-    if (loop == null) return;
-    if (_isLooping) return loop.setVolume(volume);
-    _isLooping = true;
-    await Future.wait([loop.setVolume(volume), loop.resume()]);
-  }
+  Future<void> startLoop(GameSound sound, double volume) async =>
+      _loop?.start(volume);
 
   @override
-  Future<void> stopLoop() async {
-    _isLooping = false;
-    await _loop?.pause();
-  }
+  Future<void> stopLoop() async => _loop?.stop();
 
   @override
   Future<void> dispose() async {
     _isDisposed = true;
-    await Future.wait([
-      ?_loop?.dispose(),
-      for (final effect in _effects.values) effect.dispose(),
-    ]);
+    await _release(_players.toList());
   }
 
-  /// Browsers are slow to make a player: all at once would drop frames.
-  Future<void> _takeTurn() =>
-      _lastTurn = _lastTurn.then((_) => Future.delayed(_betweenPlayers));
-
-  /// Not `FlameAudio.loop`, which gives no hold on a player that the browser
-  /// refuses to start, so that it could never be released.
-  Future<void> _loadLoop(String file) async {
-    final loop = _loop = AudioPlayer()
-      ..audioCache = FlameAudio.audioCache
-      ..positionUpdater = null;
-    await loop.setReleaseMode(ReleaseMode.loop);
-    await loop.setSource(AssetSource(file));
-  }
-
-  Future<void> _loadEffect(GameSound sound, String file) async {
-    final pool = await FlameAudio.createPool(
-      file,
-      maxPlayers: _Effect.mostPlayers,
-    );
-    if (_isDisposed) return pool.dispose();
-    _effects[sound] = _Effect(pool);
-  }
-}
-
-class _Effect {
-  _Effect(this._pool);
-
-  static const int mostPlayers = 4;
-
-  final AudioPool _pool;
-  bool _isStarting = false;
-  bool _isDisposed = false;
-
-  /// Beyond its limit the pool would make players that it never releases.
-  bool get _isBusy =>
-      _isStarting ||
-      // The pool has no public count of its busy players.
-      // ignore: invalid_use_of_visible_for_testing_member
-      _pool.currentPlayers.length >= mostPlayers;
-
-  Future<void> play(double volume) async {
-    if (_isBusy) return;
-    _isStarting = true;
+  Future<List<AudioPlayer>> _makePlayers(
+    String file,
+    int count,
+    ReleaseMode releaseMode,
+  ) async {
+    final made = <AudioPlayer>[];
     try {
-      await _pool.start(volume: volume);
-    } finally {
-      _isStarting = false;
-      if (_isDisposed) await _pool.dispose();
+      for (var i = 0; i < count; i++) {
+        await _takeTurn();
+        if (_isDisposed) throw StateError('The game was left');
+        final player = _newPlayer();
+        made.add(player);
+        await player.setReleaseMode(releaseMode);
+        await player.setSource(AssetSource(file));
+      }
+      return made;
+    } on Object {
+      await _release(made);
+      rethrow;
     }
   }
 
-  Future<void> dispose() {
-    _isDisposed = true;
-    return _pool.dispose();
+  /// Made all at once, players would drop frames.
+  Future<void> _takeTurn() =>
+      _lastTurn = _lastTurn.then((_) => Future.delayed(_betweenPlayers));
+
+  AudioPlayer _newPlayer() {
+    final player = AudioPlayer()
+      ..audioCache = FlameAudio.audioCache
+      // The default one reads the position on every frame.
+      ..positionUpdater = null;
+    _players.add(player);
+    return player;
+  }
+
+  Future<void> _release(List<AudioPlayer> players) => Future.wait([
+    for (final player in players)
+      if (_players.remove(player)) player.dispose(),
+  ]);
+}
+
+class _Effect {
+  _Effect(List<AudioPlayer> players)
+    : _voices = Queue.of(players.map(_Voice.new));
+
+  /// The one that started longest ago comes first.
+  final Queue<_Voice> _voices;
+
+  Future<void> play(double volume) {
+    final voice = _voices.removeFirst();
+    _voices.add(voice);
+    return voice.play(volume);
+  }
+}
+
+class _Voice {
+  _Voice(this._player);
+
+  /// Safari leaves a start without a recent press unanswered for ever.
+  static const Duration _patience = Duration(seconds: 1);
+
+  final AudioPlayer _player;
+  bool _isStarting = false;
+
+  Future<void> play(double volume) async {
+    if (_isStarting) return;
+    _isStarting = true;
+    try {
+      await _startOver(volume).timeout(_patience, onTimeout: _mute);
+    } finally {
+      _isStarting = false;
+    }
+  }
+
+  /// The start may still go ahead, long after what it was for.
+  Future<void> _mute() => _player.setVolume(0);
+
+  Future<void> _startOver(double volume) async {
+    await _player.stop();
+    await _player.setVolume(volume);
+    await _player.resume();
+  }
+}
+
+class _Loop {
+  _Loop(this._player);
+
+  final AudioPlayer _player;
+  bool _isWanted = false;
+
+  Future<void> start(double volume) async {
+    if (_isWanted) return _player.setVolume(volume);
+    _isWanted = true;
+    await Future.wait([_player.setVolume(volume), _player.resume()]);
+    if (!_isWanted) await _player.pause();
+  }
+
+  /// Muted as well, since a start still pending can go ahead after the pause.
+  Future<void> stop() async {
+    _isWanted = false;
+    await Future.wait([_player.setVolume(0), _player.pause()]);
   }
 }

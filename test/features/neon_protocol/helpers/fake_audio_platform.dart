@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flame_audio/flame_audio.dart';
@@ -13,6 +14,8 @@ class FakeAudioPlatform {
       ..setMockStreamHandler(_globalEvents, _silentStream)
       ..setMockMethodCallHandler(_players, _onCall);
     addTearDown(FlameAudio.audioCache.loadedFiles.clear);
+    AudioLogger.logLevel = AudioLogLevel.none;
+    addTearDown(() => AudioLogger.logLevel = AudioLogLevel.error);
   }
 
   static const _global = MethodChannel('xyz.luan/audioplayers.global');
@@ -26,12 +29,25 @@ class FakeAudioPlatform {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final Map<String, MockStreamHandlerEventSink> _events = {};
   final List<String> _awaitingData = [];
+  final List<Completer<void>> _pendingStarts = [];
 
   /// Neither released nor given up.
   final Set<String> livePlayers = {};
   final List<String> calls = [];
+
+  /// The players started, in order.
+  final List<String> starts = [];
+
+  /// The last volume of each player.
+  final Map<String, double> volumes = {};
+
+  /// Answers with something that is no sound to loads after this many.
+  int? soundLoads;
   bool refusesToPlay = false;
   bool isSlow = false;
+
+  /// As in Safari, for a player started without a press.
+  bool neverStarts = false;
 
   /// Leaves nothing to download.
   void provideFiles() {
@@ -43,6 +59,8 @@ class FakeAudioPlatform {
     }
   }
 
+  void withdrawFiles() => FlameAudio.audioCache.loadedFiles.clear();
+
   int count(String method) => calls.where((call) => call == method).length;
 
   void deliverData() {
@@ -51,14 +69,16 @@ class FakeAudioPlatform {
       ..clear();
   }
 
-  void finishSounds() {
-    for (final events in _events.values) {
-      events.success({'event': 'audio.onComplete'});
+  void letPendingStartsGo() {
+    for (final start in _pendingStarts) {
+      start.complete();
     }
+    _pendingStarts.clear();
   }
 
   Future<Object?> _onCall(MethodCall call) async {
-    final id = (call.arguments as Map<Object?, Object?>)['playerId']! as String;
+    final arguments = call.arguments as Map<Object?, Object?>;
+    final id = arguments['playerId']! as String;
     calls.add(call.method);
     switch (call.method) {
       case 'create':
@@ -73,11 +93,32 @@ class FakeAudioPlatform {
         livePlayers.remove(id);
         _events.remove(id);
       case 'setSourceUrl':
-        isSlow ? _awaitingData.add(id) : _announceData(id);
-      case 'resume' when refusesToPlay:
-        throw PlatformException(code: 'NotAllowedError');
+        _answerLoad(id);
+      case 'setVolume':
+        volumes[id] = arguments['volume']! as double;
+      case 'resume':
+        await _start(id);
     }
     return null;
+  }
+
+  void _answerLoad(String id) {
+    if (count('setSourceUrl') > (soundLoads ?? double.infinity)) {
+      _events[id]!.error(code: 'WebAudioError');
+    } else if (isSlow) {
+      _awaitingData.add(id);
+    } else {
+      _announceData(id);
+    }
+  }
+
+  Future<void> _start(String id) async {
+    starts.add(id);
+    if (refusesToPlay) throw PlatformException(code: 'NotAllowedError');
+    if (!neverStarts) return;
+    final start = Completer<void>();
+    _pendingStarts.add(start);
+    await start.future;
   }
 
   void _announceData(String id) =>

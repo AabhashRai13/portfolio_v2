@@ -5,105 +5,190 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/ga
 
 import '../../helpers/fake_audio_platform.dart';
 
+const _allPlayers = 23;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late FakeAudioPlatform platform;
   late FlameSoundPlayer player;
 
   setUp(() {
-    platform = FakeAudioPlatform();
+    platform = FakeAudioPlatform()..provideFiles();
     player = FlameSoundPlayer();
   });
 
-  Future<void> loadAll() async {
-    platform.provideFiles();
-    await GameSound.values.map(player.load).wait;
-  }
+  Future<void> loadAll() => GameSound.values.map(player.load).wait;
 
   Future<void> shoot() => player.play(GameSound.repeaterShot, 0.5);
 
-  test('each sound gets one player, and leaving releases them all', () async {
-    await loadAll();
-    expect(platform.livePlayers, hasLength(GameSound.values.length));
-    await player.dispose();
-    expect(platform.livePlayers, isEmpty);
-  });
+  Future<void> wait(int milliseconds) =>
+      Future.delayed(Duration(milliseconds: milliseconds));
 
-  test('players are made one at a time, to spare the frames', () async {
-    platform.provideFiles();
-    final loading = GameSound.values.map(player.load).wait;
-    await pumpEventQueue();
-    expect(platform.livePlayers.length, lessThan(3));
-    await loading;
-    await player.dispose();
-  });
+  group('players', () {
+    test('are all made while loading, none while playing', () async {
+      await loadAll();
+      expect(platform.livePlayers, hasLength(_allPlayers));
+      for (var i = 0; i < 20; i++) {
+        for (final sound in GameSound.values) {
+          if (sound != GameSound.ambience) await player.play(sound, 1);
+        }
+      }
+      expect(platform.count('create'), _allPlayers);
 
-  test('one sound never takes more than 4 players', () async {
-    await loadAll();
-    for (var i = 0; i < 10; i++) {
+      await player.dispose();
+      expect(platform.livePlayers, isEmpty);
+    });
+
+    test('are made one at a time, to spare the frames', () async {
+      final loading = loadAll();
+      await pumpEventQueue();
+      expect(platform.livePlayers.length, lessThan(3));
+      await loading;
+      await player.dispose();
+    });
+
+    test('never ask for their position', () async {
+      await loadAll();
       await shoot();
-    }
-    expect(platform.count('resume'), 4);
-    expect(platform.livePlayers, hasLength(GameSound.values.length + 3));
-
-    platform.finishSounds();
-    await pumpEventQueue();
-    await shoot();
-    expect(platform.count('resume'), 5);
-    expect(platform.livePlayers, hasLength(GameSound.values.length + 3));
-
-    await player.dispose();
-    expect(platform.livePlayers, isEmpty);
+      await player.startLoop(GameSound.ambience, 1);
+      await player.dispose();
+      expect(platform.count('getCurrentPosition'), 0);
+    });
   });
 
-  test('leaving while sounds load releases them once they have', () async {
-    platform.isSlow = true;
-    final loading = loadAll().then<void>((_) {}, onError: (_) {});
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(platform.livePlayers, isNotEmpty);
-    await player.dispose();
-    platform.deliverData();
-    await loading;
-    await pumpEventQueue();
-    expect(platform.livePlayers, isEmpty);
-    expect(platform.count('resume'), 0);
-  });
+  group('an effect', () {
+    test('restarts the player that started longest ago', () async {
+      await player.load(GameSound.repeaterShot);
+      for (var i = 0; i < 4; i++) {
+        await shoot();
+      }
+      final [first, second, third, fourth] = platform.starts;
+      expect(second, isNot(first));
+      expect([third, fourth], [first, second]);
+      await player.dispose();
+    });
 
-  test('a file that does not arrive costs no player', () async {
-    await expectLater(player.load(GameSound.door), throwsA(anything));
-    await expectLater(player.load(GameSound.ambience), throwsA(anything));
-    expect(platform.livePlayers, isEmpty);
-    await player.play(GameSound.door, 1);
-    await player.startLoop(GameSound.ambience, 1);
-    expect(platform.calls, isEmpty);
-  });
+    test('plays again after a start that never settled', () async {
+      await player.load(GameSound.door);
+      platform.neverStarts = true;
+      final hanging = player.play(GameSound.door, 1);
+      await pumpEventQueue();
+      await player.play(GameSound.door, 1);
+      expect(platform.starts, hasLength(1), reason: 'one attempt at a time');
 
-  test('players that the browser refuses are released too', () async {
-    await loadAll();
-    platform.refusesToPlay = true;
-    for (var i = 0; i < 10; i++) {
-      await expectLater(shoot(), i < 4 ? throwsA(anything) : completes);
+      await hanging;
+      expect(platform.volumes.values.single, 0, reason: 'too late to hear');
+      platform.neverStarts = false;
+      await player.play(GameSound.door, 1);
+      expect(platform.starts, hasLength(2));
+      expect(platform.volumes.values.single, 1);
+      await player.dispose();
+      expect(platform.livePlayers, isEmpty);
+    });
+
+    test('plays again after a refusal', () async {
+      await player.load(GameSound.door);
+      platform.refusesToPlay = true;
       await expectLater(
-        player.startLoop(GameSound.ambience, 1),
+        player.play(GameSound.door, 1),
         throwsA(isA<PlatformException>()),
       );
-      await player.stopLoop();
-    }
-    expect(platform.livePlayers, hasLength(GameSound.values.length + 3));
-    await player.dispose();
-    expect(platform.livePlayers, isEmpty);
+      platform.refusesToPlay = false;
+      await player.play(GameSound.door, 1);
+      expect(platform.starts, hasLength(2));
+      await player.dispose();
+    });
   });
 
-  test('a playing loop changes volume without starting again', () async {
-    await loadAll();
-    await player.startLoop(GameSound.ambience, 0.2);
-    await player.startLoop(GameSound.ambience, 0.6);
-    expect(platform.count('resume'), 1);
-    expect(platform.count('setVolume'), 2);
-    await player.stopLoop();
-    expect(platform.count('pause'), 1);
-    await player.startLoop(GameSound.ambience, 0.6);
-    expect(platform.count('resume'), 2);
-    await player.dispose();
+  group('a failed load releases its players', () {
+    for (final loads in [0, 1]) {
+      test('when the answer to number ${loads + 1} is no sound', () async {
+        platform.soundLoads = loads;
+        for (var visit = 0; visit < 3; visit++) {
+          await expectLater(
+            player.load(GameSound.pulseShot),
+            throwsA(anything),
+          );
+          expect(platform.livePlayers, isEmpty);
+          platform.calls.clear();
+        }
+        platform.soundLoads = null;
+        await player.load(GameSound.pulseShot);
+        await player.play(GameSound.pulseShot, 1);
+        expect(platform.livePlayers, hasLength(2));
+        await player.dispose();
+      });
+    }
+
+    test('also for the ambience', () async {
+      platform.soundLoads = 0;
+      await expectLater(player.load(GameSound.ambience), throwsA(anything));
+      expect(platform.livePlayers, isEmpty);
+      await player.startLoop(GameSound.ambience, 1);
+      expect(platform.starts, isEmpty);
+    });
+
+    test('and makes none for a file that does not arrive', () async {
+      platform.withdrawFiles();
+      await expectLater(player.load(GameSound.door), throwsA(anything));
+      expect(platform.calls, isEmpty);
+    });
+  });
+
+  group('leaving', () {
+    test('releases players whose data never comes', () async {
+      platform.isSlow = true;
+      final loading = loadAll().then<void>((_) {}, onError: (_) {});
+      await wait(100);
+      expect(platform.livePlayers, isNotEmpty);
+      await player.dispose();
+      expect(platform.livePlayers, isEmpty);
+      await loading;
+      expect(platform.livePlayers, isEmpty);
+      expect(platform.starts, isEmpty);
+    });
+  });
+
+  group('the loop', () {
+    setUp(() => player.load(GameSound.ambience));
+    tearDown(() => player.dispose());
+
+    test('changes volume without starting again', () async {
+      await player.startLoop(GameSound.ambience, 0.2);
+      await player.startLoop(GameSound.ambience, 0.6);
+      expect(platform.starts, hasLength(1));
+      expect(platform.volumes.values.single, 0.6);
+      await player.stopLoop();
+      await player.startLoop(GameSound.ambience, 0.6);
+      expect(platform.starts, hasLength(2));
+    });
+
+    test('stays quiet if its start settles only after the stop', () async {
+      platform.neverStarts = true;
+      final starting = player.startLoop(GameSound.ambience, 0.7);
+      await pumpEventQueue();
+      await player.stopLoop();
+      expect(platform.volumes.values.single, 0);
+      platform.calls.clear();
+
+      platform.letPendingStartsGo();
+      await starting;
+      expect(platform.calls, ['pause']);
+      expect(platform.volumes.values.single, 0);
+    });
+
+    test('plays on if it was wanted again before the start settled', () async {
+      platform.neverStarts = true;
+      final starting = player.startLoop(GameSound.ambience, 0.7);
+      await pumpEventQueue();
+      await player.stopLoop();
+      final startingAgain = player.startLoop(GameSound.ambience, 0.7);
+      await pumpEventQueue();
+      platform.calls.clear();
+      platform.letPendingStartsGo();
+      await [starting, startingAgain].wait;
+      expect(platform.calls, isNot(contains('pause')));
+      expect(platform.volumes.values.single, 0.7);
+    });
   });
 }
