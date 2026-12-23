@@ -1,6 +1,10 @@
 /// How a level is furnished. None of it changes how the level plays.
 class LevelDressing {
-  const LevelDressing({this.rows = const [], this.lamps = const []});
+  const LevelDressing({
+    this.rows = const [],
+    this.lamps = const [],
+    this.menuView,
+  });
 
   static const none = LevelDressing();
 
@@ -8,6 +12,10 @@ class LevelDressing {
   /// decorates it and a [PropKind] letter on the floor stands a prop there.
   final List<String> rows;
   final List<CeilingLamp> lamps;
+
+  /// Where the level is looked at from behind the menu, and which way, in
+  /// radians. Left out, that is where the player starts.
+  final ({double x, double y, double angle})? menuView;
 }
 
 /// A strip light, by the middle of it.

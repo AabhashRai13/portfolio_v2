@@ -172,6 +172,7 @@ const school = LevelDefinition(
     ),
   ],
   dressing: LevelDressing(
+    menuView: (x: 2.4, y: 14.2, angle: -0.05),
     rows: [
       '......................................',
       '......................................',

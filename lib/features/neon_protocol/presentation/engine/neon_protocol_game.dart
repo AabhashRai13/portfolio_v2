@@ -7,6 +7,7 @@ import 'package:flame/game.dart' hide Matrix4;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -43,7 +44,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final GameInput input;
   final GameAudio audio;
 
-  late final GameWorld _backdrop = GameWorld(controller.firstLevel);
+  late final GameWorld _backdrop = _backdropOf(controller.firstLevel);
   late final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
   final MinimapRenderer _minimap = MinimapRenderer();
@@ -53,6 +54,16 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   SceneDressing _dressing = const SceneDressing.none();
   _Renderers? _renderers;
   double _time = 0;
+
+  static GameWorld _backdropOf(LevelDefinition level) {
+    final world = GameWorld(level);
+    final view = level.dressing.menuView;
+    if (view == null) return world;
+    world.player
+      ..position.setValues(view.x, view.y)
+      ..angle = view.angle;
+    return world;
+  }
 
   /// The level in play, or the first one standing still behind the menu.
   GameWorld get _worldInView => controller.world ?? _backdrop;

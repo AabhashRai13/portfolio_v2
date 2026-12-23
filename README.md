@@ -69,6 +69,12 @@ The game's sounds are synthesised by a script. After changing it, regenerate the
 dart run tool/generate_neon_audio.dart
 ```
 
+Its pixel font is drawn in a script too. After changing a letter, rebuild the font file:
+
+```bash
+dart run tool/generate_bunk_font.dart
+```
+
 Its characters are drawn as SVG walk sheets. To turn a folder of new ones into the
 images the game loads (needs Google Chrome):
 
