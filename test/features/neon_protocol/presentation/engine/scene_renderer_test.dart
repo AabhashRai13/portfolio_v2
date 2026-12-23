@@ -6,16 +6,17 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../../helpers/rendered_pixels.dart';
-import '../../helpers/test_levels.dart';
 
 const _size = Size(240, 160);
+
+const _room = ['#####', '#P..#', '#...#', '#...#', '#####'];
 
 final List<String> _corridor = [
   '#' * 40,
@@ -35,7 +36,7 @@ void main() {
     List<String> level,
     Player player, {
     double fovDegrees = 20,
-    bool Function(int x, int y)? isChargerSpent,
+    LevelTheme theme = LevelTheme.corridors,
   }) {
     final recorder = PictureRecorder();
     final camera = CameraView()
@@ -43,19 +44,17 @@ void main() {
     renderer.render(
       Canvas(recorder),
       _size,
-      LevelGrid.parse(level),
+      LevelGrid.parse(level, isIndoors: !theme.isOutdoors),
       camera,
       RenderDetail.low,
-      LevelTheme.facility,
-      0,
-      isChargerSpent: isChargerSpent ?? (_, _) => false,
+      theme,
     );
     return recorder.endRecording();
   }
 
   testWidgets('fills the depth buffer with a flat wall', (tester) async {
     final renderer = await createRenderer(tester);
-    draw(renderer, room, Player(position: Vector2(1.5, 2.5))).dispose();
+    draw(renderer, _room, Player(position: Vector2(1.5, 2.5))).dispose();
     for (final d in renderer.depth.take(RenderDetail.low.rayCount)) {
       expect(d, closeTo(2.5, 1e-4));
     }
@@ -77,7 +76,7 @@ void main() {
     );
   });
 
-  testWidgets('what lies past the view distance is plain fog', (tester) async {
+  testWidgets('what lies past the view distance is plain haze', (tester) async {
     final renderer = await createRenderer(tester);
     final pixels = await pixelsOf(
       tester,
@@ -89,50 +88,123 @@ void main() {
       ),
       _size,
     );
-    final fog = NeonPalette.fog(LevelTheme.facility);
-    final rgba = (fog.toARGB32() << 8 | 0xFF) & 0xFFFFFFFF;
-    expect(
-      pixels.at(_size.width ~/ 2, _size.height ~/ 2),
-      rgba,
-    );
+    final haze = GamePalette.haze(LevelTheme.corridors);
+    final rgba = (haze.toARGB32() << 8 | 0xFF) & 0xFFFFFFFF;
+    expect(pixels.at(_size.width ~/ 2, _size.height ~/ 2), rgba);
   });
 
-  testWidgets('a spent charger goes dark', (tester) async {
-    const alcove = ['#####', '#P.S#', '#####'];
+  testWidgets('there is sky over the playground and a ceiling indoors', (
+    tester,
+  ) async {
     final renderer = await createRenderer(tester);
-    Future<int> lightOf({required bool isSpent}) async {
+    Future<int> bluenessOverhead(LevelTheme theme) async {
       final pixels = await pixelsOf(
         tester,
         draw(
           renderer,
-          alcove,
-          Player(position: Vector2(1.5, 1.5)),
-          isChargerSpent: (x, y) => isSpent && (x, y) == (3, 1),
+          _room,
+          Player(position: Vector2(1.5, 2.5))..pitch = Player.maxPitch,
+          fovDegrees: 70,
+          theme: theme,
         ),
         _size,
       );
-      return pixels.greenAt(_size.width ~/ 2, _size.height ~/ 2);
+      return pixels.blueAt(5, 5) - pixels.redAt(5, 5);
     }
 
-    final charged = await lightOf(isSpent: false);
-    expect(await lightOf(isSpent: true), lessThan(charged ~/ 2));
+    expect(await bluenessOverhead(LevelTheme.playground), greaterThan(15));
+    expect(await bluenessOverhead(LevelTheme.corridors), lessThan(15));
+  });
+
+  testWidgets('a roof ends where the open air begins', (tester) async {
+    final renderer = await createRenderer(tester);
+    Future<RenderedPixels> lookingAlong(String floor) => pixelsOf(
+      tester,
+      draw(
+        renderer,
+        ['#' * 12, '#P$floor#', '#' * 12],
+        Player(position: Vector2(1.5, 1.5)),
+        fovDegrees: 60,
+        theme: LevelTheme.playground,
+      ),
+      _size,
+    );
+    final centre = _size.width ~/ 2;
+    const overhead = 4;
+    final beyondTheRoof = _size.height ~/ 2 - 12;
+
+    final open = await lookingAlong('.' * 9);
+    final porch = await lookingAlong(',,,......');
+    expect(porch.at(centre, overhead), isNot(open.at(centre, overhead)));
+    expect(porch.at(centre, beyondTheRoof), open.at(centre, beyondTheRoof));
+  });
+
+  testWidgets('the sky has no seam where the angle wraps around', (
+    tester,
+  ) async {
+    final renderer = await createRenderer(tester);
+    Future<RenderedPixels> skyTowards(double angle) => pixelsOf(
+      tester,
+      draw(
+        renderer,
+        _room,
+        Player(position: Vector2(2.5, 2.5), angle: angle)
+          ..pitch = Player.maxPitch,
+        fovDegrees: 70,
+        theme: LevelTheme.playground,
+      ),
+      _size,
+    );
+
+    final before = await skyTowards(math.pi - 1e-4);
+    final after = await skyTowards(math.pi + 1e-4);
+    final changed = [
+      for (var x = 0; x < _size.width; x++)
+        if (before.at(x, 10) != after.at(x, 10)) x,
+    ];
+    expect(changed.length, lessThan(_size.width * 0.05));
+  });
+
+  testWidgets('a front door stands behind the way out, not beside it', (
+    tester,
+  ) async {
+    const hall = ['WWWW', 'WWWW', 'WPXW', 'WWWW', 'WWWW'];
+    final renderer = await createRenderer(tester);
+    Future<int> greennessTowards(double angle) async {
+      final pixels = await pixelsOf(
+        tester,
+        draw(
+          renderer,
+          hall,
+          Player(position: Vector2(2.5, 2.5), angle: angle),
+          fovDegrees: 60,
+        ),
+        _size,
+      );
+      const x = 108;
+      const y = 80;
+      return pixels.greenAt(x, y) - pixels.redAt(x, y);
+    }
+
+    expect(await greennessTowards(0), greaterThan(40));
+    expect(await greennessTowards(math.pi / 2), lessThan(25));
   });
 
   testWidgets('wall art reads the same way round from every side', (
     tester,
   ) async {
-    const pillar = [
+    const playhouse = [
       '#######',
       '#P....#',
       '#.....#',
-      '#..R..#',
+      '#..T..#',
       '#.....#',
       '#.....#',
       '#######',
     ];
     final renderer = await createRenderer(tester);
 
-    Future<List<bool>> stripesSeenFrom(double turn) async {
+    Future<List<bool>> doorwaySeenFrom(double turn) async {
       const distance = 1.5;
       final position =
           Vector2(3.5, 3.5) -
@@ -141,23 +213,22 @@ void main() {
         tester,
         draw(
           renderer,
-          pillar,
+          playhouse,
           Player(position: position, angle: turn),
           fovDegrees: 40,
+          theme: LevelTheme.playground,
         ),
         _size,
       );
-      // Red over black survives the per-side shading; the exact colours do not.
       return [
-        for (var y = 72; y < 90; y += 3)
-          for (var x = 60; x < 180; x += 6) (pixels.at(x, y) >> 24) > 60,
+        for (var x = 24; x < 216; x += 6) pixels.redAt(x, 90) < 30,
       ];
     }
 
-    final fromWest = await stripesSeenFrom(0);
+    final fromWest = await doorwaySeenFrom(0);
     expect(fromWest.toSet(), {true, false});
     for (final turn in [math.pi / 2, math.pi, -math.pi / 2]) {
-      expect(await stripesSeenFrom(turn), fromWest);
+      expect(await doorwaySeenFrom(turn), fromWest);
     }
   });
 }

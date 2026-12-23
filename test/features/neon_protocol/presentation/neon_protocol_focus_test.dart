@@ -87,10 +87,10 @@ void main() {
 
   testWidgets('while paused, keys belong to the page', (tester) async {
     await showInPage(tester);
-    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyR), isTrue);
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyE), isTrue);
     expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isTrue);
     expect(controller.screen, GameScreen.paused);
-    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyR), isFalse);
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyE), isFalse);
   });
 
   testWidgets('leaving the tab pauses and gives the mouse back', (
@@ -111,7 +111,7 @@ void main() {
     expect(controller.screen, GameScreen.paused);
   });
 
-  testWidgets('the click that focuses the game does not fire', (tester) async {
+  testWidgets('the click that focuses the game does not throw', (tester) async {
     await showInPage(tester);
     link.requestFocus();
     await tester.pump();
@@ -119,13 +119,13 @@ void main() {
     link.requestFocus();
     await tester.pump();
     expect(controller.screen, GameScreen.playing);
-    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyR), isFalse);
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyE), isFalse);
 
     final click = await pressGame(tester);
-    expect(controller.intent.fire, isFalse);
+    expect(controller.intent.throwBall, isFalse);
     await click.up();
     await tester.pump();
-    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyR), isTrue);
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyE), isTrue);
   });
 
   testWidgets('leaving the page pauses and lets go of the mouse', (

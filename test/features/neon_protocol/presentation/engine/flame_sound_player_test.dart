@@ -5,7 +5,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/ga
 
 import '../../helpers/fake_audio_platform.dart';
 
-const _allPlayers = 23;
+const _allPlayers = 17;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,7 +19,7 @@ void main() {
 
   Future<void> loadAll() => GameSound.values.map(player.load).wait;
 
-  Future<void> shoot() => player.play(GameSound.repeaterShot, 0.5);
+  Future<void> step() => player.play(GameSound.footstep, 0.5);
 
   Future<void> wait(int milliseconds) =>
       Future.delayed(Duration(milliseconds: milliseconds));
@@ -49,7 +49,7 @@ void main() {
 
     test('never ask for their position', () async {
       await loadAll();
-      await shoot();
+      await step();
       await player.startLoop(GameSound.ambience, 1);
       await player.dispose();
       expect(platform.count('getCurrentPosition'), 0);
@@ -58,9 +58,9 @@ void main() {
 
   group('an effect', () {
     test('restarts the player that started longest ago', () async {
-      await player.load(GameSound.repeaterShot);
+      await player.load(GameSound.footstep);
       for (var i = 0; i < 4; i++) {
-        await shoot();
+        await step();
       }
       final [first, second, third, fourth] = platform.starts;
       expect(second, isNot(first));
@@ -106,15 +106,15 @@ void main() {
         platform.soundLoads = loads;
         for (var visit = 0; visit < 3; visit++) {
           await expectLater(
-            player.load(GameSound.pulseShot),
+            player.load(GameSound.footstep),
             throwsA(anything),
           );
           expect(platform.livePlayers, isEmpty);
           platform.calls.clear();
         }
         platform.soundLoads = null;
-        await player.load(GameSound.pulseShot);
-        await player.play(GameSound.pulseShot, 1);
+        await player.load(GameSound.footstep);
+        await player.play(GameSound.footstep, 1);
         expect(platform.livePlayers, hasLength(2));
         await player.dispose();
       });

@@ -58,4 +58,17 @@ void main() {
     expect(viewFrom(player).horizon, 225);
     expect(viewFrom(player, horizonShift: 12).horizon, 237);
   });
+
+  test('looking up lowers the horizon and keeps the aim mid-screen', () {
+    const pitch = 0.3;
+    final camera = viewFrom(
+      Player(position: Vector2(1.5, 1.5))..pitch = pitch,
+    );
+    expect(camera.horizon, greaterThan(225));
+    const distance = 3.0;
+    final heightAimedAt = 0.5 + distance * math.tan(pitch);
+    final screenY =
+        camera.horizon + (0.5 - heightAimedAt) * camera.focalLength / distance;
+    expect(screenY, closeTo(225, 1e-6));
+  });
 }

@@ -1,220 +1,254 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/sprite_brush.dart';
 
 /// Width and height of one item frame.
 const double itemFrameSize = 48;
 
-const double _centre = itemFrameSize / 2;
+const Corner _centre = (itemFrameSize / 2, itemFrameSize / 2);
 
-/// The effects from [flash] on are white, for the renderer to colour.
+/// The glow is white, for the renderer to colour.
 enum ItemSprite {
-  energyCell,
-  health,
-  ammo,
-  arcRepeater,
-  railLance,
-  bolt,
-  shadow,
-  flash,
-  glow,
-  beam,
-  hoop,
-}
+  radio(_paintRadio),
+  keys(_paintKeys),
+  phone(_paintPhone),
+  frontDoorKey(_paintFrontDoorKey),
+  boltCutters(_paintBoltCutters),
+  ball(_paintBall),
+  openExit(_paintOpenExit),
+  closedExit(_paintClosedExit),
+  alarm(_paintAlarm),
+  shadow(_paintShadow, isOutlined: false),
+  glow(_paintGlow, isOutlined: false);
 
-/// Where a sprite sits in the item row, which starts at [top].
-Rect itemFrame(ItemSprite item, {required double top}) => Rect.fromLTWH(
-  item.index * itemFrameSize,
-  top,
-  itemFrameSize,
-  itemFrameSize,
-);
+  const ItemSprite(this._paint, {this.isOutlined = true});
 
-ItemSprite pickupSprite(PickupType type) => switch (type) {
-  PickupType.energyCell => ItemSprite.energyCell,
-  PickupType.health => ItemSprite.health,
-  PickupType.ammo => ItemSprite.ammo,
-  PickupType.arcRepeater => ItemSprite.arcRepeater,
-  PickupType.railLance => ItemSprite.railLance,
-};
-
-void paintItems(SpriteSheet sheet, {required double top}) {
-  for (final type in PickupType.values) {
-    final item = pickupSprite(type);
-    sheet.add(
-      itemFrame(item, top: top),
-      (brush) => _paintPickup(brush, type),
-      rimLight: NeonPalette.pickupLight(type).withValues(alpha: 0.6),
-    );
-  }
-  final effects = <ItemSprite, void Function(SpriteBrush brush)>{
-    ItemSprite.bolt: _paintBolt,
-    ItemSprite.shadow: _paintShadow,
-    ItemSprite.flash: _paintFlash,
-    ItemSprite.glow: _paintGlow,
-    ItemSprite.beam: _paintBeam,
-    ItemSprite.hoop: _paintHoop,
+  factory ItemSprite.of(PickupType type) => switch (type) {
+    PickupType.radio => radio,
+    PickupType.keys => keys,
+    PickupType.phone => phone,
+    PickupType.frontDoorKey => frontDoorKey,
+    PickupType.boltCutters => boltCutters,
+    PickupType.ball => ball,
   };
-  for (final MapEntry(key: item, value: paint) in effects.entries) {
-    sheet.add(itemFrame(item, top: top), paint, isOutlined: false);
+
+  final void Function(SpriteBrush brush) _paint;
+  final bool isOutlined;
+
+  /// Where it sits in the row of items.
+  Rect get frame =>
+      Rect.fromLTWH(index * itemFrameSize, 0, itemFrameSize, itemFrameSize);
+}
+
+void paintItems(SpriteSheet sheet) {
+  for (final item in ItemSprite.values) {
+    sheet.add(item.frame, item._paint, isOutlined: item.isOutlined);
   }
 }
 
-void _paintPickup(SpriteBrush brush, PickupType type) => switch (type) {
-  PickupType.energyCell => _paintEnergyCell(brush),
-  PickupType.health => _paintHealth(brush),
-  PickupType.ammo => _paintAmmo(brush),
-  PickupType.arcRepeater => _paintArcRepeater(brush),
-  PickupType.railLance => _paintRailLance(brush),
-};
+/// Stands over the head of a hunter who has noticed something.
+void _paintAlarm(SpriteBrush brush) => brush
+  ..plate(const [(19, 4), (29, 4), (27, 30), (21, 30)], SchoolColors.playYellow)
+  ..disc(const (24, 39), 4.5, SchoolColors.playYellow)
+  ..halo(_centre, 22, SchoolColors.playYellow, strength: 0.5);
 
-void _paintEnergyCell(SpriteBrush brush) {
+void _paintRadio(SpriteBrush brush) {
+  brush
+    ..box(16, 2, 4, 16, SchoolColors.plasticLight)
+    ..box(29, 9, 5, 6, SchoolColors.plasticLight)
+    ..plate(const [
+      (15, 14),
+      (34, 14),
+      (36, 17),
+      (36, 43),
+      (33, 46),
+      (16, 46),
+      (13, 43),
+      (13, 17),
+    ], SchoolColors.playYellow)
+    ..box(32, 16, 4, 28, SchoolColors.playYellowShade)
+    ..box(16, 17, 16, 9, SchoolColors.plastic)
+    ..box(18, 19, 12, 5, SchoolColors.leafLight);
+  for (var y = 30.0; y < 42; y += 3) {
+    brush.box(17, y, 14, 2, SchoolColors.plastic);
+  }
+}
+
+void _paintKeys(SpriteBrush brush) {
+  brush.ring(const (24, 12), 10, 7, SchoolColors.metal);
+  _paintKey(brush, const (17, 20), const (12, 42), SchoolColors.brass);
+  _paintKey(brush, const (31, 20), const (37, 41), SchoolColors.metalLight);
+  _paintKey(brush, const (24, 22), const (24, 45), SchoolColors.brassLight);
+}
+
+void _paintKey(SpriteBrush brush, Corner bow, Corner tip, Color color) {
+  final (tipX, tipY) = tip;
+  brush
+    ..strut(bow, tip, 3.5, color)
+    ..box(tipX, tipY - 3, 5, 2, color)
+    ..box(tipX, tipY - 7, 4, 2, color)
+    ..disc(bow, 5, color)
+    ..disc(bow, 2, SchoolColors.outline);
+}
+
+void _paintPhone(SpriteBrush brush) => brush
+  ..plate(const [
+    (14, 3),
+    (34, 3),
+    (36, 5),
+    (36, 43),
+    (34, 45),
+    (14, 45),
+    (12, 43),
+    (12, 5),
+  ], SchoolColors.plastic)
+  ..box(14, 7, 20, 33, SchoolColors.screenLight)
+  ..box(14, 7, 20, 7, SchoolColors.playBlue)
+  ..box(17, 18, 14, 3, SchoolColors.white)
+  ..box(17, 24, 10, 3, SchoolColors.white)
+  ..disc(const (24, 34), 4, SchoolColors.signGreen)
+  ..box(21, 42, 6, 1, SchoolColors.plasticLight)
+  ..halo(const (24, 23), 22, SchoolColors.screenLight, strength: 0.3);
+
+void _paintFrontDoorKey(SpriteBrush brush) => brush
+  ..box(22, 18, 5, 28, SchoolColors.brass)
+  ..box(22, 18, 2, 28, SchoolColors.brassLight)
+  ..box(27, 35, 8, 4, SchoolColors.brass)
+  ..box(27, 41, 6, 4, SchoolColors.brass)
+  ..box(27, 38, 8, 1, SchoolColors.brassShade)
+  ..ring(const (24, 11), 10, 5, SchoolColors.brass)
+  ..box(19, 21, 11, 2, SchoolColors.brassShade)
+  ..strut(const (30, 14), const (39, 18), 1.5, SchoolColors.metalDark)
+  ..plate(const [(36, 17), (43, 17), (45, 29), (36, 29)], SchoolColors.playRed)
+  ..box(38, 21, 4, 4, SchoolColors.paintWhite);
+
+void _paintBoltCutters(SpriteBrush brush) {
+  void paintHalf() => brush
+    ..strut(const (24, 20), const (14, 45), 5, SchoolColors.playRed)
+    ..strut(const (15, 38), const (12, 46), 6, SchoolColors.plastic)
+    ..plate(const [
+      (24, 21),
+      (18, 16),
+      (17, 6),
+      (21, 2),
+      (22, 8),
+      (24, 11),
+    ], SchoolColors.metal)
+    ..strut(const (18, 8), const (19, 15), 1, SchoolColors.metalLight);
+
+  brush.flipped(24, paintHalf);
+  paintHalf();
+  brush
+    ..disc(const (24, 19), 4, SchoolColors.metalDark)
+    ..disc(const (24, 19), 1.5, SchoolColors.metalLight);
+}
+
+void _paintBall(SpriteBrush brush) =>
+    paintFootball(brush, centre: _centre, radius: 22);
+
+void paintFootball(
+  SpriteBrush brush, {
+  required Corner centre,
+  required double radius,
+}) {
+  brush
+    ..disc(centre, radius, SchoolColors.ballWhite)
+    ..withinDisc(
+      centre,
+      radius,
+      () => _paintFootballPatches(brush, centre, radius),
+    );
+}
+
+void _paintFootballPatches(SpriteBrush brush, Corner centre, double radius) {
+  final (x, y) = centre;
+  Corner around(double turn, double reach) => (
+    x + math.sin(turn) * radius * reach,
+    y - math.cos(turn) * radius * reach,
+  );
   brush
     ..plate([
-      (15, 12),
-      (33, 12),
-      (36, 24),
-      (33, 36),
-      (15, 36),
-      (12, 24),
-    ], NeonPalette.recess)
-    ..halo((_centre, 24), 23, NeonPalette.cyan, strength: 0.7)
-    ..lampPlate([
-      (18, 13),
-      (30, 13),
-      (33, 24),
-      (30, 35),
-      (18, 35),
-      (15, 24),
-    ], NeonPalette.cyan)
-    ..lamp(21, 13, 5, 22, NeonPalette.cyanCore);
-  for (final y in const [5.0, 34.0]) {
+      around(0.8, 1.2),
+      around(1.6, 1.2),
+      around(2.4, 1.2),
+      around(3.4, 1.2),
+      around(2.7, 0.72),
+      around(1.7, 0.66),
+    ], SchoolColors.ballShade)
+    ..plate([
+      for (var corner = 0; corner < 5; corner++)
+        around(corner * 2 * math.pi / 5, 0.36),
+    ], SchoolColors.ballPatch);
+  for (var seam = 0; seam < 5; seam++) {
+    final turn = seam * 2 * math.pi / 5;
     brush
-      ..box(13, y, 22, 9, NeonPalette.steel)
-      ..box(13, y, 22, 2, NeonPalette.steelEdge)
-      ..box(16, y + 4, 16, 2, NeonPalette.steelShadow);
-  }
-  brush
-    ..box(13, 13, 2, 22, NeonPalette.steelLight)
-    ..box(33, 13, 2, 22, NeonPalette.steelDark);
-}
-
-void _paintHealth(SpriteBrush brush) => brush
-  ..plate([
-    (10, 11),
-    (38, 11),
-    (43, 16),
-    (43, 38),
-    (5, 38),
-    (5, 16),
-  ], NeonPalette.ceramic)
-  ..box(5, 32, 38, 6, NeonPalette.ceramicShade)
-  ..box(17, 6, 14, 3, NeonPalette.steelDark)
-  ..box(17, 6, 3, 6, NeonPalette.steelDark)
-  ..box(28, 6, 3, 6, NeonPalette.steelDark)
-  ..box(13, 14, 22, 21, NeonPalette.steelShadow)
-  ..halo((_centre, 24), 20, NeonPalette.green, strength: 0.5)
-  ..lamp(21, 16, 6, 17, NeonPalette.green)
-  ..lamp(16, 21, 16, 6, NeonPalette.green);
-
-void _paintAmmo(SpriteBrush brush) {
-  brush
-    ..plate([(8, 15), (40, 15), (43, 40), (5, 40)], NeonPalette.graphite)
-    ..plate([(8, 15), (40, 15), (41, 20), (7, 20)], NeonPalette.graphiteLight)
-    ..box(6, 35, 36, 3, NeonPalette.steelShadow)
-    ..halo((_centre, 22), 20, NeonPalette.amber, strength: 0.45);
-  for (final x in const [11.0, 21.0, 31.0]) {
-    brush
-      ..box(x - 1, 7, 8, 25, NeonPalette.recess)
-      ..lamp(x, 11, 6, 19, NeonPalette.amber)
-      ..lamp(x + 1, 11, 2, 19, NeonPalette.amberCore)
-      ..box(x - 1, 6, 8, 5, NeonPalette.steelEdge);
+      ..strut(
+        around(turn, 0.3),
+        around(turn, 0.8),
+        radius * 0.07,
+        SchoolColors.ballPatch,
+      )
+      ..plate([
+        around(turn, 0.68),
+        around(turn + 0.36, 0.86),
+        around(turn + 0.3, 1.1),
+        around(turn - 0.3, 1.1),
+        around(turn - 0.36, 0.86),
+      ], SchoolColors.ballPatch);
   }
 }
 
-void _paintArcRepeater(SpriteBrush brush) {
-  brush
-    ..plate([(4, 19), (25, 17), (25, 30), (4, 32)], NeonPalette.graphiteLight)
-    ..box(4, 19, 21, 3, NeonPalette.ceramic)
-    ..plate([(10, 30), (17, 30), (15, 41), (8, 41)], NeonPalette.graphite)
-    ..box(24, 21, 20, 6, NeonPalette.steelDark)
-    ..halo((34, 24), 14, NeonPalette.violet);
-  for (final x in const [26.0, 32.0, 38.0]) {
-    brush
-      ..lamp(x, 18, 3, 12, NeonPalette.violet)
-      ..box(x + 3, 16, 2, 16, NeonPalette.ceramicShade);
-  }
-  brush.lamp(8, 25, 12, 2, NeonPalette.violet);
+void _paintOpenExit(SpriteBrush brush) {
+  _paintExitSign(
+    brush,
+    face: SchoolColors.signGreen,
+    edge: SchoolColors.signGreenLight,
+    mark: SchoolColors.white,
+  );
+  brush.halo(_centre, 24, SchoolColors.signGreenLight, strength: 0.4);
 }
 
-void _paintRailLance(SpriteBrush brush) => brush
-  ..plate([(2, 17), (17, 15), (19, 32), (2, 31)], NeonPalette.sandShade)
-  ..box(3, 17, 14, 3, NeonPalette.sand)
-  ..plate([(8, 31), (15, 31), (13, 41), (6, 41)], NeonPalette.graphite)
-  ..box(17, 17, 29, 4, NeonPalette.steelLight)
-  ..box(17, 26, 29, 4, NeonPalette.steel)
-  ..halo((32, 23.5), 16, NeonPalette.ember)
-  ..lamp(17, 22, 28, 3, NeonPalette.ember)
-  ..lamp(17, 23, 28, 1, NeonPalette.amberCore)
-  ..lamp(5, 24, 8, 3, NeonPalette.ember);
+void _paintClosedExit(SpriteBrush brush) => _paintExitSign(
+  brush,
+  face: SchoolColors.signUnlit,
+  edge: SchoolColors.metalDark,
+  mark: SchoolColors.signUnlitMark,
+);
 
-void _paintBolt(SpriteBrush brush) => brush
-  ..halo((_centre, _centre), 24, NeonPalette.amber, strength: 0.9)
-  ..lampPlate([(24, 9), (30, 24), (24, 39), (18, 24)], NeonPalette.amber)
-  ..lampPlate([(9, 24), (24, 18), (39, 24), (24, 30)], NeonPalette.amber)
-  ..lampDisc((_centre, _centre), 7, NeonPalette.amberCore);
+void _paintExitSign(
+  SpriteBrush brush, {
+  required Color face,
+  required Color edge,
+  required Color mark,
+}) {
+  brush
+    ..box(8, 1, 2, 12, SchoolColors.metalDark)
+    ..box(38, 1, 2, 12, SchoolColors.metalDark)
+    ..box(2, 11, 44, 26, edge)
+    ..box(4, 13, 40, 22, face)
+    ..box(29, 15, 12, 19, mark)
+    ..box(31, 17, 8, 17, face);
+  _paintRunner(brush, mark);
+}
+
+void _paintRunner(SpriteBrush brush, Color mark) => brush
+  ..disc(const (21, 17), 2.5, mark)
+  ..strut(const (19, 20), const (16, 26), 4, mark)
+  ..strut(const (19, 21), const (24, 24), 2, mark)
+  ..strut(const (18, 21), const (12, 22), 2, mark)
+  ..strut(const (16, 26), const (21, 29), 2.5, mark)
+  ..strut(const (21, 28), const (20, 33), 2.5, mark)
+  ..strut(const (16, 26), const (13, 31), 2.5, mark)
+  ..strut(const (13, 30.5), const (8, 31), 2.5, mark);
 
 void _paintShadow(SpriteBrush brush) {
   for (var radius = 23.0; radius > 4; radius -= 2) {
-    brush.disc(
-      (_centre, _centre),
-      radius,
-      NeonPalette.recess.withValues(alpha: 0.13),
-    );
+    brush.disc(_centre, radius, SchoolColors.shadow.withValues(alpha: 0.075));
   }
-}
-
-void _paintFlash(SpriteBrush brush) {
-  brush.halo((_centre, _centre), 24, NeonPalette.white, strength: 0.7);
-  for (var ray = 0; ray < 7; ray++) {
-    final isLong = ray.isEven;
-    brush.moved(
-      0,
-      0,
-      () => brush.lampPlate([
-        (_centre - 4, _centre),
-        (_centre, isLong ? 1 : 10),
-        (_centre + 4, _centre),
-      ], NeonPalette.white.withValues(alpha: 0.75)),
-      turn: ray * 0.9,
-      pivot: (_centre, _centre),
-    );
-  }
-  brush.lampDisc((_centre, _centre), 7, NeonPalette.white);
 }
 
 void _paintGlow(SpriteBrush brush) =>
-    brush.halo((_centre, _centre), 24, NeonPalette.white, strength: 0.9);
-
-void _paintBeam(SpriteBrush brush) {
-  for (var x = 0.0; x < itemFrameSize; x++) {
-    final offAxis = (x + 0.5 - _centre).abs() / _centre;
-    final falloff = 1 - offAxis;
-    final isEdge = offAxis > 0.55 && offAxis < 0.63;
-    brush.lamp(
-      x,
-      0,
-      1,
-      itemFrameSize,
-      NeonPalette.white.withValues(
-        alpha: isEdge ? 0.65 : 0.55 * falloff * falloff,
-      ),
-    );
-  }
-}
-
-void _paintHoop(SpriteBrush brush) => brush
-  ..halo((_centre, _centre), 24, NeonPalette.white, strength: 0.3)
-  ..lampRing((_centre, _centre), 22, 18, NeonPalette.white);
+    brush.halo(_centre, 24, SchoolColors.white, strength: 0.9);

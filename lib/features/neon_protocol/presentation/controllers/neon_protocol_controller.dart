@@ -1,29 +1,25 @@
 import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/features/neon_protocol/data/levels/campaign.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/high_score.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/high_score_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/weapon_inventory.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 
 enum GameScreen {
   mainMenu,
   controls,
   settings,
-  highScores,
+  briefing,
   playing,
   paused,
   levelComplete,
-  gameOver,
+  caught,
   campaignComplete;
 
-  bool get isSideScreen =>
-      this == controls || this == settings || this == highScores;
+  bool get isSideScreen => this == controls || this == settings;
 }
 
 /// One visit to the game: the screen in front, the level being played and the
@@ -32,22 +28,15 @@ enum GameScreen {
 class NeonProtocolController extends ChangeNotifier {
   NeonProtocolController({
     required GameSettingsRepository settingsRepository,
-    required HighScoreRepository highScoreRepository,
     List<LevelDefinition> levels = campaign,
-    DateTime Function() clock = DateTime.now,
     bool Function() systemReducesMotion = _platformReducesMotion,
   }) : _settingsRepository = settingsRepository,
-       _highScoreRepository = highScoreRepository,
        _levels = levels,
-       _clock = clock,
        _systemReducesMotion = systemReducesMotion,
-       _settings = settingsRepository.read(),
-       _highScores = highScoreRepository.read();
+       _settings = settingsRepository.read();
 
   final GameSettingsRepository _settingsRepository;
-  final HighScoreRepository _highScoreRepository;
   final List<LevelDefinition> _levels;
-  final DateTime Function() _clock;
   final bool Function() _systemReducesMotion;
 
   final PlayerIntent intent = PlayerIntent();
@@ -57,10 +46,7 @@ class NeonProtocolController extends ChangeNotifier {
   GameScreen _screenBehind = GameScreen.mainMenu;
   GameWorld? _world;
   int _levelIndex = 0;
-  _Loadout _loadoutAtStart = (score: 0, weapons: WeaponInventory());
   GameSettings _settings;
-  List<HighScore> _highScores;
-  HighScore? _lastRun;
 
   GameScreen get screen => _screen;
 
@@ -73,12 +59,6 @@ class NeonProtocolController extends ChangeNotifier {
 
   GameSettings get settings => _settings;
 
-  /// Best first.
-  List<HighScore> get highScores => _highScores;
-
-  /// The run just finished, until play goes on. Null if it was not recorded.
-  HighScore? get lastRun => _lastRun;
-
   /// Shown behind the menu.
   LevelDefinition get firstLevel => _levels.first;
 
@@ -86,21 +66,20 @@ class NeonProtocolController extends ChangeNotifier {
 
   bool get _isLastLevel => _levelIndex == _levels.length - 1;
 
-  void startNewGame() => _startLevel(0, (score: 0, weapons: WeaponInventory()));
+  void startNewGame() => _startLevel(0);
+
+  void beginLevel() {
+    if (_screen == GameScreen.briefing) _show(GameScreen.playing);
+  }
 
   void nextLevel() {
-    final world = _world;
-    if (world == null || _screen != GameScreen.levelComplete) return;
-    _startLevel(
-      _levelIndex + 1,
-      (score: world.score, weapons: world.player.weapons),
-    );
+    if (_screen == GameScreen.levelComplete) _startLevel(_levelIndex + 1);
   }
 
   void restartLevel() {
     final world = _world;
-    if (world == null || world.status == WorldStatus.extracted) return;
-    _startLevel(_levelIndex, _loadoutAtStart);
+    if (world == null || world.status == WorldStatus.escaped) return;
+    _startLevel(_levelIndex, isBriefed: true);
   }
 
   void pause() {
@@ -154,45 +133,26 @@ class NeonProtocolController extends ChangeNotifier {
     super.dispose();
   }
 
-  void _startLevel(int index, _Loadout loadout) {
+  void _startLevel(int index, {bool isBriefed = false}) {
     _levelIndex = index;
-    _loadoutAtStart = loadout;
-    _lastRun = null;
-    final world = _world = GameWorld(
-      _levels[index],
-      score: loadout.score,
-      weapons: loadout.weapons,
-    );
+    final world = _world = GameWorld(_levels[index]);
     hud.value = HudState.of(world);
     intent.clear();
-    _show(GameScreen.playing);
+    final needsBriefing = !isBriefed && world.level.briefing.isNotEmpty;
+    _show(needsBriefing ? GameScreen.briefing : GameScreen.playing);
   }
 
   void _leaveIfEnded(GameWorld world) {
     switch (world.status) {
       case WorldStatus.running:
         break;
-      case WorldStatus.playerDestroyed:
-        _record(world.score, completed: false);
-        _show(GameScreen.gameOver);
-      case WorldStatus.extracted when _isLastLevel:
-        _record(world.score, completed: true);
-        _show(GameScreen.campaignComplete);
-      case WorldStatus.extracted:
-        _show(GameScreen.levelComplete);
+      case WorldStatus.caught:
+        _show(GameScreen.caught);
+      case WorldStatus.escaped:
+        _show(
+          _isLastLevel ? GameScreen.campaignComplete : GameScreen.levelComplete,
+        );
     }
-  }
-
-  void _record(int score, {required bool completed}) {
-    if (score == 0) return;
-    final run = HighScore(
-      score: score,
-      levelReached: _levelIndex + 1,
-      completed: completed,
-      achievedAt: _clock(),
-    );
-    _lastRun = run;
-    _highScores = _highScoreRepository.add(run);
   }
 
   void _show(GameScreen screen) {
@@ -207,5 +167,3 @@ class NeonProtocolController extends ChangeNotifier {
       .accessibilityFeatures
       .disableAnimations;
 }
-
-typedef _Loadout = ({int score, WeaponInventory weapons});

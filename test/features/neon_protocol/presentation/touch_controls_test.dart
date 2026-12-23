@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
 
 import '../../../helpers/site_test_harness.dart';
@@ -12,7 +13,7 @@ import '../helpers/loaded_game.dart';
 import '../helpers/test_levels.dart';
 import '../helpers/test_session.dart';
 
-const _alwaysShown = ['Move', 'Fire', 'Reload', 'Sprint', 'Swap', 'Pause'];
+const _alwaysShown = ['Move', 'Creep', 'Run', 'Pause'];
 const _phone = Size(327, 660);
 
 final LevelDefinition _doorAhead = levelOf(['######', '#PD.X#', '######']);
@@ -45,34 +46,32 @@ void main() {
   Future<TestGesture> touch(WidgetTester tester, String label) =>
       tester.startGesture(tester.getCenter(control(label)));
 
-  testWidgets('moving and firing with two fingers', (tester) async {
+  testWidgets('moving and creeping with two fingers', (tester) async {
     await show(tester);
     final left = await touch(tester, 'Move');
     await left.moveBy(const Offset(0, -28));
     expect(controller.intent.forward, closeTo(0.5, 0.01));
-    final right = await touch(tester, 'Fire');
-    expect(controller.intent.fire, isTrue);
+    final right = await touch(tester, 'Creep');
+    expect(controller.intent.creep, isTrue);
     await left.moveBy(const Offset(0, -200));
     expect(controller.intent.forward, 1);
-    expect(controller.intent.sprint, isTrue);
-    expect(controller.intent.fire, isTrue);
+    expect(controller.intent.creep, isTrue);
 
     await left.up();
     expect(controller.intent.forward, 0);
-    expect(controller.intent.fire, isTrue);
+    expect(controller.intent.creep, isTrue);
     await right.up();
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(controller.intent.fire, isFalse);
+    expect(controller.intent.creep, isFalse);
   });
 
   testWidgets('a third finger looks around meanwhile', (tester) async {
     await show(tester);
     final left = await touch(tester, 'Move');
-    final right = await touch(tester, 'Sprint');
+    final right = await touch(tester, 'Run');
     final look = await tester.startGesture(const Offset(160, 200));
     await look.moveBy(const Offset(40, 0));
     expect(controller.intent.turn, closeTo(0.1, 1e-9));
-    expect(controller.intent.sprint, isTrue);
+    expect(controller.intent.run, isTrue);
     expect(lock.requests, 0);
     for (final finger in [left, right, look]) {
       await finger.up();
@@ -81,24 +80,24 @@ void main() {
 
   testWidgets('a thumb that slides off a button lets it go', (tester) async {
     await show(tester);
-    final thumb = await touch(tester, 'Sprint');
+    final thumb = await touch(tester, 'Run');
     await thumb.moveBy(const Offset(4, 4));
-    expect(controller.intent.sprint, isTrue);
+    expect(controller.intent.run, isTrue);
     await thumb.moveBy(const Offset(-80, 0));
-    expect(controller.intent.sprint, isFalse);
+    expect(controller.intent.run, isFalse);
     await thumb.up();
   });
 
   testWidgets('a cancelled touch lets go', (tester) async {
     await show(tester);
-    final sprint = await touch(tester, 'Sprint');
+    final run = await touch(tester, 'Run');
     final stick = await touch(tester, 'Move');
     await stick.moveBy(const Offset(20, 0));
     final look = await tester.startGesture(const Offset(160, 200));
-    await sprint.cancel();
+    await run.cancel();
     await stick.cancel();
     await look.cancel();
-    expect(controller.intent.sprint, isFalse);
+    expect(controller.intent.run, isFalse);
     expect(controller.intent.strafe, 0);
 
     final again = await tester.startGesture(const Offset(160, 200));
@@ -107,13 +106,18 @@ void main() {
     await again.up();
   });
 
-  testWidgets('one tap reloads', (tester) async {
+  testWidgets('Throw shows only while there is a ball', (tester) async {
     await show(tester);
-    controller.world!.player.weapons.tryFire();
-    final tap = await touch(tester, 'Reload');
+    expect(control('Throw'), findsNothing);
+    controller.world!.player.balls = 1;
     await tester.pump(const Duration(milliseconds: 16));
-    expect(controller.hud.value!.isReloading, isTrue);
+    await tester.pump();
+    final tap = await touch(tester, 'Throw');
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.world!.balls, hasLength(1));
     await tap.up();
+    await tester.pump();
+    expect(control('Throw'), findsNothing);
   });
 
   testWidgets('Use shows only beside something to use', (tester) async {
@@ -175,10 +179,16 @@ void main() {
   ]) {
     testWidgets('controls are roomy and apart at $size', (tester) async {
       await show(tester, level: _doorAhead, size: size);
+      controller.world!.player.balls = 1;
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump();
       expect(tester.takeException(), isNull);
       final areas = {
-        for (final label in [..._alwaysShown, 'Use'])
+        for (final label in [..._alwaysShown, 'Throw', 'Use'])
           label: tester.getRect(control(label)),
+        "the page's button":
+            const Offset(GameCornerButton.margin, GameCornerButton.margin) &
+            const Size.square(GameCornerButton.size),
       };
       final screen = (Offset.zero & size).deflate(12);
       for (final MapEntry(key: label, value: area) in areas.entries) {

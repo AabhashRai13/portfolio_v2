@@ -8,10 +8,9 @@ final Map<LogicalKeyboardKey, PhysicalKeyboardKey> _physicalKeys = {
   LogicalKeyboardKey.keyD: PhysicalKeyboardKey.keyD,
   LogicalKeyboardKey.keyE: PhysicalKeyboardKey.keyE,
   LogicalKeyboardKey.keyM: PhysicalKeyboardKey.keyM,
+  LogicalKeyboardKey.keyC: PhysicalKeyboardKey.keyC,
   LogicalKeyboardKey.keyR: PhysicalKeyboardKey.keyR,
   LogicalKeyboardKey.digit1: PhysicalKeyboardKey.digit1,
-  LogicalKeyboardKey.digit2: PhysicalKeyboardKey.digit2,
-  LogicalKeyboardKey.digit3: PhysicalKeyboardKey.digit3,
   LogicalKeyboardKey.arrowUp: PhysicalKeyboardKey.arrowUp,
   LogicalKeyboardKey.arrowDown: PhysicalKeyboardKey.arrowDown,
   LogicalKeyboardKey.arrowLeft: PhysicalKeyboardKey.arrowLeft,
@@ -48,13 +47,14 @@ PointerDownEvent press({
 }) => PointerDownEvent(pointer: pointer, kind: kind, buttons: buttons);
 
 PointerMoveEvent drag(
-  double pixels, {
+  double across, {
+  double down = 0,
   int pointer = 1,
   PointerDeviceKind kind = PointerDeviceKind.mouse,
 }) => PointerMoveEvent(
   pointer: pointer,
   kind: kind,
-  delta: Offset(pixels, 0),
+  delta: Offset(across, down),
 );
 
 PointerUpEvent lift({int pointer = 1}) => PointerUpEvent(pointer: pointer);

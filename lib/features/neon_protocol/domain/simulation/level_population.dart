@@ -1,8 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:my_portfolio/features/neon_protocol/domain/entities/enemy_type.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/enemy.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -11,47 +9,28 @@ import 'package:vector_math/vector_math.dart';
 
 /// Everyone and everything a map's spawns put into the world.
 class LevelPopulation {
-  LevelPopulation(LevelGrid grid, {required double difficulty}) {
+  LevelPopulation(LevelGrid grid) {
     for (final spawn in grid.spawns) {
-      _place(spawn, grid, difficulty);
+      final position = spawn.centre;
+      switch (spawn) {
+        case PlayerSpawn():
+          player = Player(
+            position: position,
+            angle: _mostOpenAngle(grid, position),
+          );
+        case HunterSpawn(:final profile):
+          hunters.add(
+            Hunter(profile: profile, position: position, grid: grid),
+          );
+        case PickupSpawn(:final type):
+          pickups.add(Pickup(type: type, position: position));
+      }
     }
   }
 
   late final Player player;
-  final List<Enemy> enemies = [];
+  final List<Hunter> hunters = [];
   final List<Pickup> pickups = [];
-
-  void _place(Spawn spawn, LevelGrid grid, double difficulty) {
-    void addEnemy(EnemyType type) => enemies.add(
-      Enemy(type: type, position: spawn.centre, difficulty: difficulty),
-    );
-    void addPickup(PickupType type) =>
-        pickups.add(Pickup(type: type, position: spawn.centre));
-
-    switch (spawn.type) {
-      case SpawnType.player:
-        player = Player(
-          position: spawn.centre,
-          angle: _mostOpenAngle(grid, spawn.centre),
-        );
-      case SpawnType.scout:
-        addEnemy(EnemyType.scout);
-      case SpawnType.guardian:
-        addEnemy(EnemyType.guardian);
-      case SpawnType.sentinel:
-        addEnemy(EnemyType.sentinel);
-      case SpawnType.energyCell:
-        addPickup(PickupType.energyCell);
-      case SpawnType.health:
-        addPickup(PickupType.health);
-      case SpawnType.ammo:
-        addPickup(PickupType.ammo);
-      case SpawnType.arcRepeater:
-        addPickup(PickupType.arcRepeater);
-      case SpawnType.railLance:
-        addPickup(PickupType.railLance);
-    }
-  }
 }
 
 double _mostOpenAngle(LevelGrid grid, Vector2 from) {

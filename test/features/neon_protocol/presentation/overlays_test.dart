@@ -1,19 +1,22 @@
-import 'dart:math' as math;
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/data/levels/campaign.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/weapon_sprites.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_title.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/game_hud.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
@@ -32,7 +35,7 @@ const _onPhoneAndDesktop = TargetPlatformVariant({
   TargetPlatform.macOS,
 });
 
-final LevelDefinition _doorAhead = levelOf(['######', '#PDcX#', '######']);
+final LevelDefinition _doorAhead = levelOf(['######', '#PDkX#', '######']);
 
 void main() {
   late Map<String, String> storage;
@@ -95,21 +98,56 @@ void main() {
   testWidgets('Play leads to the HUD', (tester) async {
     await show(tester);
     expect(find.byType(GameHud), findsNothing);
-    expect(find.text('Neon Protocol'), findsOneWidget);
-    expect(
-      find.text(
-        'Something woke the machines. Collect the energy cells and get out.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text(gameTitle), findsOneWidget);
 
     await choose(tester, 'Play');
     expect(controller.screen, GameScreen.playing);
     expect(find.byType(OverlayFrame), findsNothing);
-    expect(find.text('Collect energy cells: 0 / 1'), findsOneWidget);
-    expect(find.text('Score 0'), findsOneWidget);
-    expect(find.text('Pulse Blaster'), findsOneWidget);
-    expect(find.text('12 / ∞'), findsOneWidget);
+    expect(find.text('Find the keys'), findsOneWidget);
+    expect(find.text('Walking'), findsOneWidget);
+    expect(find.text('0 balls'), findsOneWidget);
+  });
+
+  group('the story', () {
+    final told = levelOf(
+      quickLevel.rows,
+      briefing: 'Can you hear me?',
+      debriefing: 'You are out.',
+    );
+
+    testWidgets('opens each level with its briefing', (tester) async {
+      await show(tester, levels: [told]);
+      await choose(tester, 'Play');
+      expect(find.text('Test level'), findsOneWidget);
+      expect(find.text('Can you hear me?'), findsOneWidget);
+      expect(find.byType(GameHud), findsNothing);
+      expect(focusedLabel(), 'Begin');
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(controller.screen, GameScreen.playing);
+    });
+
+    testWidgets('goes on over the radio and ends with the level', (
+      tester,
+    ) async {
+      await show(tester, levels: [told]);
+      controller
+        ..startNewGame()
+        ..beginLevel();
+      await tester.pump();
+      expect(find.text('You have them.'), findsNothing);
+      controller.world!.player.angle = 0;
+      controller.intent.forward = 1;
+      while (controller.world!.message == null) {
+        controller.tick(frame);
+      }
+      await tester.pump();
+      expect(find.text('Mrs Kaur'), findsOneWidget);
+      expect(find.text('You have them.'), findsOneWidget);
+
+      winLevel(controller);
+      await tester.pump();
+      expect(find.text('You are out.'), findsOneWidget);
+    });
   });
 
   testWidgets('settings opened from pause lead back to the game', (
@@ -172,19 +210,15 @@ void main() {
   });
 
   group('results', () {
-    testWidgets('a level shows its name, score and time', (tester) async {
+    testWidgets('a level leads on to the next', (tester) async {
       await show(tester);
       controller.startNewGame();
-      controller.world!.elapsed = 125.9;
       winLevel(controller);
       await tester.pump();
-      expect(find.text('Mission completed'), findsOneWidget);
-      expect(find.text('Test level'), findsOneWidget);
-      expect(find.text('${controller.world!.score}'), findsOneWidget);
-      expect(find.text('2:06'), findsOneWidget);
+      expect(find.text('Not seen'), findsOneWidget);
 
       await tester.pump(_resultGuard);
-      await choose(tester, 'Next level');
+      await choose(tester, 'Keep going');
       expect(controller.levelIndex, 1);
       expect(controller.screen, GameScreen.playing);
     });
@@ -194,32 +228,47 @@ void main() {
       controller.startNewGame();
       winLevel(controller);
       await tester.pump();
-      expect(find.text('You made it out'), findsOneWidget);
-      expect(find.text('Next level'), findsNothing);
+      expect(find.text('You got out'), findsOneWidget);
+      expect(find.text('Keep going'), findsNothing);
       await tester.pump(_resultGuard);
       await choose(tester, 'Quit to menu');
-      expect(find.text('Neon Protocol'), findsOneWidget);
+      expect(find.text(gameTitle), findsOneWidget);
     });
 
-    testWidgets('a lost run can be tried again', (tester) async {
+    testWidgets('being caught can be tried again', (tester) async {
       await show(tester);
       controller.startNewGame();
-      controller.world!.score = 340;
       loseLevel(controller);
       await tester.pump();
-      expect(find.text('Unit lost'), findsOneWidget);
-      expect(find.text('340'), findsOneWidget);
+      expect(find.text('Detention'), findsOneWidget);
       await tester.pump(_resultGuard);
       await choose(tester, 'Try again');
       expect(controller.screen, GameScreen.playing);
     });
 
+    testWidgets('the staff and the rivals end it in their own ways', (
+      tester,
+    ) async {
+      await show(tester);
+      controller.startNewGame();
+      loseLevel(controller, to: HunterProfile.grimsby);
+      await tester.pump();
+      expect(find.text('Detention'), findsOneWidget);
+      expect(find.textContaining('Dr Grimsby has you'), findsOneWidget);
+
+      controller.restartLevel();
+      loseLevel(controller, to: HunterProfile.moose);
+      await tester.pump();
+      expect(find.text('They got you'), findsOneWidget);
+      expect(find.textContaining('Moose saw you first'), findsOneWidget);
+    });
+
     for (final MapEntry(key: action, value: (levels, end)) in {
       'Try again': (2, loseLevel),
-      'Next level': (2, winLevel),
+      'Keep going': (2, winLevel),
       'Play again': (1, winLevel),
     }.entries) {
-      testWidgets('"$action" ignores a shot fired as the level ends', (
+      testWidgets('"$action" ignores a click made as the level ends', (
         tester,
       ) async {
         await show(tester, levels: List.filled(levels, quickLevel));
@@ -242,12 +291,12 @@ void main() {
         }
 
         await tester.pump(_resultGuard - const Duration(milliseconds: 10));
-        final lateShot = await tester.startGesture(
+        final lateClick = await tester.startGesture(
           tester.getCenter(find.text(action)),
           kind: PointerDeviceKind.mouse,
         );
         await tester.pump(const Duration(milliseconds: 10));
-        await lateShot.up();
+        await lateClick.up();
         expect(controller.screen, result);
 
         await press(tester, LogicalKeyboardKey.enter);
@@ -256,83 +305,13 @@ void main() {
     }
   });
 
-  group('high scores', () {
-    testWidgets('say how to set the first', (tester) async {
-      await show(tester);
-      await choose(tester, 'High scores');
-      expect(
-        find.text('No scores yet. Finish a run to set one.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('keep each run on one line on a phone', (tester) async {
-      await show(tester, size: const Size(327, 640));
-      controller.startNewGame();
-      controller.world!.score = 12150;
-      loseLevel(controller);
-      controller.open(GameScreen.highScores);
-      await tester.pump();
-      final heights = {
-        for (final text in ['12150', '${sessionTime.toLocal().day} Dec 2026'])
-          tester.getSize(find.text(text)).height,
-      };
-      expect(heights, hasLength(1));
-    });
-
-    testWidgets('mark the run just finished', (tester) async {
-      Finder mark() => find.bySemanticsLabel(RegExp('your last run'));
-      await show(tester);
-      for (final score in [900, 340]) {
-        controller.startNewGame();
-        controller.world!.score = score;
-        loseLevel(controller);
-      }
-      await tester.pump();
-      await tester.pump(_resultGuard);
-      await choose(tester, 'High scores');
-      final day = sessionTime.toLocal().day;
-      expect(find.text('$day Dec 2026'), findsNWidgets(2));
-      expect(mark(), findsOneWidget);
-      expect(
-        tester.getCenter(mark()).dy,
-        tester.getCenter(find.text('340')).dy,
-      );
-      final rows = tester.widget<Table>(find.byType(Table)).children;
-      expect(
-        [for (final row in rows) (row.decoration as BoxDecoration?)?.color],
-        [null, null, NeonPalette.ceramic],
-      );
-
-      controller
-        ..startNewGame()
-        ..pause()
-        ..quitToMenu()
-        ..open(GameScreen.highScores);
-      await tester.pump();
-      expect(find.text('340'), findsOneWidget);
-      expect(mark(), findsNothing);
-    });
-  });
-
   group('the HUD', () {
-    testWidgets('says when the weapon is reloading', (tester) async {
-      await show(tester);
-      await choose(tester, 'Play');
-      controller.world!.player.weapons.tryFire();
-      controller.intent.reload = true;
-      controller.tick(frame);
-      await tester.pump();
-      expect(find.text('Reloading'), findsOneWidget);
-      expect(find.text('Pulse Blaster'), findsOneWidget);
-    });
-
     for (final (name, size, isTouched) in [
       ('on a desktop', const Size(1080, 608), false),
       ('on a narrow desktop', const Size(375, 400), false),
       ('on a phone', const Size(375, 400), true),
     ]) {
-      testWidgets('keeps the weapon panel the same size $name', (tester) async {
+      testWidgets('keeps the status the same size $name', (tester) async {
         setViewSize(tester, size);
         final hud = ValueNotifier<HudState?>(null);
         final touched = ValueNotifier(isTouched);
@@ -346,51 +325,56 @@ void main() {
           ),
         );
 
-        final panelSizes = <Size>{};
-        for (final weapon in WeaponType.values) {
-          for (final isReloading in [false, true]) {
-            hud.value = _fullyLoaded(weapon, isReloading: isReloading);
+        final plateSizes = <Size>{};
+        for (final (pace, label) in [
+          (Pace.creep, 'Creeping'),
+          (Pace.walk, 'Walking'),
+          (Pace.run, 'Running'),
+        ]) {
+          for (final isHiding in [false, true]) {
+            hud.value = _sneaking(pace, isHiding: isHiding);
             await tester.pump();
-            final ammo = isReloading
-                ? 'Reloading'
-                : '${weapon.clipSize} / ${weapon.maxReserve ?? '∞'}';
-            for (final text in [weapon.label, ammo]) {
+            final shown = isHiding ? 'Hidden' : label;
+            for (final text in [shown, '3 balls']) {
               expect(_isOnOneLine(tester, text), isTrue, reason: text);
             }
-            panelSizes.add(_plateAround(tester, weapon.label).size);
+            plateSizes.add(_plateAround(tester, shown).size);
           }
         }
-        expect(panelSizes, hasLength(1));
+        expect(plateSizes, hasLength(1));
       });
     }
-
-    testWidgets('tells a screen reader the health and shield', (tester) async {
-      await show(tester);
-      await choose(tester, 'Play');
-      controller.world!.player.takeDamage(75);
-      controller.tick(frame);
-      await tester.pump();
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Health')),
-        isSemantics(value: '75 of 100'),
-      );
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Shield')),
-        isSemantics(value: '0 of 50'),
-      );
-    });
 
     testWidgets('rebuilds only what has changed', (tester) async {
       await show(tester);
       await choose(tester, 'Play');
-      final score = tester.widget(find.text('Score 0'));
-      final health = tester.widget(find.text('100'));
-      controller.intent.fire = true;
+      final balls = tester.widget(find.text('0 balls'));
+      controller.intent.creep = true;
       controller.tick(frame);
       await tester.pump();
-      expect(find.text('11 / ∞'), findsOneWidget);
-      expect(tester.widget(find.text('Score 0')), same(score));
-      expect(tester.widget(find.text('100')), same(health));
+      expect(find.text('Creeping'), findsOneWidget);
+      expect(tester.widget(find.text('0 balls')), same(balls));
+    });
+
+    testWidgets('offers a hiding place, then the way out of it', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        levels: [
+          levelOf(['#####', '#PT.#', '#k.X#', '#####']),
+        ],
+      );
+      await choose(tester, 'Play');
+      controller.world!.player.angle = 0;
+      controller.tick(frame);
+      await tester.pump();
+      expect(find.text('Hide'), findsOneWidget);
+      controller.intent.interact = true;
+      controller.tick(frame);
+      await tester.pump();
+      expect(find.text('Hidden'), findsOneWidget);
+      expect(find.text('Come out'), findsOneWidget);
     });
 
     testWidgets('names the control that the player has', (tester) async {
@@ -424,8 +408,8 @@ void main() {
             expect(tester.takeException(), isNull);
             final parts = {
               for (final text in [
-                'Collect energy cells: 0 / 1',
-                'Pulse Blaster',
+                'Find the keys',
+                'Walking',
                 'Open door',
               ])
                 text: _plateAround(tester, text),
@@ -436,9 +420,8 @@ void main() {
                 radius: 32,
               ),
               'map': MinimapRenderer.frameOn(size),
-              if (platform == TargetPlatform.macOS)
-                'weapon': _weaponOn(size)
-              else
+              "the page's button": _pageButton,
+              if (platform == TargetPlatform.iOS)
                 for (final label in _touchLabels)
                   label: tester.getRect(find.bySemanticsLabel(label).last),
             };
@@ -561,11 +544,11 @@ void main() {
         ..pause();
       await tester.pump();
       await tester.pump();
-      for (final key in [LogicalKeyboardKey.keyW, LogicalKeyboardKey.keyR]) {
+      for (final key in [LogicalKeyboardKey.keyW, LogicalKeyboardKey.keyE]) {
         expect(await tester.sendKeyEvent(key), isFalse);
       }
       expect(controller.intent.forward, 0);
-      expect(controller.intent.reload, isFalse);
+      expect(controller.intent.interact, isFalse);
     });
 
     testWidgets('a list too long for the screen scrolls', (tester) async {
@@ -614,11 +597,11 @@ void main() {
         ),
       );
       final seen = <String?>[];
-      for (var i = 0; i < 5; i++) {
+      for (var i = 0; i < 4; i++) {
         seen.add(focusedLabel());
         await press(tester, LogicalKeyboardKey.tab);
       }
-      expect(seen, ['Play', 'Controls', 'Settings', 'High scores', 'A link']);
+      expect(seen, ['Play', 'Controls', 'Settings', 'A link']);
       expect(focusedLabel(), 'Play');
     });
 
@@ -669,7 +652,7 @@ void main() {
         await pauseWithTab(tester);
         await choose(tester, 'Resume');
         expect(controller.screen, GameScreen.playing);
-        expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyR), isTrue);
+        expect(await tester.sendKeyEvent(LogicalKeyboardKey.keyE), isTrue);
       });
 
       testWidgets('drags a slider and brings the keys along', (tester) async {
@@ -761,7 +744,7 @@ void main() {
       await choose(tester, 'Play');
       expect(lock.isLocked, isTrue);
       expect(controller.screen, GameScreen.playing);
-      expect(controller.intent.fire, isFalse);
+      expect(controller.intent.throwBall, isFalse);
 
       lock.release();
       await tester.pump();
@@ -802,7 +785,7 @@ void main() {
     }, variant: _onDesktop);
   });
 
-  testWidgets('keys are drawn in ceramic, leaving cyan to the main action', (
+  testWidgets('keys are drawn in chalk, leaving colour to the main action', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -817,31 +800,23 @@ void main() {
     );
     expect(
       tester.widget<Text>(find.text('E')).style!.color,
-      NeonPalette.ceramic,
+      GamePalette.chalkDim,
     );
-    expect(tester.widget<Icon>(find.byType(Icon)).color, NeonPalette.ceramic);
+    expect(tester.widget<Icon>(find.byType(Icon)).color, GamePalette.chalkDim);
   });
 
   final screens = <String, void Function(NeonProtocolController)>{
     'main menu': (_) {},
     'controls': (controller) => controller.open(GameScreen.controls),
     'settings': (controller) => controller.open(GameScreen.settings),
-    'high scores': (controller) {
-      for (var run = 1; run <= 10; run++) {
-        controller.startNewGame();
-        controller.world!.score = run * 1111;
-        loseLevel(controller);
-      }
-      controller.open(GameScreen.highScores);
-    },
     'pause': (controller) => controller
       ..startNewGame()
       ..pause(),
-    'game over': (controller) {
+    'being caught': (controller) {
       controller.startNewGame();
       loseLevel(controller);
     },
-    'mission completed': (controller) {
+    'the end of a level': (controller) {
       controller.startNewGame();
       winLevel(controller);
     },
@@ -852,6 +827,60 @@ void main() {
       }
     },
   };
+  final storyOnly = [
+    for (final level in campaign)
+      levelOf(
+        quickLevel.rows,
+        briefing: level.briefing,
+        debriefing: level.debriefing,
+      ),
+  ];
+  for (final size in _sizes) {
+    testWidgets('the whole story can be read and played at $size', (
+      tester,
+    ) async {
+      await show(tester, size: size, levels: storyOnly);
+      controller.startNewGame();
+      for (final level in campaign) {
+        await tester.pump();
+        expect(find.text(level.briefing), findsOneWidget);
+        await tester.ensureVisible(find.text('Begin'));
+        await choose(tester, 'Begin');
+        expect(controller.screen, GameScreen.playing);
+        winLevel(controller);
+        await tester.pump();
+        expect(find.text(level.debriefing), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        controller.nextLevel();
+      }
+    }, variant: _onPhoneAndDesktop);
+
+    testWidgets('the longest message leaves the way ahead in view at $size', (
+      tester,
+    ) async {
+      final longest = campaign
+          .expand((level) => level.errands)
+          .map((errand) => errand.reply)
+          .reduce((a, b) => a.words.length > b.words.length ? a : b);
+      await show(tester, size: size, levels: [_answeredWith(longest)]);
+      controller.startNewGame();
+      controller.world!.player.angle = 0;
+      controller.intent.forward = 1;
+      while (controller.world!.message == null) {
+        controller.tick(frame);
+      }
+      await tester.pump();
+      final message = _plateAround(tester, longest.words);
+      final crosshair = Rect.fromCircle(
+        center: size.center(Offset.zero),
+        radius: 20,
+      );
+      expect(message.overlaps(crosshair), isFalse, reason: '$message');
+      expect(message.overlaps(MinimapRenderer.frameOn(size)), isFalse);
+      expect(message.overlaps(_plateAround(tester, '0 balls')), isFalse);
+      expect((Offset.zero & size).contains(message.bottomRight), isTrue);
+    }, variant: _onPhoneAndDesktop);
+  }
   for (final MapEntry(key: name, value: reach) in screens.entries) {
     for (final size in _sizes) {
       testWidgets('$name fits at $size', (tester) async {
@@ -860,33 +889,37 @@ void main() {
         await tester.pump();
         expect(find.byType(OverlayFrame), findsOneWidget);
         expect(tester.takeException(), isNull);
+        final menu = tester.getRect(find.byType(SingleChildScrollView));
+        expect(menu.overlaps(_pageButton), isFalse);
       }, variant: _onPhoneAndDesktop);
     }
   }
 }
 
-const _touchLabels = [
-  'Move',
-  'Fire',
-  'Reload',
-  'Sprint',
-  'Swap',
-  'Use',
-  'Pause',
-];
+final Rect _pageButton =
+    const Offset(GameCornerButton.margin, GameCornerButton.margin) &
+    const Size.square(GameCornerButton.size);
 
-HudState _fullyLoaded(WeaponType weapon, {required bool isReloading}) =>
-    HudState(
-      health: 100,
-      shield: 50,
-      clip: weapon.clipSize,
-      reserve: weapon.maxReserve,
-      weapon: weapon,
-      isReloading: isReloading,
-      score: 0,
-      objective: 'Reach the exit',
-      interaction: null,
-    );
+const _touchLabels = ['Move', 'Creep', 'Run', 'Use', 'Pause'];
+
+LevelDefinition _answeredWith(Message reply) => levelOf(
+  ['######', '#Pk.X#', '######'],
+  errands: [
+    Errand(
+      item: PickupType.keys,
+      objective: 'Find the keys',
+      reply: reply,
+    ),
+  ],
+);
+
+HudState _sneaking(Pace pace, {required bool isHiding}) => HudState(
+  objective: 'Reach the back door',
+  pace: pace,
+  isHiding: isHiding,
+  balls: Player.mostBalls,
+  interaction: null,
+);
 
 bool _isOnOneLine(WidgetTester tester, String text) {
   final paragraph = tester.renderObject<RenderParagraph>(
@@ -899,17 +932,3 @@ bool _isOnOneLine(WidgetTester tester, String text) {
 Rect _plateAround(WidgetTester tester, String text) => tester.getRect(
   find.ancestor(of: find.text(text), matching: find.byType(DecoratedBox)).first,
 );
-
-/// All of the weapon is drawn to the right of the crosshair.
-Rect _weaponOn(Size screen) {
-  final scale = math.min(
-    screen.height / 2 / (weaponFrameSize.height - weaponAim.dy),
-    screen.width / weaponFrameSize.width,
-  );
-  return Rect.fromLTRB(
-    screen.width / 2,
-    screen.height - weaponFrameSize.height * scale,
-    screen.width / 2 + (weaponFrameSize.width - weaponAim.dx) * scale,
-    screen.height,
-  );
-}

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 
 /// A key or button of the player's, as it is named in prompts and help.
 class KeyCap extends StatelessWidget {
@@ -16,9 +16,9 @@ class KeyCap extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
-      color: NeonPalette.steelShadow,
+      color: GamePalette.slate,
       shape: BeveledRectangleBorder(
-        side: BorderSide(color: NeonPalette.steelEdge.withValues(alpha: 0.6)),
+        side: BorderSide(color: GamePalette.chalkDim.withValues(alpha: 0.6)),
         borderRadius: const BorderRadius.all(Radius.circular(4)),
       ),
     ),
@@ -32,12 +32,12 @@ class KeyCap extends StatelessWidget {
           child: icon == null
               ? Text(
                   label,
-                  style: SiteText.tagline(NeonPalette.ceramic, size: 15),
+                  style: SiteText.tagline(GamePalette.chalkDim, size: 15),
                 )
               : Icon(
                   icon,
                   size: 16,
-                  color: NeonPalette.ceramic,
+                  color: GamePalette.chalkDim,
                   semanticLabel: label,
                 ),
         ),

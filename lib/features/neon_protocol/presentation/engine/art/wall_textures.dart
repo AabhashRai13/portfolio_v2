@@ -3,379 +3,641 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/pixel_painter.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 
-/// Width and height of one texture, which covers one cell.
+/// Width and height of one wall texture, which covers one cell.
 const double textureSize = 64;
 
-const int _framesPerWall = 2;
+/// The outdoor ones may be see-through along the very top, where only the sky
+/// can show behind them.
+enum WallTexture {
+  brick(_paintBrick),
+  paint(_paintPaintedWall),
+  noticeboard(_paintNoticeboard),
+  windowInBrick(_paintWindowInBrick),
+  windowInPaint(_paintWindowInPaint),
+  bookcase(_paintBookcase),
+  curtain(_paintCurtain),
+  hedge(_paintHedge),
+  bush(_paintBush),
+  boards(_paintBoards),
+  railings(_paintRailings),
+  climbingFrame(_paintClimbingFrame),
+  shed(_paintShed),
+  shedDoor(_paintShedDoor),
+  lockers(_paintLockers),
+  playhouse(_paintPlayhouse),
+  plinth(_paintPlinth),
+  door(_paintDoor),
+  frontDoor(_paintFrontDoor),
+  gate(_paintGate);
 
-const List<TileType> _paintedWalls = [
-  TileType.steelWall,
-  TileType.neonWall,
-  TileType.hazardWall,
-  TileType.serverWall,
-  TileType.shieldCharger,
-  TileType.door,
-];
+  const WallTexture(this._paint);
 
-final int wallAtlasWidth =
-    _paintedWalls.length * _framesPerWall * textureSize.toInt();
+  /// Neighbouring cells differ where a wall has more than one texture, and
+  /// the outer walls are plastered on the side [underRoof].
+  factory WallTexture.at(
+    TileType wall,
+    LevelTheme theme,
+    int x,
+    int y, {
+    required bool underRoof,
+  }) => switch (wall) {
+    TileType.paintedWall => (x * 3 + y * 5) % 7 == 0 ? noticeboard : paint,
+    TileType.windowWall => underRoof ? windowInPaint : windowInBrick,
+    TileType.brickWall when underRoof && theme.isOutdoors => paint,
+    TileType.bookcase => bookcase,
+    TileType.curtain => curtain,
+    TileType.hedge => hedge,
+    TileType.bush => bush,
+    TileType.fence => theme == LevelTheme.frontYard ? railings : boards,
+    TileType.climbingFrame => climbingFrame,
+    TileType.shed => (x + y).isEven ? shedDoor : shed,
+    TileType.locker => lockers,
+    TileType.playhouse => playhouse,
+    TileType.plinth => plinth,
+    TileType.door => door,
+    TileType.brickWall || TileType.floor || TileType.exit => brick,
+  };
 
-/// The atlas column showing the point [along] a wall, from 0 at its left end
-/// to 1 at its right. It never leaves the wall's own texture.
-double wallAtlasU(
-  TileType wall, {
-  required int frame,
-  required double along,
-}) {
-  final slot =
-      _paintedWalls.indexOf(wall) * _framesPerWall + frame % _framesPerWall;
-  return slot * textureSize +
-      (along * textureSize).clamp(0.5, textureSize - 0.5);
+  /// What stands just past the way out, beyond the edge of the map.
+  factory WallTexture.pastExit(LevelTheme theme) => switch (theme) {
+    LevelTheme.playground => door,
+    LevelTheme.corridors => frontDoor,
+    LevelTheme.frontYard => gate,
+  };
+
+  final void Function(PixelPainter pixels) _paint;
+
+  /// The atlas column showing the point [along] a wall, from 0 at its left end
+  /// to 1 at its right. It never leaves the wall's own texture.
+  double atlasU(double along) =>
+      index * textureSize + (along * textureSize).clamp(0.5, textureSize - 0.5);
 }
 
-bool wallGlows(TileType wall) => wall != TileType.steelWall;
+final Size wallAtlasSize = Size(
+  WallTexture.values.length * textureSize,
+  textureSize,
+);
 
-/// Each wall's two frames side by side, wall after wall.
-Picture paintWallAtlas() => _paintAtlas((pixels, wall, {required isBright}) {
-  _paintWallBody(pixels, wall);
-  _paintWallLights(pixels, wall, isBright: isBright);
-});
-
-/// The same layout with only the lights, which shine through the fog.
-Picture paintWallGlowAtlas() => _paintAtlas(_paintWallLights);
-
-Picture _paintAtlas(
-  void Function(_Pixels pixels, TileType wall, {required bool isBright}) paint,
-) {
+Picture paintWallAtlas() {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder);
-  for (final wall in _paintedWalls) {
-    for (var frame = 0; frame < _framesPerWall; frame++) {
-      canvas
-        ..save()
-        ..clipRect(const Rect.fromLTWH(0, 0, textureSize, textureSize));
-      paint(_Pixels(canvas), wall, isBright: frame == 0);
-      canvas
-        ..restore()
-        ..translate(textureSize, 0);
-    }
+  for (final wall in WallTexture.values) {
+    canvas
+      ..save()
+      ..clipRect(const Rect.fromLTWH(0, 0, textureSize, textureSize));
+    wall._paint(PixelPainter(canvas));
+    canvas
+      ..restore()
+      ..translate(textureSize, 0);
   }
   return recorder.endRecording();
 }
 
-Picture paintFloor(LevelTheme theme) {
-  final recorder = PictureRecorder();
-  final colors = NeonPalette.floor(theme);
-  final pixels = _Pixels(Canvas(recorder))..box(0, 0, 64, 64, colors.plate);
-  for (final (x, y) in const [(0.0, 0.0), (32.0, 32.0)]) {
-    pixels.box(x, y, 32, 32, colors.worn);
-  }
-  pixels.scuff(seed: 11, marks: 90);
-  for (final edge in const [0.0, 32.0]) {
-    pixels
-      ..box(edge, 0, 2, 64, colors.seam)
-      ..box(0, edge, 64, 2, colors.seam)
-      ..box(edge + 2, 0, 1, 64, colors.edge.withValues(alpha: 0.5))
-      ..box(0, edge + 2, 64, 1, colors.edge.withValues(alpha: 0.5));
-  }
-  _paintGrating(pixels, colors);
-  return recorder.endRecording();
-}
+const double _courseHeight = 4;
+const double _brickLength = 8;
 
-Picture paintCeiling(LevelTheme theme) {
-  final recorder = PictureRecorder();
-  final colors = NeonPalette.ceiling(theme);
-  _Pixels(Canvas(recorder))
-    ..box(0, 0, 64, 64, colors.plate)
-    ..box(0, 0, 64, 14, colors.worn)
-    ..scuff(seed: 23, marks: 60)
-    ..box(0, 0, 64, 3, colors.seam)
-    ..box(0, 0, 3, 64, colors.seam)
-    ..box(3, 3, 61, 1, colors.edge)
-    ..box(0, 14, 64, 2, colors.seam)
-    ..box(18, 32, 30, 12, colors.seam)
-    ..box(20, 34, 26, 8, colors.inlay)
-    ..box(20, 37, 26, 2, colors.edge);
-  return recorder.endRecording();
-}
-
-void _paintGrating(_Pixels pixels, SurfaceColors colors) {
-  pixels.box(38, 6, 22, 22, colors.seam);
-  for (var y = 8.0; y < 27; y += 5) {
-    pixels.box(40, y, 18, 3, colors.edge);
-  }
-  pixels.box(6, 47, 22, 2, colors.inlay);
-}
-
-void _paintWallBody(_Pixels pixels, TileType wall) {
-  switch (wall) {
-    case TileType.serverWall:
-      _paintServerRack(pixels);
-    case TileType.door:
-      _paintDoor(pixels);
-    case TileType.neonWall:
-      _paintSteel(pixels);
-      _paintNeonChannel(pixels);
-    case TileType.hazardWall:
-      _paintSteel(pixels);
-      _paintHazardStripes(pixels);
-    case TileType.shieldCharger:
-      _paintSteel(pixels);
-      _paintChargerRecess(pixels);
-    case TileType.steelWall || TileType.floor || TileType.extraction:
-      _paintSteel(pixels);
-  }
-}
-
-void _paintWallLights(
-  _Pixels pixels,
-  TileType wall, {
-  required bool isBright,
+void _paintBrickCourses(
+  PixelPainter pixels, {
+  required double top,
+  required double bottom,
 }) {
-  switch (wall) {
-    case TileType.serverWall:
-      _paintServerLights(pixels, isBright: isBright);
-    case TileType.door:
-      _paintDoorLight(pixels);
-    case TileType.neonWall:
-      _paintNeonTube(pixels, isBright: isBright);
-    case TileType.hazardWall:
-      _paintHazardLamp(pixels);
-    case TileType.shieldCharger:
-      _paintChargerShield(pixels, isBright: isBright);
-    case TileType.steelWall || TileType.floor || TileType.extraction:
-      break;
-  }
-}
-
-void _paintSteel(_Pixels pixels) {
-  pixels
-    ..fade(0, 0, 64, 64, NeonPalette.steelLight, NeonPalette.steelDark)
-    ..scuff(seed: 5, marks: 220)
-    ..plate(1, 6, 62, 34)
-    ..plate(1, 41, 30, 15)
-    ..plate(32, 41, 31, 15)
-    ..box(0, 0, 64, 5, NeonPalette.steelShadow)
-    ..box(0, 4, 64, 1, NeonPalette.steelEdge.withValues(alpha: 0.35))
-    ..box(0, 57, 64, 7, NeonPalette.steelShadow)
-    ..box(0, 57, 64, 1, NeonPalette.steelEdge.withValues(alpha: 0.5));
-  for (final x in const [4.0, 58.0]) {
-    for (final y in const [9.0, 35.0, 52.0]) {
-      pixels.rivet(x, y);
+  final random = math.Random(3);
+  pixels.box(0, top, 64, bottom - top, SchoolColors.mortar);
+  for (var y = top; y < bottom; y += _courseHeight) {
+    final isOffset = (y / _courseHeight).floor().isOdd;
+    final first = isOffset ? -_brickLength / 2 : 0.0;
+    final split = _brickColor(random);
+    for (var x = first; x < 64; x += _brickLength) {
+      final crossesEdge = x < 0 || x + _brickLength > 64;
+      final color = crossesEdge ? split : _brickColor(random);
+      pixels.box(x, y, _brickLength - 1, _courseHeight - 1, color);
     }
   }
 }
 
-void _paintNeonChannel(_Pixels pixels) {
-  pixels.box(0, 17, 64, 10, NeonPalette.recess);
-  for (final x in const [0.0, 60.0]) {
-    pixels.box(x, 15, 4, 14, NeonPalette.steelDark);
-  }
-}
-
-void _paintNeonTube(_Pixels pixels, {required bool isBright}) {
-  final light = isBright ? NeonPalette.cyan : NeonPalette.cyanDim;
-  pixels
-    ..glow(0, 22, 64, light, spread: 14, strength: isBright ? 0.5 : 0.35)
-    ..box(4, 19, 56, 6, light)
-    ..box(4, 21, 56, 2, isBright ? NeonPalette.cyanCore : NeonPalette.cyan);
-}
-
-void _paintHazardStripes(_Pixels pixels) {
-  pixels
-    ..box(0, 18, 64, 20, NeonPalette.recess)
-    ..slantedStripes(20, 36, 16, NeonPalette.redDim)
-    ..box(0, 18, 64, 1, NeonPalette.steelEdge)
-    ..box(0, 37, 64, 1, NeonPalette.steelShadow)
-    ..box(0, 45, 64, 5, NeonPalette.recess);
-}
-
-void _paintHazardLamp(_Pixels pixels) {
-  pixels
-    ..glow(0, 47, 64, NeonPalette.red, spread: 9, strength: 0.45)
-    ..box(0, 46, 64, 3, NeonPalette.red)
-    ..box(0, 47, 64, 1, NeonPalette.redCore);
-}
-
-const double _serverUnitHeight = 10;
-
-void _paintServerRack(_Pixels pixels) {
-  pixels
-    ..fade(0, 0, 64, 64, NeonPalette.rackLight, NeonPalette.rack)
-    ..box(0, 0, 4, 64, NeonPalette.steelDark)
-    ..box(60, 0, 4, 64, NeonPalette.steelDark)
-    ..box(3, 0, 1, 64, NeonPalette.steelLight)
-    ..box(60, 0, 1, 64, NeonPalette.steelShadow);
-  for (var y = 3.0; y < 60; y += _serverUnitHeight) {
-    pixels
-      ..box(5, y, 54, 9, NeonPalette.recess)
-      ..box(6, y, 52, 7, NeonPalette.rackLight)
-      ..box(6, y, 52, 1, NeonPalette.steel)
-      ..box(32, y + 2, 25, 4, NeonPalette.recess);
-    for (var x = 9.0; x < 28; x += 3) {
-      pixels.box(x, y + 2, 2, 4, NeonPalette.recess);
-    }
-  }
-}
-
-void _paintServerLights(_Pixels pixels, {required bool isBright}) {
-  final random = math.Random(isBright ? 31 : 47);
-  for (var y = 3.0; y < 60; y += _serverUnitHeight) {
-    for (var x = 33.0; x < 56; x += 4) {
-      final light = _serverLight(random.nextInt(8));
-      if (light != null) pixels.box(x, y + 3, 2, 2, light);
-    }
-  }
-}
-
-Color? _serverLight(int roll) => switch (roll) {
-  < 3 => NeonPalette.cyan,
-  3 => NeonPalette.amber,
-  4 => NeonPalette.red,
-  _ => null,
+Color _brickColor(math.Random random) => switch (random.nextInt(7)) {
+  0 => SchoolColors.brickLight,
+  1 || 2 => SchoolColors.brickDark,
+  _ => SchoolColors.brick,
 };
 
-void _paintChargerRecess(_Pixels pixels) {
+void _paintBrick(PixelPainter pixels) {
+  _paintBrickCourses(pixels, top: 0, bottom: 64);
   pixels
-    ..box(14, 8, 36, 44, NeonPalette.steelShadow)
-    ..box(16, 10, 32, 40, NeonPalette.recess);
+    ..box(0, 0, 64, 4, SchoolColors.stone)
+    ..box(0, 4, 64, 1, SchoolColors.stoneShade)
+    ..box(0, 20, 64, 7, SchoolColors.stone)
+    ..box(0, 20, 64, 1, SchoolColors.white)
+    ..box(0, 26, 64, 1, SchoolColors.stoneShade)
+    ..box(31, 21, 1, 5, SchoolColors.stoneShade);
+  _darkenFoot(pixels);
 }
 
-void _paintChargerShield(_Pixels pixels, {required bool isBright}) {
-  final light = isBright ? NeonPalette.cyan : NeonPalette.cyanDim;
-  final cross = isBright ? NeonPalette.cyanCore : light;
-  pixels
-    ..box(16, 10, 32, 1, light)
-    ..box(16, 49, 32, 1, light)
-    ..box(16, 10, 1, 40, light)
-    ..box(47, 10, 1, 40, light)
-    ..shield(32, 29, light.withValues(alpha: 0.35), halfWidth: 13)
-    ..shield(32, 29, light, halfWidth: 10)
-    ..shield(32, 29, NeonPalette.recess, halfWidth: 7)
-    ..box(31, 23, 2, 12, cross)
-    ..box(26, 28, 12, 2, cross);
-}
+void _darkenFoot(PixelPainter pixels) => pixels.fade(
+  0,
+  54,
+  64,
+  10,
+  SchoolColors.shadow.withValues(alpha: 0),
+  SchoolColors.shadow.withValues(alpha: 0.35),
+);
 
-void _paintDoor(_Pixels pixels) {
+void _paintPaintedWall(PixelPainter pixels) => pixels
+  ..box(0, 0, 64, 34, SchoolColors.wallCream)
+  ..fade(0, 37, 64, 20, SchoolColors.wallSageLight, SchoolColors.wallSage)
+  ..speckle(seed: 5, marks: 70, strength: 0.07)
+  ..box(0, 34, 64, 3, SchoolColors.wallStripe)
+  ..box(0, 34, 64, 1, SchoolColors.wallSageLight)
+  ..box(0, 57, 64, 7, SchoolColors.skirting)
+  ..box(0, 57, 64, 1, SchoolColors.metal);
+
+void _paintNoticeboard(PixelPainter pixels) {
+  _paintPaintedWall(pixels);
   pixels
-    ..fade(0, 0, 64, 64, NeonPalette.doorLight, NeonPalette.doorDark)
-    ..scuff(seed: 17, marks: 80)
-    ..box(0, 0, 64, 4, NeonPalette.steelShadow)
-    ..box(0, 60, 64, 4, NeonPalette.steelShadow)
-    ..plate(3, 6, 58, 16)
-    ..plate(3, 42, 58, 16)
-    ..box(3, 25, 58, 14, NeonPalette.recess)
-    ..box(0, 0, 3, 64, NeonPalette.steelShadow)
-    ..box(61, 0, 3, 64, NeonPalette.steelShadow);
-  for (final y in const [11.0, 15.0, 47.0, 51.0]) {
-    pixels.box(12, y, 40, 2, NeonPalette.steelShadow.withValues(alpha: 0.7));
+    ..box(7, 7, 50, 25, SchoolColors.woodShade)
+    ..box(9, 9, 46, 21, SchoolColors.cork)
+    ..box(9, 9, 46, 1, SchoolColors.corkShade)
+    ..box(12, 12, 9, 12, SchoolColors.paintWhite)
+    ..box(23, 11, 11, 8, SchoolColors.playYellow)
+    ..box(24, 21, 8, 7, SchoolColors.wallSageLight)
+    ..box(36, 12, 8, 11, SchoolColors.paintWhite)
+    ..box(46, 11, 7, 9, SchoolColors.playBlue)
+    ..box(45, 22, 8, 6, SchoolColors.playRed);
+  for (final (x, y) in const [(14.0, 15.0), (38.0, 15.0)]) {
+    for (var line = 0; line < 3; line++) {
+      pixels.box(x, y + line * 2, 5, 1, SchoolColors.metal);
+    }
   }
 }
 
-void _paintDoorLight(_Pixels pixels) {
+void _paintWindowInBrick(PixelPainter pixels) {
+  _paintBrick(pixels);
   pixels
-    ..glow(8, 32, 48, NeonPalette.cyan, spread: 5, strength: 0.4)
-    ..box(8, 31, 48, 2, NeonPalette.cyan);
-}
-
-/// Hard-edged painting on the texture's own pixel grid.
-class _Pixels {
-  _Pixels(this._canvas);
-
-  final Canvas _canvas;
-
-  void box(double x, double y, double width, double height, Color color) =>
-      _canvas.drawRect(
-        Rect.fromLTWH(x, y, width, height),
-        Paint()
-          ..color = color
-          ..isAntiAlias = false,
-      );
-
-  void fade(
-    double x,
-    double y,
-    double width,
-    double height,
-    Color top,
-    Color bottom,
-  ) {
+    ..box(5, 8, 54, 3, SchoolColors.stone)
+    ..box(7, 11, 50, 34, SchoolColors.glassFromOutside)
+    ..box(4, 45, 56, 4, SchoolColors.stone)
+    ..box(4, 49, 56, 2, SchoolColors.brickDark);
+  for (final (x, height) in const [(11.0, 9.0), (27.0, 12.0), (44.0, 8.0)]) {
     for (var row = 0.0; row < height; row++) {
-      box(x, y + row, width, 1, Color.lerp(top, bottom, row / height)!);
-    }
-  }
-
-  void scuff({required int seed, required int marks}) {
-    final random = math.Random(seed);
-    for (var mark = 0; mark < marks; mark++) {
-      final shade = random.nextBool()
-          ? NeonPalette.steelEdge
-          : NeonPalette.recess;
-      box(
-        random.nextInt(64).toDouble(),
-        random.nextInt(64).toDouble(),
-        1.0 + random.nextInt(4),
+      pixels.box(
+        x + height - row,
+        13 + row,
+        5,
         1,
-        shade.withValues(alpha: 0.04 + random.nextDouble() * 0.12),
+        SchoolColors.glassReflection,
       );
     }
   }
+  _paintWindowFrame(pixels);
+}
 
-  void plate(double x, double y, double width, double height) {
-    final lit = NeonPalette.steelEdge.withValues(alpha: 0.55);
-    const shade = NeonPalette.steelShadow;
-    box(x, y, width, 1, lit);
-    box(x, y, 1, height, lit);
-    box(x, y + height - 1, width, 1, shade);
-    box(x + width - 1, y, 1, height, shade);
+void _paintWindowInPaint(PixelPainter pixels) {
+  _paintPaintedWall(pixels);
+  pixels
+    ..box(7, 9, 50, 36, SchoolColors.glassFromInside)
+    ..box(7, 33, 50, 12, SchoolColors.glassTrees)
+    ..disc(17, 34, 5, SchoolColors.glassTrees)
+    ..disc(35, 33, 7, SchoolColors.glassTrees)
+    ..disc(50, 35, 5, SchoolColors.glassTrees)
+    ..box(4, 45, 56, 4, SchoolColors.windowFrame)
+    ..box(4, 48, 56, 2, SchoolColors.windowFrameShade);
+  _paintWindowFrame(pixels);
+}
+
+void _paintWindowFrame(PixelPainter pixels) {
+  for (final x in const [6.0, 22.0, 39.0, 55.0]) {
+    pixels
+      ..box(x, 9, 3, 36, SchoolColors.windowFrame)
+      ..box(x + 2, 9, 1, 36, SchoolColors.windowFrameShade);
   }
-
-  void rivet(double x, double y) {
-    box(x, y, 3, 3, NeonPalette.steelShadow);
-    box(x, y, 2, 2, NeonPalette.steelEdge);
+  for (final y in const [9.0, 20.0, 43.0]) {
+    pixels
+      ..box(6, y, 52, 2, SchoolColors.windowFrame)
+      ..box(9, y + 2, 46, 1, SchoolColors.windowFrameShade);
   }
+}
 
-  void glow(
-    double x,
-    double y,
-    double width,
-    Color color, {
-    required int spread,
-    required double strength,
-  }) {
-    for (var offset = -spread; offset <= spread; offset++) {
-      final falloff = 1 - offset.abs() / (spread + 1);
-      box(
-        x,
-        y + offset,
-        width,
-        1,
-        color.withValues(alpha: strength * falloff * falloff),
-      );
-    }
-  }
+const List<Color> _bookColors = [
+  SchoolColors.playRed,
+  SchoolColors.playBlue,
+  SchoolColors.wallSage,
+  SchoolColors.playYellow,
+  SchoolColors.stone,
+  SchoolColors.brickDark,
+  SchoolColors.doorShade,
+  SchoolColors.lockerShade,
+];
 
-  void slantedStripes(double top, double bottom, double pitch, Color color) {
-    for (var y = top; y < bottom; y++) {
-      for (var x = -pitch * 2; x < textureSize; x += pitch) {
-        box(x + (y - top), y, pitch / 2, 1, color);
+void _paintBookcase(PixelPainter pixels) {
+  final random = math.Random(8);
+  pixels.box(0, 0, 64, 64, SchoolColors.woodShade);
+  for (final shelf in const [3.0, 18.0, 33.0, 48.0]) {
+    pixels.box(3, shelf, 58, 13, SchoolColors.woodGap);
+    var x = 4.0;
+    while (x < 57) {
+      final thickness = 2.0 + random.nextInt(3);
+      final height = 8.0 + random.nextInt(4);
+      final color = _bookColors[random.nextInt(_bookColors.length)];
+      if (random.nextInt(9) > 0) {
+        pixels
+          ..box(x, shelf + 13 - height, thickness, height, color)
+          ..box(
+            x + thickness - 1,
+            shelf + 13 - height,
+            1,
+            height,
+            SchoolColors.shadow.withValues(alpha: 0.35),
+          );
       }
+      x += thickness;
     }
+    pixels.box(0, shelf + 13, 64, 2, SchoolColors.woodLight);
   }
+  pixels
+    ..box(0, 0, 64, 3, SchoolColors.wood)
+    ..box(0, 0, 3, 64, SchoolColors.wood)
+    ..box(61, 0, 3, 64, SchoolColors.wood)
+    ..box(0, 61, 64, 3, SchoolColors.woodShade);
+}
 
-  void shield(
-    double centreX,
-    double centreY,
-    Color color, {
-    required double halfWidth,
-  }) {
-    final shoulder = centreY - halfWidth;
-    for (var row = 0.0; row < halfWidth * 2.2; row++) {
-      final taper = math.max(0, row / halfWidth - 1) / 1.2;
-      final half = (halfWidth * math.sqrt(1 - taper * taper)).roundToDouble();
-      box(centreX - half, shoulder + row, half * 2, 1, color);
+void _paintCurtain(PixelPainter pixels) {
+  pixels.box(0, 0, 64, 64, SchoolColors.playRedShade);
+  for (var fold = 0.0; fold < 64; fold += 8) {
+    pixels
+      ..box(fold, 0, 4, 64, SchoolColors.playRed)
+      ..box(fold, 0, 1, 64, SchoolColors.white.withValues(alpha: 0.18))
+      ..box(fold + 7, 0, 1, 64, SchoolColors.shadow.withValues(alpha: 0.4));
+  }
+  pixels
+    ..box(0, 0, 64, 6, SchoolColors.brassShade)
+    ..box(0, 5, 64, 1, SchoolColors.brassLight)
+    ..box(0, 58, 64, 2, SchoolColors.brass);
+  _darkenFoot(pixels);
+}
+
+/// A hedge with a hollow to crouch in.
+void _paintBush(PixelPainter pixels) {
+  _paintHedge(pixels);
+  pixels
+    ..disc(32, 46, 15, SchoolColors.leafShadow)
+    ..box(17, 46, 30, 18, SchoolColors.leafShadow)
+    ..disc(32, 48, 11, SchoolColors.shadow)
+    ..box(21, 48, 22, 16, SchoolColors.shadow);
+}
+
+/// The foot of the founder's statue, which is too tall to see the top of.
+void _paintPlinth(PixelPainter pixels) {
+  pixels
+    ..box(0, 0, 64, 64, SchoolColors.stone)
+    ..speckle(seed: 9, marks: 90, strength: 0.1)
+    ..box(0, 0, 64, 5, SchoolColors.stoneShade)
+    ..box(0, 5, 64, 1, SchoolColors.white)
+    ..box(0, 50, 64, 14, SchoolColors.stoneShade)
+    ..box(0, 50, 64, 1, SchoolColors.white)
+    ..box(14, 18, 36, 20, SchoolColors.brassShade)
+    ..box(15, 19, 34, 18, SchoolColors.brass);
+  for (final y in const [23.0, 27.0, 31.0]) {
+    pixels.box(20, y, 24, 1, SchoolColors.brassShade);
+  }
+  _darkenFoot(pixels);
+}
+
+void _paintHedge(PixelPainter pixels) {
+  _paintLeaves(pixels);
+  const tops = [3, 2, 1, 1, 3, 4, 2, 0, 1, 2, 4, 3, 1, 0, 2, 3];
+  for (final (slot, height) in tops.indexed) {
+    pixels.erase(slot * 4, 0, 4, height.toDouble());
+  }
+}
+
+void _paintLeaves(PixelPainter pixels) {
+  final random = math.Random(14);
+  pixels.fade(0, 0, 64, 64, SchoolColors.leafDark, SchoolColors.leafShadow);
+  for (var clump = 0; clump < 420; clump++) {
+    final (x, y) = (random.nextInt(64).toDouble(), random.nextInt(62));
+    final shade = random.nextInt(64) < y ~/ 1.4
+        ? SchoolColors.leafDark
+        : random.nextInt(4) == 0
+        ? SchoolColors.leafLight
+        : SchoolColors.leaf;
+    for (final wrapped in [x, x - 64]) {
+      pixels
+        ..box(wrapped, y.toDouble(), 3, 2, shade)
+        ..box(wrapped + 1, y + 2, 2, 1, SchoolColors.leafShadow);
     }
   }
 }
+
+void _paintBoards(PixelPainter pixels) {
+  const boardWidth = 8.0;
+  for (var board = 0; board < 8; board++) {
+    final x = board * boardWidth;
+    final color = switch (board % 3) {
+      0 => SchoolColors.wood,
+      1 => Color.lerp(SchoolColors.wood, SchoolColors.woodLight, 0.6)!,
+      _ => Color.lerp(SchoolColors.wood, SchoolColors.woodShade, 0.35)!,
+    };
+    pixels
+      ..box(x, 0, boardWidth, 64, color)
+      ..box(x, 0, 1, 64, SchoolColors.woodLight)
+      ..box(x + 7, 0, 1, 64, SchoolColors.woodGap)
+      ..box(x + 2 + board % 4, 8, 1, 18, SchoolColors.woodShade)
+      ..box(x + 5 - board % 3, 34, 1, 22, SchoolColors.woodShade);
+    if (board.isEven) pixels.box(x + 3, 28, 2, 2, SchoolColors.woodGap);
+  }
+  for (final y in const [13.0, 47.0]) {
+    pixels
+      ..box(0, y, 64, 5, SchoolColors.woodShade)
+      ..box(0, y, 64, 1, SchoolColors.woodLight)
+      ..box(0, y + 5, 64, 1, SchoolColors.woodGap);
+  }
+  for (var x = 0.0; x < 64; x += boardWidth) {
+    pixels
+      ..erase(x, 0, 2, 2)
+      ..erase(x + 6, 0, 2, 2)
+      ..erase(x, 2, 1, 1)
+      ..erase(x + 7, 2, 1, 1);
+  }
+  _darkenFoot(pixels);
+}
+
+void _paintRailings(PixelPainter pixels) {
+  _paintLeaves(pixels);
+  _paintBrickCourses(pixels, top: 40, bottom: 64);
+  pixels
+    ..box(0, 0, 64, 40, SchoolColors.shadow.withValues(alpha: 0.25))
+    ..erase(0, 0, 64, 5)
+    ..box(0, 38, 64, 4, SchoolColors.stone)
+    ..box(0, 42, 64, 1, SchoolColors.stoneShade)
+    ..box(0, 8, 64, 2, SchoolColors.railing)
+    ..box(0, 33, 64, 2, SchoolColors.railing);
+  for (var x = 3.0; x < 64; x += 8) {
+    pixels
+      ..box(x, 2, 2, 36, SchoolColors.railing)
+      ..box(x, 2, 1, 36, SchoolColors.metalDark)
+      ..box(x - 1, 3, 4, 2, SchoolColors.railing);
+  }
+  _darkenFoot(pixels);
+}
+
+void _paintClimbingFrame(PixelPainter pixels) {
+  _paintLeaves(pixels);
+  pixels
+    ..box(0, 0, 64, 64, SchoolColors.shadow.withValues(alpha: 0.35))
+    ..erase(0, 0, 64, 6);
+  for (final y in const [18.0, 32.0, 46.0]) {
+    _paintBar(
+      pixels,
+      Rect.fromLTWH(0, y, 64, 4),
+      SchoolColors.playYellow,
+      SchoolColors.playYellowShade,
+    );
+  }
+  _paintBar(
+    pixels,
+    const Rect.fromLTWH(0, 3, 64, 5),
+    SchoolColors.playBlue,
+    SchoolColors.playBlueShade,
+  );
+  for (final x in const [2.0, 23.0, 44.0]) {
+    pixels
+      ..box(x, 0, 5, 64, SchoolColors.playRed)
+      ..box(x + 1, 0, 1, 64, SchoolColors.white.withValues(alpha: 0.35))
+      ..box(x + 4, 0, 1, 64, SchoolColors.playRedShade);
+    for (final y in const [18.0, 32.0, 46.0]) {
+      pixels.box(x - 1, y - 1, 7, 6, SchoolColors.playRedShade);
+    }
+  }
+  pixels.box(0, 61, 64, 3, SchoolColors.woodShade);
+}
+
+void _paintBar(PixelPainter pixels, Rect bar, Color color, Color shade) =>
+    pixels
+      ..box(bar.left, bar.top, bar.width, bar.height, color)
+      ..box(
+        bar.left,
+        bar.top,
+        bar.width,
+        1,
+        SchoolColors.white.withValues(alpha: 0.4),
+      )
+      ..box(bar.left, bar.bottom - 1, bar.width, 1, shade);
+
+void _paintShed(PixelPainter pixels) {
+  for (var y = 8.0; y < 64; y += 8) {
+    pixels
+      ..fade(0, y, 64, 7, SchoolColors.timberLight, SchoolColors.timber)
+      ..box(0, y + 7, 64, 1, SchoolColors.woodGap)
+      ..box((y * 5) % 50, y + 3, 14, 1, SchoolColors.timberShade)
+      ..box((y * 11) % 56, y + 5, 8, 1, SchoolColors.timberShade);
+  }
+  pixels
+    ..box(0, 0, 64, 8, SchoolColors.roofFelt)
+    ..box(0, 0, 64, 1, SchoolColors.metal)
+    ..box(0, 6, 64, 2, SchoolColors.timberShade)
+    ..box(0, 8, 64, 2, SchoolColors.shadow.withValues(alpha: 0.35));
+  _darkenFoot(pixels);
+}
+
+void _paintShedDoor(PixelPainter pixels) {
+  _paintShed(pixels);
+  pixels.box(13, 13, 38, 51, SchoolColors.woodGap);
+  for (var x = 15.0; x < 49; x += 7) {
+    pixels
+      ..box(x, 15, 6, 49, SchoolColors.timberLight)
+      ..box(x + 5, 15, 1, 49, SchoolColors.timberShade);
+  }
+  for (final y in const [20.0, 50.0]) {
+    pixels
+      ..box(15, y, 34, 5, SchoolColors.timber)
+      ..box(15, y, 34, 1, SchoolColors.woodLight)
+      ..box(15, y + 2, 9, 2, SchoolColors.metalDark);
+  }
+  pixels
+    ..box(41, 35, 10, 2, SchoolColors.metalDark)
+    ..box(44, 36, 5, 6, SchoolColors.brass)
+    ..box(44, 41, 5, 1, SchoolColors.brassShade);
+}
+
+void _paintLockers(PixelPainter pixels) {
+  pixels
+    ..box(0, 0, 64, 64, SchoolColors.lockerShade)
+    ..box(0, 0, 64, 3, SchoolColors.metalDark)
+    ..box(0, 0, 64, 1, SchoolColors.metal)
+    ..box(0, 60, 64, 4, SchoolColors.metalDark);
+  for (final x in const [0.0, 16.0, 48.0]) {
+    _paintLockerDoor(pixels, x);
+  }
+  _paintOpenLocker(pixels, 32);
+}
+
+void _paintLockerDoor(PixelPainter pixels, double x) {
+  pixels
+    ..box(x + 1, 4, 14, 55, SchoolColors.locker)
+    ..bevel(
+      x + 1,
+      4,
+      14,
+      55,
+      light: SchoolColors.lockerLight,
+      shade: SchoolColors.lockerShade,
+    )
+    ..box(x + 5, 19, 6, 4, SchoolColors.stone)
+    ..box(x + 11, 30, 2, 7, SchoolColors.metalLight)
+    ..box(x + 11, 36, 2, 1, SchoolColors.metalDark);
+  for (final y in const [8.0, 11.0, 14.0, 48.0, 51.0]) {
+    pixels
+      ..box(x + 4, y, 8, 1, SchoolColors.shadow)
+      ..box(x + 4, y + 1, 8, 1, SchoolColors.lockerLight);
+  }
+}
+
+void _paintOpenLocker(PixelPainter pixels, double x) {
+  pixels
+    ..box(x + 1, 4, 14, 55, SchoolColors.shadow)
+    ..box(x + 1, 12, 9, 1, SchoolColors.metalDark)
+    ..box(x + 3, 14, 1, 3, SchoolColors.metal)
+    ..shape([
+      Offset(x + 11, 4),
+      Offset(x + 16, 2),
+      Offset(x + 16, 62),
+      Offset(x + 11, 59),
+    ], SchoolColors.lockerLight)
+    ..box(x + 11, 4, 1, 55, SchoolColors.white.withValues(alpha: 0.5))
+    ..box(x + 15, 3, 1, 58, SchoolColors.lockerShade);
+}
+
+void _paintPlayhouse(PixelPainter pixels) {
+  for (var y = 18.0; y < 64; y += 6) {
+    pixels
+      ..box(0, y, 64, 6, SchoolColors.playYellow)
+      ..box(0, y + 5, 64, 1, SchoolColors.playYellowShade);
+  }
+  _paintPlayhouseRoof(pixels);
+  _paintPlayhouseDoorway(pixels);
+  _paintPlayhouseWindow(pixels);
+  for (final x in const [0.0, 61.0]) {
+    pixels
+      ..box(x, 20, 3, 44, SchoolColors.windowFrame)
+      ..box(x + 2, 20, 1, 44, SchoolColors.windowFrameShade);
+  }
+  _darkenFoot(pixels);
+}
+
+void _paintPlayhouseRoof(PixelPainter pixels) {
+  pixels.box(0, 0, 64, 17, SchoolColors.playRed);
+  for (var row = 0; row < 3; row++) {
+    final y = 5.0 + row * 5;
+    pixels.box(0, y, 64, 1, SchoolColors.playRedShade);
+    for (var x = row.isOdd ? 4.0 : 0.0; x < 64; x += 8) {
+      pixels.box(x, y - 4, 1, 4, SchoolColors.playRedShade);
+    }
+  }
+  pixels
+    ..box(0, 0, 64, 1, SchoolColors.white.withValues(alpha: 0.4))
+    ..box(0, 17, 64, 3, SchoolColors.windowFrame)
+    ..box(0, 20, 64, 2, SchoolColors.playYellowShade);
+}
+
+void _paintPlayhouseDoorway(PixelPainter pixels) => pixels
+  ..box(7, 25, 24, 39, SchoolColors.playBlue)
+  ..box(7, 25, 24, 1, SchoolColors.white.withValues(alpha: 0.4))
+  ..box(30, 25, 1, 39, SchoolColors.playBlueShade)
+  ..box(10, 28, 18, 36, SchoolColors.shadow)
+  ..fade(10, 50, 18, 14, SchoolColors.shadow, SchoolColors.woodGap);
+
+void _paintPlayhouseWindow(PixelPainter pixels) {
+  pixels
+    ..box(37, 27, 19, 17, SchoolColors.windowFrame)
+    ..box(39, 29, 15, 13, SchoolColors.glassFromOutside)
+    ..box(45, 29, 2, 13, SchoolColors.windowFrame)
+    ..box(39, 35, 15, 1, SchoolColors.windowFrame)
+    ..box(36, 47, 21, 5, SchoolColors.playBlue)
+    ..box(36, 51, 21, 1, SchoolColors.playBlueShade);
+  for (final x in const [38.0, 43.0, 48.0, 53.0]) {
+    pixels
+      ..box(x, 45, 2, 2, SchoolColors.leaf)
+      ..box(x - 1, 43, 3, 2, SchoolColors.playRed);
+  }
+}
+
+void _paintDoor(PixelPainter pixels) {
+  pixels.box(0, 0, 64, 64, SchoolColors.windowFrameShade);
+  for (final x in const [3.0, 32.0]) {
+    pixels
+      ..box(x, 4, 29, 60, SchoolColors.door)
+      ..bevel(
+        x,
+        4,
+        29,
+        60,
+        light: SchoolColors.doorLight,
+        shade: SchoolColors.doorShade,
+      )
+      ..box(x + 7, 11, 15, 19, SchoolColors.windowFrame)
+      ..box(x + 9, 13, 11, 15, SchoolColors.glassFromOutside)
+      ..box(x + 13, 14, 3, 6, SchoolColors.glassReflection)
+      ..box(x + 11, 20, 3, 5, SchoolColors.glassReflection)
+      ..box(x + 1, 55, 27, 8, SchoolColors.metal)
+      ..box(x + 1, 55, 27, 1, SchoolColors.metalLight);
+  }
+  pixels
+    ..box(25, 34, 5, 12, SchoolColors.metalLight)
+    ..box(34, 34, 5, 12, SchoolColors.metalLight)
+    ..box(25, 45, 5, 1, SchoolColors.metalDark)
+    ..box(34, 45, 5, 1, SchoolColors.metalDark)
+    ..box(31, 4, 2, 60, SchoolColors.shadow)
+    ..box(0, 0, 64, 3, SchoolColors.windowFrame)
+    ..box(0, 0, 2, 64, SchoolColors.windowFrame)
+    ..box(62, 0, 2, 64, SchoolColors.windowFrame);
+}
+
+void _paintFrontDoor(PixelPainter pixels) {
+  pixels.box(0, 0, 64, 64, SchoolColors.windowFrame);
+  for (final x in const [3.0, 33.0]) {
+    pixels
+      ..box(x, 4, 28, 60, SchoolColors.signGreen)
+      ..box(x + 3, 8, 22, 26, SchoolColors.outdoorLight)
+      ..box(x + 3, 26, 22, 8, SchoolColors.glassTrees)
+      ..box(x + 3, 42, 22, 17, SchoolColors.outdoorLight)
+      ..box(x + 3, 42, 22, 4, SchoolColors.glassTrees)
+      ..box(x + 2, 36, 24, 3, SchoolColors.metalLight)
+      ..box(x + 2, 38, 24, 1, SchoolColors.metalDark);
+  }
+  pixels.box(31, 4, 2, 60, SchoolColors.shadow);
+}
+
+void _paintGate(PixelPainter pixels) {
+  _paintStreet(pixels);
+  for (var x = 1.0; x < 64; x += 6) {
+    pixels
+      ..box(x, 4, 2, 58, SchoolColors.railing)
+      ..box(x, 4, 1, 58, SchoolColors.metalDark);
+  }
+  for (final y in const [8.0, 36.0, 58.0]) {
+    pixels.box(0, y, 64, 3, SchoolColors.railing);
+  }
+  pixels
+    ..box(30, 2, 4, 62, SchoolColors.railing)
+    ..box(27, 34, 10, 7, SchoolColors.metalDark)
+    ..box(29, 36, 2, 3, SchoolColors.brass)
+    ..erase(0, 0, 30, 4)
+    ..erase(34, 0, 30, 4);
+}
+
+void _paintStreet(PixelPainter pixels) => pixels
+  ..box(0, 0, 64, 30, SchoolColors.outdoorLight)
+  ..box(4, 12, 24, 20, SchoolColors.brickLight)
+  ..box(2, 6, 28, 7, SchoolColors.roofFelt)
+  ..box(8, 17, 5, 6, SchoolColors.windowFrame)
+  ..box(18, 17, 5, 6, SchoolColors.windowFrame)
+  ..disc(46, 20, 11, SchoolColors.leaf)
+  ..box(44, 28, 4, 6, SchoolColors.woodShade)
+  ..box(0, 32, 64, 4, SchoolColors.pavement)
+  ..box(0, 36, 64, 14, SchoolColors.street)
+  ..box(6, 42, 12, 1, SchoolColors.paintWhite)
+  ..box(38, 42, 12, 1, SchoolColors.paintWhite)
+  ..box(0, 50, 64, 14, SchoolColors.pavement);

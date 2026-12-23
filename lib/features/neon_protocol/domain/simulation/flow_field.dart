@@ -5,7 +5,7 @@ import 'package:vector_math/vector_math.dart';
 
 /// Walking distances from every open cell to one target cell.
 class FlowField {
-  FlowField(this._grid)
+  FlowField(this._grid, {this.passesDoors = false})
     : _distances = Int32List(_grid.width * _grid.height)
         ..fillRange(0, _grid.width * _grid.height, _unreachable),
       _queue = Int32List(_grid.width * _grid.height);
@@ -19,6 +19,9 @@ class FlowField {
   ];
 
   final LevelGrid _grid;
+
+  /// Whether shut doors count as open, for those who will open them.
+  final bool passesDoors;
   final Int32List _distances;
   final Int32List _queue;
 
@@ -33,13 +36,18 @@ class FlowField {
       final x = cell % _grid.width;
       final y = cell ~/ _grid.width;
       for (final (stepX, stepY) in _neighbours) {
-        if (_grid.blocks(x + stepX, y + stepY)) continue;
+        if (_isShut(x + stepX, y + stepY)) continue;
         final neighbour = cell + stepY * _grid.width + stepX;
         if (_distances[neighbour] != _unreachable) continue;
         _distances[neighbour] = _distances[cell] + 1;
         _queue[queued++] = neighbour;
       }
     }
+  }
+
+  bool _isShut(int x, int y) {
+    final isPassableDoor = passesDoors && _grid.doorAt(x, y) != null;
+    return !isPassableDoor && _grid.blocks(x, y);
   }
 
   int distanceAt(int x, int y) {

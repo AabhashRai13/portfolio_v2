@@ -5,9 +5,10 @@ import 'dart:ui';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 
 /// A map in the corner that fills in as the player explores.
 class MinimapRenderer {
@@ -22,8 +23,8 @@ class MinimapRenderer {
   final Paint _paint = Paint();
   final Paint _border = Paint()
     ..style = PaintingStyle.stroke
-    ..color = NeonPalette.steelEdge.withValues(alpha: 0.35);
-  final Path _playerArrow = Path()
+    ..color = GamePalette.chalkDim.withValues(alpha: 0.35);
+  final Path _arrow = Path()
     ..addPolygon(const [
       Offset(1.3, 0),
       Offset(-0.9, 0.85),
@@ -35,7 +36,7 @@ class MinimapRenderer {
 
   /// The explored cells, repainted only when they change.
   Picture? _cells;
-  bool _cellsShowUnlocked = false;
+  bool _cellsShowOpenExit = false;
 
   static bool isNarrow(Size screen) => screen.width < _narrowScreen;
 
@@ -59,7 +60,7 @@ class MinimapRenderer {
     canvas
       ..drawRect(
         frame,
-        _paint..color = NeonPalette.recess.withValues(alpha: 0.62),
+        _paint..color = GamePalette.ink.withValues(alpha: 0.62),
       )
       ..drawRect(frame, _border)
       ..save()
@@ -69,7 +70,8 @@ class MinimapRenderer {
       )
       ..scale(cell)
       ..drawPicture(_cellsOf(world));
-    _drawEnergyCells(canvas, world);
+    _drawItems(canvas, world);
+    _drawHunters(canvas, world);
     _drawPlayer(canvas, world.player);
     canvas.restore();
   }
@@ -110,8 +112,8 @@ class MinimapRenderer {
   }
 
   Picture _cellsOf(GameWorld world) {
-    if (_cellsShowUnlocked != world.isExtractionUnlocked) _forgetCells();
-    _cellsShowUnlocked = world.isExtractionUnlocked;
+    if (_cellsShowOpenExit != world.isExitOpen) _forgetCells();
+    _cellsShowOpenExit = world.isExitOpen;
     return _cells ??= _paintCells(world);
   }
 
@@ -132,24 +134,37 @@ class MinimapRenderer {
   }
 
   static Color _cellColor(GameWorld world, TileType tile) => switch (tile) {
-    TileType.floor => NeonPalette.steelShadow,
-    TileType.steelWall || TileType.serverWall => NeonPalette.steel,
-    TileType.neonWall => NeonPalette.cyanDim,
-    TileType.hazardWall => NeonPalette.redDim,
-    TileType.shieldCharger => NeonPalette.cyanCore,
-    TileType.door => NeonPalette.amber,
-    TileType.extraction =>
-      world.isExtractionUnlocked ? NeonPalette.cyan : NeonPalette.red,
+    TileType.floor => GamePalette.slate,
+    TileType.hedge || TileType.climbingFrame => const Color(0xFF4C7A55),
+    TileType.locker || TileType.playhouse => const Color(0xFF6FA8DC),
+    TileType.door => GamePalette.pencil,
+    TileType.exit =>
+      world.isExitOpen ? GamePalette.exitGreen : GamePalette.slateLight,
+    _ => const Color(0xFF7D8A92),
   };
 
-  void _drawEnergyCells(Canvas canvas, GameWorld world) {
+  void _drawItems(Canvas canvas, GameWorld world) {
     for (final pickup in world.pickups) {
-      if (pickup.collected || pickup.type != PickupType.energyCell) continue;
+      if (pickup.collected || pickup.type == PickupType.ball) continue;
       final (x, y) = (pickup.position.x, pickup.position.y);
       if (!isExplored(x.floor(), y.floor())) continue;
-      canvas.drawCircle(Offset(x, y), 0.55, _paint..color = NeonPalette.cyan);
+      canvas.drawCircle(Offset(x, y), 0.55, _paint..color = GamePalette.pencil);
     }
   }
+
+  void _drawHunters(Canvas canvas, GameWorld world) {
+    _paint.color = GamePalette.alarm;
+    for (final hunter in world.hunters) {
+      if (world.isAwareOf(hunter)) _drawHunter(canvas, hunter);
+    }
+  }
+
+  void _drawHunter(Canvas canvas, Hunter hunter) => canvas
+    ..save()
+    ..translate(hunter.position.x, hunter.position.y)
+    ..rotate(hunter.facing)
+    ..drawPath(_arrow, _paint)
+    ..restore();
 
   void _drawPlayer(Canvas canvas, Player player) {
     canvas
@@ -157,8 +172,8 @@ class MinimapRenderer {
       ..translate(player.position.x, player.position.y)
       ..rotate(player.angle)
       ..drawPath(
-        _playerArrow,
-        _paint..color = NeonPalette.white,
+        _arrow,
+        _paint..color = GamePalette.chalk,
       )
       ..restore();
   }

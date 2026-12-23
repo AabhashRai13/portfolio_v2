@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 
 /// What the buttons show, for the prompts and help that name them.
 abstract final class TouchIcons {
   static const IconData pause = Icons.pause_sharp;
-  static const IconData fire = Icons.gps_fixed_sharp;
-  static const IconData sprint = Icons.directions_run_sharp;
-  static const IconData reload = Icons.refresh_sharp;
-  static const IconData swap = Icons.swap_horiz_sharp;
+  static const IconData throwBall = Icons.sports_soccer_sharp;
+  static const IconData run = Icons.directions_run_sharp;
+  static const IconData creep = Icons.volume_off_sharp;
   static const IconData use = Icons.touch_app_sharp;
 }
 
@@ -23,9 +23,11 @@ class TouchControls extends StatelessWidget {
     super.key,
   });
 
-  static const double margin = 16;
-  static const double buttonSize = 52;
+  static const double margin = GameCornerButton.margin;
+  static const double buttonSize = GameCornerButton.size;
   static const double _gap = 10;
+
+  static const double pauseLeft = GameCornerButton.reach + _gap;
 
   final NeonProtocolController controller;
   final GameInput input;
@@ -37,10 +39,13 @@ class TouchControls extends StatelessWidget {
       children: [
         Align(
           alignment: Alignment.topLeft,
-          child: _TouchButton(
-            label: 'Pause',
-            icon: TouchIcons.pause,
-            onPress: (_) => controller.pause(),
+          child: Padding(
+            padding: const EdgeInsets.only(left: pauseLeft - margin),
+            child: _TouchButton(
+              label: 'Pause',
+              icon: TouchIcons.pause,
+              onPress: (_) => controller.pause(),
+            ),
           ),
         ),
         Align(
@@ -65,8 +70,8 @@ class TouchControls extends StatelessWidget {
       _pressedButtons(),
       const SizedBox(height: _gap),
       _fromTheRight([
-        _heldButton('Fire', TouchIcons.fire, HeldAction.fire, size: 72),
-        _heldButton('Sprint', TouchIcons.sprint, HeldAction.sprint),
+        _heldButton('Creep', TouchIcons.creep, HeldAction.creep, size: 72),
+        _heldButton('Run', TouchIcons.run, HeldAction.run),
       ]),
     ],
   );
@@ -74,16 +79,12 @@ class TouchControls extends StatelessWidget {
   Widget _pressedButtons() => ValueListenableBuilder<HudState?>(
     valueListenable: controller.hud,
     builder: (context, hud, _) => _fromTheRight([
-      _TouchButton(
-        label: 'Reload',
-        icon: TouchIcons.reload,
-        onPress: (_) => input.reload(),
-      ),
-      _TouchButton(
-        label: 'Swap',
-        icon: TouchIcons.swap,
-        onPress: (_) => input.swapWeapon(),
-      ),
+      if ((hud?.balls ?? 0) > 0)
+        _TouchButton(
+          label: 'Throw',
+          icon: TouchIcons.throwBall,
+          onPress: (_) => input.throwBall(),
+        ),
       if (hud?.interaction != null)
         _TouchButton(
           label: 'Use',
@@ -180,7 +181,7 @@ class _TouchButtonState extends State<_TouchButton> {
           child: Icon(
             widget.icon,
             size: widget.size * 0.46,
-            color: NeonPalette.cyanCore.withValues(alpha: 0.85),
+            color: GamePalette.chalk.withValues(alpha: 0.85),
           ),
         ),
       ),
@@ -263,7 +264,7 @@ class _StickState extends State<_Stick> {
 }
 
 final BorderSide _edge = BorderSide(
-  color: NeonPalette.cyan.withValues(alpha: 0.55),
+  color: GamePalette.pencil.withValues(alpha: 0.55),
   width: 1.5,
 );
 
@@ -271,6 +272,6 @@ ShapeDecoration _plate({required ShapeBorder shape, bool isPressed = false}) =>
     ShapeDecoration(
       shape: shape,
       color: isPressed
-          ? NeonPalette.cyan.withValues(alpha: 0.35)
-          : NeonPalette.recess.withValues(alpha: 0.45),
+          ? GamePalette.pencil.withValues(alpha: 0.35)
+          : GamePalette.ink.withValues(alpha: 0.45),
     );

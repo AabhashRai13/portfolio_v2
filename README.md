@@ -18,7 +18,9 @@
 ## What's inside
 
 A Flutter Web app with a home page, projects, skills, contact form, a Markdown-driven
-blog, a newsletter signup, and a tiny game tucked away for fun. Backend is Firebase
+blog, a newsletter signup, and Bunk: a first-person stealth game tucked away at
+`/work/neon-protocol`, in which you sneak out of school past three rivals and two
+teachers. None of it downloads until you open that page. Backend is Firebase
 (Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR
 merged to `main`.
 
@@ -48,10 +50,10 @@ lib/
     ├── skills/
     ├── contact/
     ├── newsletter/
-    └── game/
-        ├── data/         # datasources, models, repositories
-        ├── domain/       # entities, repository contracts, usecases
-        └── presentation/ # controllers, views, widgets
+    └── neon_protocol/
+        ├── data/         # the school's map, story, saved settings
+        ├── domain/       # game rules in pure Dart
+        └── presentation/ # controllers, engine (Flame), views, widgets
 ```
 
 ## Run it locally
@@ -61,6 +63,18 @@ flutter pub get
 flutter run -d chrome
 ```
 
+The game's sounds are synthesised by a script. After changing it, regenerate them:
+
+```bash
+dart run tool/generate_neon_audio.dart
+```
+
+Its characters are drawn as SVG walk sheets. To turn a folder of new ones into the
+images the game loads (needs Google Chrome):
+
+```bash
+tool/convert_hunter_sheets.sh path/to/svg/folder
+```
 
 ## Contributing — blog contributions are *very* welcome 🎉
 

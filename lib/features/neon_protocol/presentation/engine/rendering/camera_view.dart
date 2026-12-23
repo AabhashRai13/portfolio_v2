@@ -37,7 +37,8 @@ class CameraView {
       _minFocalLengthPerHeight * size.height,
     );
     planeHalfWidth = size.width / (2 * focalLength);
-    horizon = size.height / 2 + horizonShift;
+    horizon =
+        size.height / 2 + math.tan(player.pitch) * focalLength + horizonShift;
     _screenCentreX = size.width / 2;
   }
 

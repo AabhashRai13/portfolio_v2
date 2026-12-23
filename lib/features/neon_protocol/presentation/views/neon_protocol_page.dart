@@ -1,28 +1,63 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_page.dart';
+import 'package:my_portfolio/app/navigation/site_text_link.dart';
 import 'package:my_portfolio/app/navigation/site_top_bar.dart';
+import 'package:my_portfolio/app/router/app_routes.dart';
+import 'package:my_portfolio/constants/breakpoints.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_loader.dart';
+import 'package:my_portfolio/core/resources/styles/site_text.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_title.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_stage.dart';
 
-class NeonProtocolPage extends StatelessWidget {
-  const NeonProtocolPage({super.key});
+/// The game under the site's top bar, or alone in the window once expanded.
+class NeonProtocolPage extends StatefulWidget {
+  const NeonProtocolPage({this.gameBuilder, super.key});
 
-  static const double _maxWidth = 1080;
+  final WidgetBuilder? gameBuilder;
 
   @override
+  State<NeonProtocolPage> createState() => _NeonProtocolPageState();
+}
+
+class _NeonProtocolPageState extends State<NeonProtocolPage> {
+  static const double _maxWidth = 1080;
+  static const double _widestShape = 16 / 9;
+  static const EdgeInsets _pagePadding = EdgeInsets.fromLTRB(24, 12, 24, 24);
+
+  late bool _isExpanded = GameStage.needsWholeWindow(
+    MediaQuery.sizeOf(context),
+  );
+
+  void _toggleExpanded() => setState(() => _isExpanded = !_isExpanded);
+
+  void _goBack() =>
+      context.canPop() ? context.pop() : context.go(AppRoutes.work);
+
+  /// Both modes build the same widgets around the game, because a new parent
+  /// would restart it.
+  @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: Theme.of(context).homePalette.sectionBackground,
+    backgroundColor: _isExpanded
+        ? HomePalette.dark.sectionBackground
+        : Theme.of(context).homePalette.sectionBackground,
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _maxWidth),
-          child: const Padding(
-            padding: EdgeInsets.fromLTRB(24, 12, 24, 24),
+          constraints: BoxConstraints(
+            maxWidth: _isExpanded ? double.infinity : _maxWidth,
+          ),
+          child: Padding(
+            padding: _isExpanded ? EdgeInsets.zero : _pagePadding,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SiteTopBar(current: SiteSection.work),
-                SizedBox(height: 16),
-                Expanded(child: NeonProtocolLoader()),
+                if (!_isExpanded) _PageHeader(onBack: _goBack),
+                Expanded(key: const ValueKey('game'), child: _game()),
               ],
             ),
           ),
@@ -30,4 +65,72 @@ class NeonProtocolPage extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _game() => LayoutBuilder(
+    builder: (context, area) => Center(
+      child: SizedBox(
+        width: _isExpanded
+            ? area.maxWidth
+            : math.min(area.maxWidth, area.maxHeight * _widestShape),
+        height: area.maxHeight,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(
+            _isExpanded ? 0 : GameStage.cornerRadius,
+          ),
+          child: GameStage(
+            gameBuilder: widget.gameBuilder,
+            cornerButton: GameCornerButton(
+              label: _isExpanded ? 'Collapse' : 'Expand',
+              icon: _isExpanded
+                  ? Icons.fullscreen_exit_rounded
+                  : Icons.fullscreen_rounded,
+              onPressed: _toggleExpanded,
+              takesFocus: false,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PageHeader extends StatelessWidget {
+  const _PageHeader({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final isNarrow = MediaQuery.sizeOf(context).width < Breakpoints.smallTablet;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SiteTopBar(current: SiteSection.work),
+        const SizedBox(height: 8),
+        // The link pads itself for its focus ring; this lines its text up with
+        // the title.
+        Transform.translate(
+          offset: const Offset(-6, 0),
+          child: SiteTextLink(
+            label: 'Back to work',
+            plain: true,
+            fontSize: 16,
+            onTap: onBack,
+          ),
+        ),
+        Semantics(
+          header: true,
+          child: Text(
+            gameTitle.toUpperCase(),
+            key: SitePage.titleKey,
+            style: SiteText.display(
+              Theme.of(context).homePalette.textStrong,
+              size: isNarrow ? 44 : 56,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
 }

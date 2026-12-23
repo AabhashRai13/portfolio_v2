@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 
-/// Synthesises the sounds of Neon Protocol. Run from the project's root:
+/// Synthesises the sounds of the game. Run from the project's root:
 /// `dart run tool/generate_neon_audio.dart`
 void main() {
   final folder = Directory('assets/audio/neon_protocol')
@@ -29,27 +29,23 @@ Uint8List renderSound(GameSound sound) {
 typedef _Recipe = ({double seconds, double peak, bool loops, _Wave wave});
 
 _Recipe _recipeFor(GameSound sound) => switch (sound) {
-  GameSound.pulseShot => _once(0.22, 0.55, _pulseShot()),
-  GameSound.repeaterShot => _once(0.1, 0.45, _repeaterShot()),
-  GameSound.lanceShot => _once(0.55, 0.8, _lanceShot()),
-  GameSound.emptyClip => _once(0.1, 0.4, _emptyClip()),
-  GameSound.reload => _once(0.4, 0.45, _reload()),
-  GameSound.wallHit => _once(0.14, 0.3, _wallHit()),
-  GameSound.enemyHit => _once(0.2, 0.5, _enemyHit()),
-  GameSound.enemyDestroyed => _once(0.7, 0.8, _enemyDestroyed()),
-  GameSound.enemyAlert => _once(0.32, 0.45, _enemyAlert()),
-  GameSound.boltShot => _once(0.25, 0.45, _boltShot()),
-  GameSound.playerHurt => _once(0.3, 0.7, _playerHurt()),
-  GameSound.pickup => _once(0.25, 0.45, _pickup()),
-  GameSound.cell => _once(0.35, 0.5, _cell()),
-  GameSound.door => _once(0.45, 0.5, _door()),
-  GameSound.charger => _once(0.5, 0.45, _charger()),
-  GameSound.unlocked => _once(0.6, 0.55, _unlocked()),
-  GameSound.missionComplete => _once(0.95, 0.6, _missionComplete()),
-  GameSound.gameOver => _once(0.95, 0.6, _gameOver()),
+  GameSound.footstep => _once(0.22, 0.5, _footstep()),
+  GameSound.cane => _once(0.2, 0.55, _cane()),
+  GameSound.ballThrow => _once(0.25, 0.35, _ballThrow()),
+  GameSound.ballBounce => _once(0.3, 0.6, _ballBounce()),
+  GameSound.ballTaken => _once(0.18, 0.35, _ballTaken()),
+  GameSound.itemTaken => _once(0.4, 0.4, _itemTaken()),
+  GameSound.exitOpened => _once(0.6, 0.45, _exitOpened()),
+  GameSound.door => _once(0.6, 0.5, _door()),
+  GameSound.hide => _once(0.4, 0.45, _hide()),
+  GameSound.suspicion => _once(0.7, 0.5, _suspicion()),
+  GameSound.whistle => _once(0.7, 0.45, _whistle()),
+  GameSound.shout => _once(0.5, 0.5, _shout()),
+  GameSound.caught => _once(0.95, 0.6, _caught()),
+  GameSound.escaped => _once(1.2, 0.5, _escaped()),
   GameSound.ambience => (
     seconds: _ambienceSeconds,
-    peak: 0.15,
+    peak: 0.12,
     loops: true,
     wave: _ambience(),
   ),
@@ -58,155 +54,105 @@ _Recipe _recipeFor(GameSound sound) => switch (sound) {
 _Recipe _once(double seconds, double peak, _Wave wave) =>
     (seconds: seconds, peak: peak, loops: false, wave: wave);
 
-// Weapons
+// Movement
 
-_Wave _pulseShot() =>
-    _sine(_glide(from: 880, to: 230, settle: 0.05)) * _fading(0.07) +
-    _sine(_steady(115)) * _swelling(0.006, 0.05) * _level(0.5) +
-    _noise(seed: 1, centre: _level(1400)) * _fading(0.02) * _level(0.25);
+_Wave _footstep() {
+  final heel =
+      _sine(_glide(from: 130, to: 62, settle: 0.02)) * _fading(0.035) +
+      _noise(seed: 1, centre: _level(900)) * _fading(0.012) * _level(0.5);
+  final sole = _noise(seed: 2, centre: _level(1700)) * _swelling(0.01, 0.025);
+  return heel + sole.after(0.055) * _level(0.35);
+}
 
-_Wave _repeaterShot() =>
-    _softSquare(_glide(from: 1500, to: 420, settle: 0.018)) * _fading(0.03) +
-    _noise(seed: 2, centre: _level(4200)) * _fading(0.006) * _level(0.35);
+/// Wood on a hard floor, a moment after the foot.
+_Wave _cane() =>
+    (_bell(1180, 0.018) * _level(0.7) +
+            _noise(seed: 14, centre: _level(2600), sharpness: 2) *
+                _fading(0.006))
+        .after(0.07);
 
-_Wave _lanceShot() =>
-    _sine(_glide(from: 340, to: 48, settle: 0.08)) * _fading(0.2) +
-    _sine(_glide(from: 2400, to: 260, settle: 0.07)) *
-        _fading(0.08) *
-        _level(0.45) +
-    _noise(seed: 3, centre: _falling(from: 3600, to: 300, settle: 0.12)) *
-        _fading(0.13) *
+_Wave _door() {
+  final latch =
+      _noise(seed: 3, centre: _level(2300), sharpness: 3) * _fading(0.012);
+  final creak =
+      _softSquare(_warbling(_glide(from: 210, to: 340, settle: 0.2), hz: 13)) *
+      _swelling(0.08, 0.14);
+  final swing = _noise(seed: 4, centre: _level(420)) * _swelling(0.1, 0.16);
+  return latch + creak.after(0.06) * _level(0.22) + swing.after(0.04);
+}
+
+_Wave _hide() =>
+    _bell(310, 0.05) * _level(0.4) +
+    _noise(seed: 5, centre: _level(1200)) * _fading(0.03) +
+    _sine(_glide(from: 120, to: 70, settle: 0.03)).after(0.16) *
+        _fading(0.12) *
+        _level(0.8);
+
+// Things
+
+_Wave _ballThrow() =>
+    _noise(seed: 6, centre: _falling(from: 1500, to: 500, settle: 0.09)) *
+    _swelling(0.03, 0.06);
+
+_Wave _ballBounce() =>
+    _sine(_glide(from: 260, to: 118, settle: 0.025)) * _fading(0.07) +
+    _bell(610, 0.03) * _level(0.18) +
+    _noise(seed: 7, centre: _level(1400)) * _fading(0.01) * _level(0.4);
+
+_Wave _ballTaken() =>
+    _sine(_glide(from: 170, to: 210, settle: 0.03)) * _swelling(0.005, 0.04) +
+    _noise(seed: 8, centre: _level(800)) * _fading(0.02) * _level(0.5);
+
+const double _d4 = 293.66;
+const double _g4 = 392;
+const double _a4 = 440;
+const double _d5 = 587.33;
+const double _fSharp5 = 739.99;
+
+_Wave _itemTaken() => _arpeggio([_a4, _d5], every: 0.09, ringing: 0.1);
+
+_Wave _exitOpened() => _arpeggio([_d4, _a4, _d5], every: 0.11, ringing: 0.15);
+
+// Voices
+
+/// A pea whistle, which trills.
+_Wave _whistle() =>
+    _sine(_warbling(_steady(2850), hz: 38)) * _swelling(0.01, 0.45) +
+    _noise(seed: 12, centre: _level(3200)) * _swelling(0.01, 0.3) * _level(0.3);
+
+_Wave _shout() =>
+    _softSquare(_glide(from: 360, to: 230, settle: 0.12)) *
+        _swelling(0.02, 0.16) +
+    _noise(seed: 13, centre: _falling(from: 1400, to: 800, settle: 0.1)) *
+        _swelling(0.02, 0.1) *
         _level(0.6);
 
-_Wave _emptyClip() {
-  _Wave tick(int seed, double hz) =>
-      _noise(seed: seed, centre: _level(hz), sharpness: 4) * _fading(0.005) +
-      _sine(_steady(hz / 2)) * _fading(0.006) * _level(0.4);
-  return tick(4, 2600) + tick(5, 1900).after(0.04) * _level(0.7);
-}
+// Endings
 
-_Wave _reload() {
-  _Wave clack(int seed, double hz) =>
-      _noise(seed: seed, centre: _level(hz), sharpness: 3) * _fading(0.012) +
-      _sine(_steady(hz / 6)) * _fading(0.02) * _level(0.7);
-  final slide =
-      _noise(seed: 6, centre: _falling(from: 900, to: 2600, settle: 0.08)) *
-      _swelling(0.05, 0.05);
-  final recharge =
-      _sine(_glide(from: 220, to: 660, settle: 0.12)) * _swelling(0.06, 0.09);
-  return clack(7, 1500) +
-      slide.after(0.05) * _level(0.7) +
-      recharge.after(0.08) * _level(0.6) +
-      clack(8, 2100).after(0.29);
-}
+_Wave _suspicion() =>
+    (_sine(_steady(_d4 / 2)) + _sine(_steady(_d4 / 2 * 1.059)) * _level(0.8)) *
+    _swelling(0.09, 0.2);
 
-// Hits
+_Wave _caught() =>
+    (_sine(_glide(from: 98, to: 55, settle: 0.25)) +
+            _sine(_glide(from: 104, to: 58, settle: 0.25)) * _level(0.8)) *
+        _swelling(0.01, 0.3) +
+    _noise(seed: 9, centre: _level(240)) * _swelling(0.01, 0.15) * _level(0.5);
 
-_Wave _wallHit() =>
-    _noise(seed: 9, centre: _level(3400)) * _fading(0.018) +
-    _bell(1850, 0.03) * _level(0.35);
-
-_Wave _enemyHit() =>
-    _bell(540, 0.06) +
-    _noise(seed: 10, centre: _level(2400)) * _fading(0.012) * _level(0.6);
-
-_Wave _enemyDestroyed() {
-  final blast =
-      _noise(seed: 11, centre: _falling(from: 3000, to: 180, settle: 0.12)) *
-      _fading(0.2);
-  final thump = _sine(_glide(from: 170, to: 42, settle: 0.06)) * _fading(0.16);
-  final debris =
-      _bell(920, 0.05).after(0.11) +
-      _bell(1310, 0.04).after(0.2) +
-      _bell(760, 0.05).after(0.29) +
-      _bell(1120, 0.04).after(0.41);
-  return blast + thump + debris * _level(0.22);
-}
-
-_Wave _playerHurt() =>
-    _sine(_glide(from: 190, to: 62, settle: 0.05)) * _fading(0.1) +
-    _softSquare(_steady(98)) * _swelling(0.004, 0.07) * _level(0.3) +
-    _noise(seed: 12, centre: _level(700)) * _fading(0.04) * _level(0.6);
-
-// Robots
-
-_Wave _enemyAlert() {
-  _Wave beep(double hz) =>
-      _softSquare(_steady(hz)) * _swelling(0.006, 0.07) * _level(0.8) +
-      _sine(_steady(hz * 2)) * _swelling(0.006, 0.05) * _level(0.2);
-  return beep(494) + beep(698).after(0.13);
-}
-
-_Wave _boltShot() =>
-    _sine(_warbling(_glide(from: 740, to: 250, settle: 0.09), hz: 38)) *
-    _swelling(0.004, 0.08);
-
-// Rewards
-
-const double _a3 = 220;
-const double _d4 = 293.66;
-const double _f4 = 349.23;
-const double _a4 = 440;
-const double _cSharp5 = 554.37;
-const double _e5 = 659.26;
-const double _a5 = 880;
-const double _cSharp6 = 1108.73;
-const double _e6 = 1318.51;
-
-_Wave _pickup() => _arpeggio([_e5, _a5], every: 0.07, ringing: 0.07);
-
-_Wave _cell() => _arpeggio([_a5, _cSharp6, _e6], every: 0.055, ringing: 0.09);
-
-_Wave _unlocked() =>
-    _arpeggio([_a4, _cSharp5, _e5, _a5], every: 0.09, ringing: 0.14);
-
-_Wave _missionComplete() =>
-    _arpeggio([_a4, _cSharp5, _e5], every: 0.11, ringing: 0.13) +
-    (_note(_a3, 0.26) +
-                _note(_a4, 0.24) +
-                _note(_cSharp5, 0.24) +
-                _note(_a5, 0.22))
-            .after(0.33) *
-        _level(0.7);
-
-_Wave _gameOver() =>
-    _arpeggio([_a4, _f4, _d4], every: 0.18, ringing: 0.17) +
-    (_note(_a3, 0.17) + _sine(_steady(_a3 / 2)) * _swelling(0.02, 0.17)).after(
-      0.54,
-    );
+_Wave _escaped() =>
+    _arpeggio([_d4, _g4, _a4, _d5, _fSharp5], every: 0.14, ringing: 0.24);
 
 // Surroundings
 
-_Wave _door() =>
-    _noise(seed: 13, centre: _falling(from: 350, to: 1300, settle: 0.15)) *
-        _swelling(0.06, 0.13) +
-    _softSquare(_glide(from: 70, to: 130, settle: 0.12)) *
-        _swelling(0.04, 0.12) *
-        _level(0.35);
-
-_Wave _charger() =>
-    _sine(_warbling(_glide(from: 180, to: 880, settle: 0.25), hz: 18)) *
-        _swelling(0.05, 0.22) +
-    _sine(_glide(from: 360, to: 1760, settle: 0.25)) *
-        _swelling(0.1, 0.16) *
-        _level(0.25);
-
 const double _ambienceSeconds = 6;
 
-/// Each tone fits a whole number of cycles in the loop, so that its end meets
-/// its start.
+/// Fades to nothing at both ends of the loop, so that they meet unheard.
 _Wave _ambience() {
-  double fitted(int cycles) => cycles / _ambienceSeconds;
-  double breath(double t) =>
+  double gust(double t) =>
       (1 - math.cos(2 * math.pi * t / _ambienceSeconds)) / 2;
-  final hum =
-      _sine(_steady(fitted(330))) * _level(0.7) +
-      _sine(_steady(fitted(331))) * _level(0.4) +
-      _sine(_steady(fitted(660))) * _level(0.5) +
-      _sine(_steady(fitted(991))) * _level(0.35) +
-      _sine(_steady(fitted(1320))) * _level(0.2);
-  final air = _noise(seed: 14, centre: _level(520)) * breath * _level(0.35);
-  return hum + air;
+  final wind = _noise(seed: 10, centre: _level(420));
+  final leaves = _noise(seed: 11, centre: _level(2600)) * _level(0.25);
+  return (wind + leaves) * gust;
 }
 
 // Notes

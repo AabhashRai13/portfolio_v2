@@ -2,9 +2,9 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/enemy_type.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/enemy.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
@@ -70,8 +70,8 @@ void main() {
       );
     }
 
-    /// Draws a guardian [ahead] of the player.
-    Future<RenderedPixels> drawGuardian(
+    /// Draws a hunter [ahead] of the player.
+    Future<RenderedPixels> drawMan(
       WidgetTester tester, {
       required double ahead,
       required double Function(int column) walls,
@@ -80,75 +80,44 @@ void main() {
       addTearDown(art.dispose);
       final world = GameWorld(levelOf(openField));
       world.player.angle = 0;
-      world.enemies.add(
-        Enemy(
-          type: EnemyType.guardian,
+      world.hunters.add(
+        Hunter(
+          profile: HunterProfile.moose,
           position: world.player.position + Vector2(ahead, 0),
+          grid: world.grid,
         ),
       );
       return drawWorld(tester, art, world, walls: walls);
     }
 
-    bool isPainted(RenderedPixels pixels, int x) =>
-        pixels.alphaAt(x, _size.height ~/ 2) > 200;
+    bool isPainted(RenderedPixels pixels, int x) => [
+      for (var y = 0; y < _size.height; y++) pixels.alphaAt(x, y),
+    ].any((alpha) => alpha > 200);
 
-    testWidgets('a robot in the open is drawn whole', (tester) async {
-      final pixels = await drawGuardian(tester, ahead: 2, walls: (_) => 9);
-      expect(isPainted(pixels, 50), isTrue);
-      expect(isPainted(pixels, 70), isTrue);
+    testWidgets('a hunter in the open is drawn whole', (tester) async {
+      final pixels = await drawMan(tester, ahead: 2, walls: (_) => 9);
+      expect(isPainted(pixels, 57), isTrue);
+      expect(isPainted(pixels, 63), isTrue);
     });
 
-    testWidgets('a corner hides the part of a robot behind it', (
+    testWidgets('a corner hides the part of a hunter behind it', (
       tester,
     ) async {
-      final pixels = await drawGuardian(
+      final pixels = await drawMan(
         tester,
         ahead: 2,
         walls: (column) => column < _columns / 2 ? 1 : 9,
       );
-      expect(isPainted(pixels, 50), isFalse);
-      expect(isPainted(pixels, 70), isTrue);
+      expect(isPainted(pixels, 57), isFalse);
+      expect(isPainted(pixels, 63), isTrue);
     });
 
-    testWidgets('robots behind the player or past the fog are skipped', (
+    testWidgets('a hunter behind the player or past the haze is skipped', (
       tester,
     ) async {
-      for (final ahead in [-2.0, 25.0]) {
-        final pixels = await drawGuardian(
-          tester,
-          ahead: ahead,
-          walls: _noWalls,
-        );
+      for (final ahead in [-2.0, 40.0]) {
+        final pixels = await drawMan(tester, ahead: ahead, walls: _noWalls);
         expect(pixels.bytes, everyElement(0));
-      }
-    });
-
-    testWidgets('a robot destroyed at close range does not whiten the view', (
-      tester,
-    ) async {
-      final art = (await tester.runAsync(GameArt.paint))!;
-      addTearDown(art.dispose);
-      for (final type in EnemyType.values) {
-        final world = GameWorld(levelOf(openField));
-        world.player.angle = 0;
-        world.enemies.add(
-          Enemy(type: type, position: world.player.position + Vector2(1, 0))
-            ..enter(EnemyState.destroyed),
-        );
-        final pixels = await drawWorld(tester, art, world);
-        final whitePixels = [
-          for (var y = 0; y < _size.height; y++)
-            for (var x = 0; x < _size.width; x++)
-              if (pixels.redAt(x, y) > 210 &&
-                  pixels.greenAt(x, y) > 210 &&
-                  pixels.blueAt(x, y) > 210)
-                (x, y),
-        ];
-        expect(
-          whitePixels.length / (_size.width * _size.height),
-          lessThan(0.03),
-          reason: type.name,
-        );
       }
     });
   });

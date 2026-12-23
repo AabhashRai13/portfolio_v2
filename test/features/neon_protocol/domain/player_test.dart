@@ -14,22 +14,25 @@ void main() {
   Player playerAt(double x, double y, {double angle = 0}) =>
       Player(position: Vector2(x, y), angle: angle);
 
+  double distanceIn(PlayerIntent intent) {
+    final player = playerAt(5.5, 5.5)..move(intent, field, 0.1);
+    return player.position.distanceTo(Vector2(5.5, 5.5));
+  }
+
   test('diagonal movement is no faster than straight', () {
-    final player = playerAt(1.5, 1.5);
-    final intent = PlayerIntent()
-      ..forward = 1
-      ..strafe = 1;
-    player.move(intent, field, 0.1);
-    expect(
-      player.position.distanceTo(Vector2(1.5, 1.5)),
-      closeTo(0.3, 1e-3),
+    final straight = distanceIn(PlayerIntent()..forward = 1);
+    final diagonal = distanceIn(
+      PlayerIntent()
+        ..forward = 1
+        ..strafe = 1,
     );
+    expect(diagonal, closeTo(straight, 1e-3));
   });
 
   test('a half pushed stick walks at half speed', () {
-    final player = playerAt(5.5, 5.5)
-      ..move(PlayerIntent()..forward = 0.5, field, 0.1);
-    expect(player.position.x, closeTo(5.65, 1e-3));
+    final full = distanceIn(PlayerIntent()..forward = 1);
+    final half = distanceIn(PlayerIntent()..forward = 0.5);
+    expect(half, closeTo(full / 2, 1e-3));
   });
 
   test('turning applies before walking, and strafe goes screen right', () {
@@ -41,81 +44,70 @@ void main() {
         field,
         0.1,
       );
-    expect(ahead.angle, closeTo(math.pi / 2, 1e-6));
     expect(ahead.position.x, closeTo(5.5, 1e-3));
-    expect(ahead.position.y, closeTo(5.8, 1e-3));
-
+    expect(ahead.position.y, greaterThan(5.6));
     final aside = playerAt(5.5, 5.5)
       ..move(PlayerIntent()..strafe = 1, field, 0.1);
     expect(aside.position.x, closeTo(5.5, 1e-3));
-    expect(aside.position.y, closeTo(5.8, 1e-3));
+    expect(aside.position.y, greaterThan(5.6));
   });
 
-  test('sprint applies only when moving forward', () {
-    final back = playerAt(5.5, 5.5)
-      ..move(
+  test('looking up and down stops short of straight up or down', () {
+    final player = playerAt(5.5, 5.5)
+      ..move(PlayerIntent()..lift = 9, field, 0.1);
+    expect(player.pitch, Player.maxPitch);
+    player.move(PlayerIntent()..lift = -9, field, 0.1);
+    expect(player.pitch, -Player.maxPitch);
+  });
+
+  test('faster is louder, and standing still is silent', () {
+    double loudnessOf(PlayerIntent intent) =>
+        (playerAt(5.5, 5.5)..move(intent, field, 0.1)).loudness;
+
+    final creeping = loudnessOf(
+      PlayerIntent()
+        ..forward = 1
+        ..creep = true,
+    );
+    final walking = loudnessOf(PlayerIntent()..forward = 1);
+    final running = loudnessOf(
+      PlayerIntent()
+        ..forward = 1
+        ..run = true,
+    );
+    expect(creeping, 0);
+    expect(walking, greaterThan(0));
+    expect(running, greaterThan(walking));
+    expect(loudnessOf(PlayerIntent()..run = true), 0);
+  });
+
+  test('only runs forwards, and creeping wins over running', () {
+    Pace paceOf(PlayerIntent intent) =>
+        (playerAt(5.5, 5.5)..move(intent, field, 0.1)).pace;
+
+    expect(
+      paceOf(
         PlayerIntent()
           ..forward = -1
-          ..sprint = true,
-        field,
-        0.1,
-      );
-    expect(back.position.x, closeTo(5.2, 1e-3));
-
-    final ahead = playerAt(5.5, 5.5)
-      ..move(
+          ..run = true,
+      ),
+      Pace.walk,
+    );
+    expect(
+      paceOf(
         PlayerIntent()
           ..forward = 1
-          ..sprint = true,
-        field,
-        0.1,
-      );
-    expect(ahead.position.x, closeTo(5.98, 1e-3));
-    expect(ahead.speed, closeTo(Player.sprintSpeed, 1e-3));
+          ..run = true
+          ..creep = true,
+      ),
+      Pace.creep,
+    );
   });
 
-  test('speed and bob follow the ground actually covered', () {
-    final player = playerAt(5.5, 5.5)
-      ..move(PlayerIntent()..forward = 1, field, 0.1);
-    expect(player.speed, closeTo(Player.walkSpeed, 1e-3));
-    expect(player.bobPhase, closeTo(0.3, 1e-3));
-
-    player
-      ..position = Vector2(10.75, 5.5)
-      ..move(PlayerIntent()..forward = 1, field, 0.1);
-    expect(player.speed, 0);
-    expect(player.bobPhase, closeTo(0.3, 1e-3));
-  });
-
-  test('a long frame hitch does not carry the player through a wall', () {
-    final player = playerAt(1.5, 1.5)
-      ..move(PlayerIntent()..forward = 1, LevelGrid.parse(room), 30);
-    expect(player.position.x, closeTo(3.75, 1e-3));
-  });
-
-  test('clearing one-shots keeps held input, clearing drops everything', () {
-    final intent = PlayerIntent()
-      ..forward = 1
-      ..strafe = -1
-      ..turn = 0.2
-      ..sprint = true
-      ..fire = true
-      ..reload = true
-      ..interact = true
-      ..weaponSlot = 2
-      ..clearOneShots();
-    expect(
-      (intent.turn, intent.reload, intent.interact, intent.weaponSlot),
-      (0, false, false, null),
-    );
-    expect(
-      (intent.forward, intent.strafe, intent.sprint, intent.fire),
-      (1, -1, true, true),
-    );
-    intent.clear();
-    expect(
-      (intent.forward, intent.strafe, intent.sprint, intent.fire),
-      (0, 0, false, false),
-    );
+  test('bearings run clockwise from the view', () {
+    final player = playerAt(5.5, 5.5);
+    expect(player.bearingOf(Vector2(1, 0)), closeTo(0, 1e-6));
+    expect(player.bearingOf(Vector2(0, 1)), closeTo(math.pi / 2, 1e-6));
+    expect(player.bearingOf(Vector2(0, -1)), closeTo(-math.pi / 2, 1e-6));
   });
 }

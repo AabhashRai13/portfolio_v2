@@ -6,39 +6,45 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.da
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/daylight.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/neon_light.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sky_renderer.dart';
 
-/// Draws the walls, floor and ceiling of a level as the player sees them.
+/// Draws the walls, the ground and the sky or ceiling of a level as the player
+/// sees them.
 class SceneRenderer {
-  SceneRenderer(this._art);
+  SceneRenderer(this._art) : _sky = SkyRenderer(_art);
 
-  static const double _sideWallBrightness = 0.78;
-  static const double _spentBrightness = 0.4;
-  static const double _wallFramesPerSecond = 2.5;
+  static const double _sideWallBrightness = 0.8;
 
-  /// Rows are split so that neon light can vary across the screen.
-  static const int _rowSegments = 12;
+  /// Rows are split so that daylight can vary across the screen.
+  static const int _rowSegments = 16;
+  static const int _piecesPerSegment = 6;
+
+  /// How much of its brightness a floor keeps where the indoor haze hides it.
+  static const double _brightnessInHaze = 0.33;
 
   final GameArt _art;
+  final SkyRenderer _sky;
   final Float32List _depth = Float32List(RenderDetail.high.rayCount);
-  final QuadBatch _walls = QuadBatch(RenderDetail.high.rayCount);
-  final QuadBatch _wallBacking = QuadBatch(RenderDetail.high.rayCount);
-  final QuadBatch _wallGlow = QuadBatch(RenderDetail.high.rayCount);
-  final QuadBatch _rows = QuadBatch(RenderDetail.high.floorRows * _rowSegments);
-  final Paint _fogPaint = Paint();
-  final Paint _untexturedPaint = Paint()..color = NeonPalette.white;
+  final _WallColumns _nearWalls = _WallColumns();
+  final _WallColumns _farWalls = _WallColumns();
+  final _Rows _ceiling = _Rows();
+  final _Rows _roofedGround = _Rows();
+  final _Rows _openGround = _Rows();
+  final Paint _hazePaint = Paint();
   final RayHit _hit = RayHit();
 
-  bool Function(int x, int y) _isChargerSpent = _neverSpent;
-  LevelGrid? _litGrid;
-  int _fogColor = 0;
-  late NeonLight _light;
+  LevelGrid? _grid;
+  late LevelTheme _theme;
+  late Daylight _daylight;
+  late DistanceFog _fog;
+  late Color _haze;
 
   /// Distance to the wall in each column, infinite where there is none. Only
   /// the first [RenderDetail.rayCount] entries belong to the last frame.
@@ -51,30 +57,33 @@ class SceneRenderer {
     CameraView camera,
     RenderDetail detail,
     LevelTheme theme,
-    double time, {
-    bool Function(int x, int y) isChargerSpent = _neverSpent,
-  }) {
-    if (!identical(grid, _litGrid)) {
-      _light = NeonLight.of(grid);
-      _litGrid = grid;
-    }
-    final fog = NeonPalette.fog(theme);
-    _fogPaint.color = fog;
-    _fogColor = fog.toARGB32();
-    canvas.drawRect(Offset.zero & size, _fogPaint);
-    _addRows(size.width, size.height, camera, detail.floorRows);
-    _rows.draw(canvas, _art.floor(theme));
+  ) {
+    if (!identical(grid, _grid)) _enter(grid, theme);
+    canvas.drawRect(Offset.zero & size, _hazePaint..color = _haze);
+    if (theme.isOutdoors) _sky.render(canvas, size, camera, theme);
     _addRows(size.width, 0, camera, detail.floorRows);
-    _rows.draw(canvas, _art.ceiling(theme));
-    _isChargerSpent = isChargerSpent;
-    _addWalls(size.width, grid, camera, detail.rayCount, time);
-    _wallBacking.draw(canvas, _untexturedPaint);
-    _walls.draw(canvas, _art.walls);
-    _wallGlow.draw(canvas, _art.wallGlow);
+    _ceiling.draw(canvas, _art.ceiling);
+    _addRows(size.width, size.height, camera, detail.floorRows);
+    _openGround.draw(
+      canvas,
+      ({required isShrunk}) => _art.ground(theme, isShrunk: isShrunk),
+    );
+    _roofedGround.draw(canvas, _art.floor);
+    _addWalls(size.width, camera, detail.rayCount);
+    _farWalls.draw(canvas, _art.walls(isShrunk: true));
+    _nearWalls.draw(canvas, _art.walls(isShrunk: false));
+  }
+
+  void _enter(LevelGrid grid, LevelTheme theme) {
+    _grid = grid;
+    _theme = theme;
+    _daylight = Daylight.of(grid, theme);
+    _fog = DistanceFog.of(theme);
+    _haze = GamePalette.haze(theme);
   }
 
   /// Fills the screen between the horizon and [screenEdge], its top for the
-  /// ceiling or its bottom for the floor.
+  /// ceilings or its bottom for the ground.
   void _addRows(
     double width,
     double screenEdge,
@@ -85,86 +94,110 @@ class SceneRenderer {
     for (var row = 0; row < rowCount; row++) {
       final fromHorizon = rowHeight.abs() * (row + 0.5);
       final distance = 0.5 * camera.focalLength / fromHorizon;
-      if (distance > viewDistance) continue;
-      final depthSpan = distance / (row + 0.5);
+      if (distance > _fog.viewDistance) continue;
       _addRow(
-        width,
-        camera.horizon + rowHeight * row,
-        camera.horizon + rowHeight * (row + 1),
-        camera,
-        distance,
-        depthSpan,
+        _Row(
+          camera,
+          width: width,
+          farEdge: camera.horizon + rowHeight * row,
+          nearEdge: camera.horizon + rowHeight * (row + 1),
+          distance: distance,
+          depthSpan: distance / (row + 0.5),
+          visibility: _fog.visibilityAt(distance),
+        ),
       );
     }
   }
 
-  /// Shifting the texture by the row's [depthSpan] tells the GPU how much floor
-  /// each pixel covers, so far rows are smoothed instead of shimmering.
-  void _addRow(
-    double width,
-    double farEdge,
-    double nearEdge,
-    CameraView camera,
-    double distance,
-    double depthSpan,
-  ) {
-    final alpha = surfaceVisibility(distance);
-    final reach = distance * camera.planeHalfWidth;
-    final towardsEyeX = -camera.forwardX * depthSpan;
-    final towardsEyeY = -camera.forwardY * depthSpan;
-    final stepX = camera.rightX * reach * 2 / _rowSegments;
-    final stepY = camera.rightY * reach * 2 / _rowSegments;
-    var worldX = camera.x + camera.forwardX * distance - camera.rightX * reach;
-    var worldY = camera.y + camera.forwardY * distance - camera.rightY * reach;
-    var color = _light.colorAt(worldX, worldY, alpha: alpha);
+  /// A segment that a roof ends in is cut into finer pieces, so that the
+  /// roof's edge stays where the walls are.
+  void _addRow(_Row row) {
     for (var segment = 0; segment < _rowSegments; segment++) {
-      final nextX = worldX + stepX;
-      final nextY = worldY + stepY;
-      final nextColor = _light.colorAt(nextX, nextY, alpha: alpha);
-      _rows.add(
-        width * segment / _rowSegments,
-        farEdge,
-        width * (segment + 1) / _rowSegments,
-        nearEdge,
-        u0: (worldX - towardsEyeX / 2) * textureSize,
-        v0: (worldY - towardsEyeY / 2) * textureSize,
-        u1: (nextX - towardsEyeX / 2) * textureSize,
-        v1: (nextY - towardsEyeY / 2) * textureSize,
-        uDown: towardsEyeX * textureSize,
-        vDown: towardsEyeY * textureSize,
-        color: color,
-        rightColor: nextColor,
-        alongRow: true,
-      );
-      worldX = nextX;
-      worldY = nextY;
-      color = nextColor;
+      final from = segment / _rowSegments;
+      final to = (segment + 1) / _rowSegments;
+      if (_hasOneRoof(row, from, to)) {
+        _addStretch(row, from, to);
+        continue;
+      }
+      for (var piece = 0; piece < _piecesPerSegment; piece++) {
+        _addStretch(
+          row,
+          lerpDouble(from, to, piece / _piecesPerSegment)!,
+          lerpDouble(from, to, (piece + 1) / _piecesPerSegment)!,
+        );
+      }
     }
   }
 
-  void _addWalls(
-    double width,
-    LevelGrid grid,
-    CameraView camera,
-    int rayCount,
-    double time,
-  ) {
-    final frame = (time * _wallFramesPerSecond).floor();
+  bool _hasOneRoof(_Row row, double from, double to) {
+    final isRoofed = _isRoofedAt(row, from);
+    return _isRoofedAt(row, (from + to) / 2) == isRoofed &&
+        _isRoofedAt(row, to) == isRoofed;
+  }
+
+  bool _isRoofedAt(_Row row, double along) =>
+      _grid!.isRoofed(row.xAt(along).floor(), row.yAt(along).floor());
+
+  /// The part of a row between two points [from] its left end [to] its right
+  /// one, each from 0 to 1. Only ceilings hang overhead, and only where there
+  /// is a roof.
+  void _addStretch(_Row row, double from, double to) {
+    final isRoofed = _isRoofedAt(row, (from + to) / 2);
+    if (row.isOverhead && !isRoofed) return;
+    final rows = row.isOverhead
+        ? _ceiling
+        : (isRoofed ? _roofedGround : _openGround);
+    final batch = row.isShrunk ? rows.far : rows.near;
+    if (batch.isFull) return;
+    final (fromX, fromY) = (row.xAt(from), row.yAt(from));
+    final (toX, toY) = (row.xAt(to), row.yAt(to));
+    batch.add(
+      row.width * from,
+      row.farEdge,
+      row.width * to,
+      row.nearEdge,
+      u0: (fromX - row.towardsEyeX / 2) * textureSize,
+      v0: (fromY - row.towardsEyeY / 2) * textureSize,
+      u1: (toX - row.towardsEyeX / 2) * textureSize,
+      v1: (toY - row.towardsEyeY / 2) * textureSize,
+      uDown: row.towardsEyeX * textureSize,
+      vDown: row.towardsEyeY * textureSize,
+      color: _rowLight(fromX, fromY, row.visibility, isRoofed: isRoofed),
+      rightColor: _rowLight(toX, toY, row.visibility, isRoofed: isRoofed),
+      alongRow: true,
+    );
+  }
+
+  /// The open ground thins out into the haze behind it. A floor under a roof
+  /// cannot, because that haze is the wrong colour, so it darkens instead.
+  int _rowLight(
+    double x,
+    double y,
+    double visibility, {
+    required bool isRoofed,
+  }) => isRoofed && _theme.isOutdoors
+      ? _daylight.colorAt(
+          x,
+          y,
+          alpha: 1,
+          brightness: visibility + (1 - visibility) * _brightnessInHaze,
+        )
+      : _daylight.colorAt(x, y, alpha: visibility);
+
+  void _addWalls(double width, CameraView camera, int rayCount) {
     for (var column = 0; column < rayCount; column++) {
       final across =
           camera.planeHalfWidth * (2 * (column + 0.5) / rayCount - 1);
       final dirX = camera.forwardX + camera.rightX * across;
       final dirY = camera.forwardY + camera.rightY * across;
       final isWall = castRay(
-        grid,
+        _grid!,
         camera.x,
         camera.y,
         dirX,
         dirY,
         _hit,
-        // castRay's default must be free to differ from what the scene draws.
-        // ignore: avoid_redundant_argument_values
-        maxDistance: viewDistance,
+        maxDistance: _fog.viewDistance,
       );
       _depth[column] = isWall ? _hit.distance : double.infinity;
       if (!isWall) continue;
@@ -174,7 +207,6 @@ class SceneRenderer {
         camera,
         dirX,
         dirY,
-        frame,
       );
     }
   }
@@ -185,55 +217,39 @@ class SceneRenderer {
     CameraView camera,
     double dirX,
     double dirY,
-    int frame,
   ) {
-    final halfHeight = camera.focalLength / _hit.distance / 2;
-    final top = camera.horizon - halfHeight;
-    final bottom = camera.horizon + halfHeight;
-    final u = wallAtlasU(
-      _hit.tile,
-      frame: frame + _hit.cellX + _hit.cellY,
-      along: _alongAsSeen(dirX, dirY),
+    final distance = _hit.distance;
+    final halfHeight = camera.focalLength / distance / 2;
+    final isShrunk = halfHeight * 2 < textureSize;
+    final face = _WallFace.of(_hit, dirX, dirY, _grid!);
+    final haze = face.isUnderRoof ? GamePalette.indoorHaze : _haze;
+    (isShrunk ? _farWalls : _nearWalls).add(
+      Rect.fromLTRB(
+        left,
+        camera.horizon - halfHeight,
+        right,
+        camera.horizon + halfHeight,
+      ),
+      u: _textureOf(face).atlasU(_alongAsSeen(dirX, dirY)),
+      light: _daylight.colorAt(
+        camera.x + dirX * distance,
+        camera.y + dirY * distance,
+        alpha: 1,
+        brightness: _hit.crossedVertical ? _sideWallBrightness : 1,
+      ),
+      haze: packColor(1 - _fog.visibilityAt(distance), haze.r, haze.g, haze.b),
     );
-    final isPowered = !_hitsSpentCharger;
-    final surface = _light.colorAt(
-      camera.x + dirX * _hit.distance,
-      camera.y + dirY * _hit.distance,
-      alpha: surfaceVisibility(_hit.distance),
-      brightness: _sideBrightness * (isPowered ? 1 : _spentBrightness),
-    );
-    _addColumn(_wallBacking, left, top, right, bottom, u: 0, color: _fogColor);
-    _addColumn(_walls, left, top, right, bottom, u: u, color: surface);
-    if (!isPowered || !wallGlows(_hit.tile)) return;
-    final glow = packColor(glowVisibility(_hit.distance), 1, 1, 1);
-    _addColumn(_wallGlow, left, top, right, bottom, u: u, color: glow);
   }
 
-  bool get _hitsSpentCharger =>
-      _hit.tile == TileType.shieldCharger &&
-      _isChargerSpent(_hit.cellX, _hit.cellY);
-
-  double get _sideBrightness => _hit.crossedVertical ? _sideWallBrightness : 1;
-
-  static void _addColumn(
-    QuadBatch batch,
-    double left,
-    double top,
-    double right,
-    double bottom, {
-    required double u,
-    required int color,
-  }) => batch.add(
-    left,
-    top,
-    right,
-    bottom,
-    u0: u,
-    v0: 0,
-    u1: u,
-    v1: textureSize,
-    color: color,
-  );
+  WallTexture _textureOf(_WallFace face) => face.isWayOut
+      ? WallTexture.pastExit(_theme)
+      : WallTexture.at(
+          _hit.tile,
+          _theme,
+          _hit.cellX,
+          _hit.cellY,
+          underRoof: face.isUnderRoof,
+        );
 
   /// [RayHit.textureU] follows the map axes, which run right to left on the
   /// two faces seen while looking towards -x or +y.
@@ -241,6 +257,129 @@ class SceneRenderer {
     final isMirrored = _hit.crossedVertical ? dirX < 0 : dirY > 0;
     return isMirrored ? 1 - _hit.textureU : _hit.textureU;
   }
+}
 
-  static bool _neverSpent(int x, int y) => false;
+/// The side of a wall that a ray struck, told by the cell in front of it.
+class _WallFace {
+  const _WallFace({required this.isUnderRoof, required this.isWayOut});
+
+  factory _WallFace.of(RayHit hit, double dirX, double dirY, LevelGrid grid) {
+    final stepX = hit.crossedVertical ? dirX.sign.toInt() : 0;
+    final stepY = hit.crossedVertical ? 0 : dirY.sign.toInt();
+    final (frontX, frontY) = (hit.cellX - stepX, hit.cellY - stepY);
+    final (beyondX, beyondY) = (hit.cellX + stepX, hit.cellY + stepY);
+    final isAtEdge =
+        beyondX < 0 ||
+        beyondX >= grid.width ||
+        beyondY < 0 ||
+        beyondY >= grid.height;
+    return _WallFace(
+      isUnderRoof: grid.isRoofed(frontX, frontY),
+      isWayOut: isAtEdge && grid.tileAt(frontX, frontY) == TileType.exit,
+    );
+  }
+
+  final bool isUnderRoof;
+
+  /// Whether the wall stands between an exit and the edge of the map.
+  final bool isWayOut;
+}
+
+/// One line of the floor or ceiling across the screen, which lies at one
+/// distance in front of the eye.
+class _Row {
+  _Row(
+    CameraView camera, {
+    required this.width,
+    required this.farEdge,
+    required this.nearEdge,
+    required double distance,
+    required double depthSpan,
+    required this.visibility,
+  }) : isShrunk = depthSpan * textureSize > (nearEdge - farEdge).abs(),
+       towardsEyeX = -camera.forwardX * depthSpan,
+       towardsEyeY = -camera.forwardY * depthSpan,
+       _acrossX = camera.rightX * distance * camera.planeHalfWidth * 2,
+       _acrossY = camera.rightY * distance * camera.planeHalfWidth * 2,
+       _leftX =
+           camera.x +
+           (camera.forwardX - camera.rightX * camera.planeHalfWidth) * distance,
+       _leftY =
+           camera.y +
+           (camera.forwardY - camera.rightY * camera.planeHalfWidth) * distance;
+
+  final double width;
+  final double farEdge;
+  final double nearEdge;
+  final double visibility;
+
+  /// Whether several texels share a pixel here.
+  final bool isShrunk;
+
+  /// Shifting the texture by this much from the far edge to the near one
+  /// tells the GPU how much floor each pixel covers, so far rows are
+  /// smoothed instead of shimmering.
+  final double towardsEyeX;
+  final double towardsEyeY;
+  final double _acrossX;
+  final double _acrossY;
+  final double _leftX;
+  final double _leftY;
+
+  bool get isOverhead => nearEdge < farEdge;
+
+  /// Where in the level the row is at a point [along] it, from 0 to 1.
+  double xAt(double along) => _leftX + _acrossX * along;
+  double yAt(double along) => _leftY + _acrossY * along;
+}
+
+/// The rows of one kind of floor or ceiling, apart where their texture is
+/// shrunk and where it is not.
+class _Rows {
+  final QuadBatch near = _create();
+  final QuadBatch far = _create();
+
+  void draw(Canvas canvas, Paint Function({required bool isShrunk}) art) {
+    far.draw(canvas, art(isShrunk: true));
+    near.draw(canvas, art(isShrunk: false));
+  }
+
+  /// Room for every row and for the pieces at the edges of the roofs.
+  static QuadBatch _create() =>
+      QuadBatch(RenderDetail.high.floorRows * SceneRenderer._rowSegments * 2);
+}
+
+/// Wall columns with the haze in front of them, which leaves out whatever the
+/// wall's texture leaves see-through.
+class _WallColumns {
+  final QuadBatch _lit = QuadBatch(RenderDetail.high.rayCount);
+  final QuadBatch _hazy = QuadBatch(RenderDetail.high.rayCount);
+
+  void add(
+    Rect area, {
+    required double u,
+    required int light,
+    required int haze,
+  }) {
+    _addTo(_lit, area, u, light);
+    _addTo(_hazy, area, u, haze);
+  }
+
+  void draw(Canvas canvas, Paint walls) {
+    _lit.draw(canvas, walls);
+    _hazy.draw(canvas, walls, colorBlend: BlendMode.dstIn);
+  }
+
+  static void _addTo(QuadBatch batch, Rect area, double u, int color) =>
+      batch.add(
+        area.left,
+        area.top,
+        area.right,
+        area.bottom,
+        u0: u,
+        v0: 0,
+        u1: u,
+        v1: textureSize,
+        color: color,
+      );
 }

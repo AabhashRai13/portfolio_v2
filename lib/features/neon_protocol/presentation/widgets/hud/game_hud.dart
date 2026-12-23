@@ -1,22 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
 
-/// What the player needs to know while fighting, kept off the crosshair, the
-/// weapon, the map and the touch controls.
+/// What the player needs to know while sneaking, kept off the crosshair, the
+/// hand, the map, the touch controls and the page's corner button.
 class GameHud extends StatelessWidget {
   const GameHud({required this.hud, required this.isTouched, super.key});
 
   static const double _margin = 12;
   static const double _gap = 8;
   static const double _crosshairClearance = 38;
+  static const double _radioClearance = 30;
+  static const double _widestRadio = 340;
 
   final ValueListenable<HudState?> hud;
   final ValueListenable<bool> isTouched;
@@ -49,50 +54,86 @@ class GameHud extends StatelessWidget {
     ),
   );
 
-  List<Widget> _inCorners(Size size) => [
-    Positioned(
-      left: _margin,
-      top: _margin,
-      right: _spaceRightOf(MinimapRenderer.frameOn(size).left, size),
-      child: _Mission(hud: hud),
-    ),
-    Positioned(
-      left: _margin,
-      bottom: _margin,
-      child: _Status(hud: hud, isSmall: MinimapRenderer.isNarrow(size)),
-    ),
-  ];
+  List<Widget> _inCorners(Size size) {
+    const left = GameCornerButton.reach + _gap;
+    final isNarrow = MinimapRenderer.isNarrow(size);
+    return [
+      Positioned(
+        left: left,
+        top: _margin,
+        right: _spaceRightOf(MinimapRenderer.frameOn(size).left, size),
+        child: isNarrow
+            ? _Mission(hud: hud)
+            : _missionAndRadio(size, left: left),
+      ),
+      Positioned(
+        left: _margin,
+        bottom: _margin,
+        child: _Status(hud: hud, isSmall: isNarrow),
+      ),
+      if (isNarrow)
+        _radioUnderCrosshair(size, left: _margin + _Status.smallWidth + _gap),
+    ];
+  }
 
   /// The thumbs own the lower corners, so everything moves to the top.
   List<Widget> _besideTouchControls(Size size) {
     final leftOfMap = _spaceRightOf(MinimapRenderer.frameOn(size).left, size);
-    final isNarrow = MinimapRenderer.isNarrow(size);
+    const rightOfButtons =
+        TouchControls.pauseLeft + TouchControls.buttonSize + _gap;
+    const belowButtons = TouchControls.margin + TouchControls.buttonSize + _gap;
     final status = _Status(hud: hud, isSmall: true);
+    if (MinimapRenderer.isNarrow(size)) {
+      return [
+        Positioned(
+          left: TouchControls.margin,
+          top: belowButtons,
+          right: leftOfMap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: _gap,
+            children: [
+              _Mission(hud: hud),
+              status,
+            ],
+          ),
+        ),
+        _radioUnderCrosshair(size, left: _margin),
+      ];
+    }
     return [
       Positioned(
-        left: TouchControls.margin,
+        left: rightOfButtons,
         top: TouchControls.margin,
         right: leftOfMap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: _gap,
-          children: [
-            _besidePauseButton(_Mission(hud: hud)),
-            if (isNarrow) status,
-          ],
-        ),
+        child: _missionAndRadio(size, left: rightOfButtons),
       ),
-      if (!isNarrow)
-        Positioned(right: leftOfMap, top: TouchControls.margin, child: status),
+      Positioned(right: leftOfMap, top: TouchControls.margin, child: status),
     ];
   }
 
-  static Widget _besidePauseButton(Widget child) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: TouchControls.buttonSize),
-    child: Padding(
-      padding: const EdgeInsets.only(left: TouchControls.buttonSize + _gap),
-      child: child,
-    ),
+  Widget _radioUnderCrosshair(Size size, {required double left}) => Positioned(
+    left: left,
+    right: _margin,
+    top: size.height / 2 + _radioClearance,
+    child: _Radio(hud: hud, isSmall: true),
+  );
+
+  Widget _missionAndRadio(Size size, {required double left}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: _gap,
+    children: [
+      _Mission(hud: hud),
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: math.min(
+            _widestRadio,
+            size.width / 2 - _radioClearance - left,
+          ),
+        ),
+        child: _Radio(hud: hud, isSmall: false),
+      ),
+    ],
   );
 
   static double _spaceRightOf(double x, Size size) => size.width - x + _gap;
@@ -149,18 +190,23 @@ class _HudValueState<T> extends State<_HudValue<T>> {
 class _Plate extends StatelessWidget {
   const _Plate({required this.child});
 
+  static const double sidePadding = 8;
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: ShapeDecoration(
-      color: NeonPalette.recess.withValues(alpha: 0.62),
+      color: GamePalette.ink.withValues(alpha: 0.62),
       shape: const BeveledRectangleBorder(
         borderRadius: BorderRadius.only(bottomRight: Radius.circular(8)),
       ),
     ),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: sidePadding,
+        vertical: 6,
+      ),
       child: child,
     ),
   );
@@ -185,16 +231,7 @@ class _Mission extends StatelessWidget {
             select: (hud) => hud.objective,
             builder: (objective) => Text(
               objective,
-              style: SiteText.tagline(NeonPalette.white, size: 17),
-            ),
-          ),
-          const SizedBox(height: 4),
-          _HudValue(
-            hud: hud,
-            select: (hud) => hud.score,
-            builder: (score) => Text(
-              'Score $score',
-              style: SiteText.tagline(NeonPalette.steelEdge, size: 15),
+              style: SiteText.tagline(GamePalette.chalk, size: 17),
             ),
           ),
         ],
@@ -203,11 +240,48 @@ class _Mission extends StatelessWidget {
   );
 }
 
-/// The player's weapon, ammunition, health and shield.
+/// Whoever is speaking to the player, until they have finished.
+class _Radio extends StatelessWidget {
+  const _Radio({required this.hud, required this.isSmall});
+
+  final ValueListenable<HudState?> hud;
+  final bool isSmall;
+
+  @override
+  Widget build(BuildContext context) => _HudValue(
+    hud: hud,
+    select: (hud) => hud.message,
+    builder: (message) => Semantics(
+      liveRegion: true,
+      child: _Plate(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text(
+              message.speaker,
+              style: SiteText.tagline(GamePalette.pencil, size: 15),
+            ),
+            Text(
+              message.words,
+              style: SiteText.body(
+                GamePalette.chalk,
+                size: isSmall ? 13 : 15,
+              ).copyWith(height: 1.35),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// How loudly the player moves and what there is to throw.
 class _Status extends StatelessWidget {
   const _Status({required this.hud, required this.isSmall});
 
-  static const int _lowHealth = 30;
+  static const double _smallContentWidth = 88;
+  static const double smallWidth = _smallContentWidth + 2 * _Plate.sidePadding;
 
   final ValueListenable<HudState?> hud;
   final bool isSmall;
@@ -215,125 +289,46 @@ class _Status extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _Plate(
     child: SizedBox(
-      width: isSmall ? 88 : 168,
+      width: isSmall ? _smallContentWidth : 120,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
         children: [
           _HudValue(
             hud: hud,
-            select: (hud) => hud.weapon,
-            builder: (weapon) => Text(
-              weapon.label,
+            select: (hud) => hud.isHiding ? 'Hidden' : _nameOf(hud.pace),
+            builder: (pace) => Text(
+              pace,
               style: SiteText.tagline(
-                NeonPalette.steelEdge,
-                size: isSmall ? 14 : 16,
+                pace == _nameOf(Pace.run)
+                    ? GamePalette.pencil
+                    : GamePalette.chalk,
+                size: isSmall ? 18 : 24,
               ),
             ),
           ),
-          const SizedBox(height: 2),
           _HudValue(
             hud: hud,
-            select: (hud) => (hud.clip, hud.reserve, hud.isReloading),
-            builder: (ammo) {
-              final (clip, reserve, isReloading) = ammo;
-              return Text(
-                isReloading ? 'Reloading' : '$clip / ${reserve ?? '∞'}',
-                semanticsLabel: isReloading
-                    ? null
-                    : 'Ammunition $clip, reserve ${reserve ?? 'unlimited'}',
-                style: SiteText.tagline(
-                  isReloading ? NeonPalette.amber : NeonPalette.white,
-                  size: isSmall ? 20 : 30,
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 6),
-          _HudValue(
-            hud: hud,
-            select: (hud) => hud.health,
-            builder: (health) => _Bar(
-              label: 'Health',
-              icon: Icons.add_sharp,
-              value: health,
-              max: Player.maxHealth,
-              color: health <= _lowHealth ? NeonPalette.red : NeonPalette.green,
-              isSmall: isSmall,
-            ),
-          ),
-          const SizedBox(height: 4),
-          _HudValue(
-            hud: hud,
-            select: (hud) => hud.shield,
-            builder: (shield) => _Bar(
-              label: 'Shield',
-              icon: Icons.shield_sharp,
-              value: shield,
-              max: Player.maxShield,
-              color: NeonPalette.cyan,
-              isSmall: isSmall,
+            select: (hud) => hud.balls,
+            builder: (balls) => Text(
+              balls == 1 ? '1 ball' : '$balls balls',
+              style: SiteText.tagline(
+                GamePalette.chalkDim,
+                size: isSmall ? 14 : 16,
+              ),
             ),
           ),
         ],
       ),
     ),
   );
-}
 
-class _Bar extends StatelessWidget {
-  const _Bar({
-    required this.label,
-    required this.icon,
-    required this.value,
-    required this.max,
-    required this.color,
-    required this.isSmall,
-  });
-
-  final String label;
-  final IconData icon;
-  final int value;
-  final double max;
-  final Color color;
-  final bool isSmall;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: label,
-    value: '$value of ${max.round()}',
-    excludeSemantics: true,
-    child: Row(
-      children: [
-        Icon(icon, size: isSmall ? 13 : 16, color: color),
-        const SizedBox(width: 5),
-        Expanded(
-          child: ColoredBox(
-            color: NeonPalette.steelDark,
-            child: FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: (value / max).clamp(0, 1),
-              child: SizedBox(
-                height: isSmall ? 6 : 9,
-                child: ColoredBox(color: color),
-              ),
-            ),
-          ),
-        ),
-        SizedBox(
-          width: isSmall ? 28 : 34,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.right,
-            style: SiteText.tagline(
-              NeonPalette.white,
-              size: isSmall ? 14 : 18,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+  static String _nameOf(Pace pace) => switch (pace) {
+    Pace.creep => 'Creeping',
+    Pace.walk => 'Walking',
+    Pace.run => 'Running',
+  };
 }
 
 /// Offers whatever the player is facing, by the control that operates it.
@@ -358,7 +353,7 @@ class _Prompt extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             _offer(interaction),
-            style: SiteText.tagline(NeonPalette.white, size: 16),
+            style: SiteText.tagline(GamePalette.chalk, size: 16),
           ),
         ],
       ),
@@ -366,7 +361,8 @@ class _Prompt extends StatelessWidget {
   );
 
   static String _offer(Interaction interaction) => switch (interaction) {
-    Interaction.door => 'Open door',
-    Interaction.charger => 'Recharge shield',
+    Interaction.openDoor => 'Open door',
+    Interaction.hide => 'Hide',
+    Interaction.leaveHiding => 'Come out',
   };
 }

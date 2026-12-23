@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
 
@@ -12,7 +13,7 @@ class FakePointerLock implements PointerLock {
   int requests = 0;
   bool isDisposed = false;
 
-  final StreamController<double> _movement = StreamController.broadcast(
+  final StreamController<Offset> _movement = StreamController.broadcast(
     sync: true,
   );
   final StreamController<bool> _presses = StreamController.broadcast(
@@ -25,7 +26,8 @@ class FakePointerLock implements PointerLock {
   bool get isHeard =>
       _movement.hasListener || _presses.hasListener || _changes.hasListener;
 
-  void moveMouse(double pixels) => _movement.add(pixels);
+  void moveMouse(double across, [double down = 0]) =>
+      _movement.add(Offset(across, down));
 
   void pressMouse() => _presses.add(true);
 
@@ -53,7 +55,7 @@ class FakePointerLock implements PointerLock {
   }
 
   @override
-  Stream<double> get horizontalMovement => _movement.stream;
+  Stream<Offset> get movement => _movement.stream;
 
   @override
   Stream<bool> get presses => _presses.stream;

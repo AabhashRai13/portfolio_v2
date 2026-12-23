@@ -16,12 +16,12 @@ void main() {
       sound: File('assets/audio/neon_protocol/${sound.file}').readAsBytesSync(),
   };
 
-  test('there are 19 files, together under 600 KB', () {
+  test('there are 15 files, together under 600 KB', () {
     final onDisk = Directory(
       'assets/audio/neon_protocol',
     ).listSync().where((entry) => entry.path.endsWith('.wav'));
-    expect(onDisk, hasLength(19));
-    expect(files, hasLength(19));
+    expect(onDisk, hasLength(15));
+    expect(files, hasLength(15));
     final total = files.values.fold(0, (sum, bytes) => sum + bytes.length);
     expect(total, lessThan(600 * 1000));
   });

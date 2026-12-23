@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
 
 PointerLock createPointerLock() => const _NoPointerLock();
@@ -16,7 +18,7 @@ class _NoPointerLock implements PointerLock {
   void release() {}
 
   @override
-  Stream<double> get horizontalMovement => const Stream.empty();
+  Stream<Offset> get movement => const Stream.empty();
 
   @override
   Stream<bool> get presses => const Stream.empty();

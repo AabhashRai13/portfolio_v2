@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
@@ -30,7 +29,7 @@ void main() {
   setUp(() {
     controller = sessionOf([levelOf(openField)]);
     lock = FakePointerLock();
-    now = sessionTime;
+    now = DateTime.utc(2026, 12, 23);
     input = GameInput(
       controller: controller,
       pointerLock: lock,
@@ -60,7 +59,7 @@ void main() {
         KeyEventResult.ignored,
       );
       expect(
-        input.onKeyEvent(keyDown(LogicalKeyboardKey.space)),
+        input.onKeyEvent(keyDown(LogicalKeyboardKey.digit1)),
         KeyEventResult.ignored,
       );
       controller.pause();
@@ -71,7 +70,9 @@ void main() {
       expect(intent().forward, 0);
     });
 
-    testWidgets('letters and arrows walk, Shift sprints', (tester) async {
+    testWidgets('letters and arrows walk, Shift runs, Space and C creep', (
+      tester,
+    ) async {
       controller.startNewGame();
       for (final (key, forward, strafe) in [
         (LogicalKeyboardKey.keyW, 1, 0),
@@ -87,7 +88,13 @@ void main() {
         expect((intent().forward, intent().strafe), (0, 0));
       }
       hold(LogicalKeyboardKey.shiftLeft);
-      expect(intent().sprint, isTrue);
+      expect(intent().run, isTrue);
+      for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.keyC]) {
+        hold(key);
+        expect(intent().creep, isTrue);
+        letGo(key);
+        expect(intent().creep, isFalse);
+      }
     });
 
     testWidgets('two keys for one action are let go one by one', (
@@ -104,9 +111,9 @@ void main() {
       hold(LogicalKeyboardKey.shiftLeft);
       hold(LogicalKeyboardKey.shiftRight);
       letGo(LogicalKeyboardKey.shiftLeft);
-      expect(intent().sprint, isTrue);
+      expect(intent().run, isTrue);
       letGo(LogicalKeyboardKey.shiftRight);
-      expect(intent().sprint, isFalse);
+      expect(intent().run, isFalse);
     });
 
     testWidgets('held side arrows turn at 2.4 radians per second', (
@@ -124,28 +131,16 @@ void main() {
       expect(intent().turn, closeTo(0.6, 1e-9));
     });
 
-    testWidgets('reload, use and weapon keys act once per press', (
-      tester,
-    ) async {
+    testWidgets('the use key acts once per press', (tester) async {
       controller.startNewGame();
-      hold(LogicalKeyboardKey.keyR);
       hold(LogicalKeyboardKey.keyE);
-      hold(LogicalKeyboardKey.digit3);
-      expect(intent().reload, isTrue);
       expect(intent().interact, isTrue);
-      expect(intent().weaponSlot, 3);
-
       controller.tick(frame);
-      for (final key in [
-        LogicalKeyboardKey.keyR,
-        LogicalKeyboardKey.keyE,
-        LogicalKeyboardKey.digit3,
-      ]) {
-        expect(input.onKeyEvent(keyRepeat(key)), KeyEventResult.handled);
-      }
-      expect(intent().reload, isFalse);
+      expect(
+        input.onKeyEvent(keyRepeat(LogicalKeyboardKey.keyE)),
+        KeyEventResult.handled,
+      );
       expect(intent().interact, isFalse);
-      expect(intent().weaponSlot, isNull);
     });
 
     testWidgets('M hides and shows the map, Esc pauses', (tester) async {
@@ -172,10 +167,10 @@ void main() {
         controller.startNewGame();
         await tester.sendKeyDownEvent(modifier);
         expect(
-          input.onKeyEvent(keyDown(LogicalKeyboardKey.keyR)),
+          input.onKeyEvent(keyDown(LogicalKeyboardKey.keyE)),
           KeyEventResult.ignored,
         );
-        expect(intent().reload, isFalse);
+        expect(intent().interact, isFalse);
         await tester.sendKeyUpEvent(modifier);
       });
     }
@@ -213,21 +208,23 @@ void main() {
       input.onPointerDown(press());
       await tester.pump();
       expect(lock.requests, 1);
-      expect(intent().fire, isTrue);
+      expect(intent().throwBall, isTrue);
 
       input
         ..onPointerMove(drag(100))
         ..onPointerMove(drag(20));
       expect(intent().turn, closeTo(0.3, 1e-9));
+      expect(intent().lift, 0);
+      input.onPointerMove(drag(0, down: 40));
+      expect(intent().lift, closeTo(-0.1, 1e-9));
       input.onPointerUp(lift());
       controller.tick(frame);
-      input.afterStep();
-      expect(intent().fire, isFalse);
+      expect(intent().throwBall, isFalse);
       input.onPointerMove(drag(100));
       expect(intent().turn, 0);
 
       input.onPointerDown(press(pointer: 2));
-      expect(intent().fire, isTrue);
+      expect(intent().throwBall, isTrue);
     });
 
     testWidgets('a refused lock is asked for once more, 2 seconds later', (
@@ -258,7 +255,7 @@ void main() {
       expect(await requestsAfterClick(milliseconds: 60000), 4);
     });
 
-    testWidgets('the click that takes the lock ends without Flutter hearing', (
+    testWidgets('the click that takes the lock throws only once', (
       tester,
     ) async {
       controller.startNewGame();
@@ -266,16 +263,14 @@ void main() {
       input.onPointerDown(press());
       await tester.pump();
       expect(lock.isLocked, isTrue);
-      input.afterStep();
-      expect(intent().fire, isTrue, reason: 'the button is still down');
+      controller.tick(frame);
+      lock.pressMouse();
+      expect(intent().throwBall, isFalse, reason: 'it is the same press');
 
-      lock.releaseMouse();
-      expect(intent().fire, isFalse);
-      controller.pause();
-      expect(lock.isLocked, isFalse);
-      controller.resume();
-      input.onPointerMove(drag(100));
-      expect(intent().turn, 0);
+      lock
+        ..releaseMouse()
+        ..pressMouse();
+      expect(intent().throwBall, isTrue);
     });
 
     testWidgets('a click can end before its lock is reported', (tester) async {
@@ -286,11 +281,10 @@ void main() {
       lock.answer!.complete(true);
       await tester.pump();
       expect(lock.isLocked, isTrue);
-      input.afterStep();
-      expect(intent().fire, isFalse);
+      controller.tick(frame);
 
       lock.pressMouse();
-      expect(intent().fire, isTrue);
+      expect(intent().throwBall, isTrue);
     });
 
     testWidgets('letting go of the mouse leaves a looking finger alone', (
@@ -314,7 +308,7 @@ void main() {
       expect(intent().turn, 0);
     });
 
-    testWidgets('a locked mouse looks and fires', (tester) async {
+    testWidgets('a locked mouse looks and throws', (tester) async {
       controller
         ..updateSettings(const GameSettings(sensitivity: 2))
         ..startNewGame();
@@ -322,29 +316,28 @@ void main() {
       input.onPointerDown(press());
       await tester.pump();
       expect(lock.isLocked, isTrue);
+      controller.tick(frame);
 
-      input
-        ..onPointerMove(drag(50))
-        ..afterStep();
+      input.onPointerMove(drag(50));
       expect(intent().turn, 0, reason: 'Flutter has no useful delta now');
       lock.releaseMouse();
-      expect(intent().fire, isFalse);
+      expect(intent().throwBall, isFalse);
 
       lock.moveMouse(-40);
       expect(intent().turn, closeTo(-0.2, 1e-9));
+      lock.moveMouse(0, -40);
+      expect(intent().lift, closeTo(0.2, 1e-9));
       lock.pressMouse();
-      expect(intent().fire, isTrue);
-      lock.releaseMouse();
-      input.afterStep();
-      expect(intent().fire, isFalse);
+      expect(intent().throwBall, isTrue);
     });
 
     testWidgets('a jump as the lock starts is dropped', (tester) async {
       controller.startNewGame();
       lock
         ..moveMouse(301)
-        ..moveMouse(-900);
-      expect(intent().turn, 0);
+        ..moveMouse(-900)
+        ..moveMouse(0, 900);
+      expect((intent().turn, intent().lift), (0, 0));
       lock.moveMouse(300);
       expect(intent().turn, closeTo(0.75, 1e-9));
     });
@@ -357,7 +350,7 @@ void main() {
       expect(controller.screen, GameScreen.playing);
       lock.release();
       expect(controller.screen, GameScreen.paused);
-      expect(intent().fire, isFalse);
+      expect(intent().throwBall, isFalse);
     });
 
     testWidgets('pausing gives the mouse back', (tester) async {
@@ -371,7 +364,7 @@ void main() {
         ..moveMouse(50)
         ..pressMouse();
       expect(intent().turn, 0);
-      expect(intent().fire, isFalse);
+      expect(intent().throwBall, isFalse);
     });
 
     testWidgets('a lock granted after a pause is given back', (tester) async {
@@ -384,31 +377,30 @@ void main() {
       expect(lock.isLocked, isFalse);
     });
 
-    testWidgets('only the left button fires', (tester) async {
+    testWidgets('only the left button throws', (tester) async {
       controller.startNewGame();
       input.onPointerDown(press(buttons: kSecondaryButton));
-      expect(intent().fire, isFalse);
+      expect(intent().throwBall, isFalse);
       expect(lock.requests, 0);
     });
 
-    testWidgets('a click shorter than a frame still fires', (tester) async {
+    testWidgets('a click shorter than a frame still throws', (tester) async {
       controller.startNewGame();
-      final clip = controller.hud.value!.clip;
+      controller.world!.player.balls = 1;
       input
         ..onPointerDown(press())
         ..onPointerUp(lift())
         ..beforeStep(frame);
       controller.tick(frame);
-      input.afterStep();
-      expect(controller.hud.value!.clip, clip - 1);
-      expect(intent().fire, isFalse);
+      expect(controller.world!.balls, hasLength(1));
+      expect(intent().throwBall, isFalse);
     });
   });
 
   group('touch', () {
     const touch = PointerDeviceKind.touch;
 
-    testWidgets('a finger on the view looks without firing or locking', (
+    testWidgets('a finger on the view looks without throwing or locking', (
       tester,
     ) async {
       controller.startNewGame();
@@ -416,7 +408,7 @@ void main() {
         ..onPointerDown(press(kind: touch))
         ..onPointerMove(drag(100, kind: touch));
       expect(intent().turn, closeTo(0.25, 1e-9));
-      expect(intent().fire, isFalse);
+      expect(intent().throwBall, isFalse);
       expect(lock.requests, 0);
     });
 
@@ -430,35 +422,16 @@ void main() {
       expect(intent().turn, closeTo(0.25, 1e-9));
     });
 
-    testWidgets('the stick walks at its own pace and sprints at full push', (
+    testWidgets('the stick walks as fast as it is pushed, and never runs', (
       tester,
     ) async {
       controller.startNewGame();
       input.moveStick(const Offset(0.3, -0.5));
-      expect(intent().forward, 0.5);
-      expect(intent().strafe, 0.3);
-      expect(intent().sprint, isFalse);
+      expect((intent().forward, intent().strafe), (0.5, 0.3));
       input.moveStick(const Offset(0, -1));
-      expect(intent().sprint, isTrue);
+      expect((intent().forward, intent().run), (1, false));
       input.moveStick(Offset.zero);
-      expect((intent().forward, intent().sprint), (0, false));
-    });
-
-    testWidgets('swapping goes round the weapons in hand', (tester) async {
-      controller.startNewGame();
-      final weapons = controller.world!.player.weapons;
-      void swap() {
-        input.swapWeapon();
-        controller.tick(frame);
-      }
-
-      swap();
-      expect(weapons.current, WeaponType.pulseBlaster);
-      weapons.collect(WeaponType.railLance);
-      swap();
-      expect(weapons.current, WeaponType.railLance);
-      swap();
-      expect(weapons.current, WeaponType.pulseBlaster);
+      expect(intent().forward, 0);
     });
   });
 
@@ -472,7 +445,7 @@ void main() {
       ..onPointerMove(drag(100))
       ..beforeStep(frame);
     expect((intent().forward, intent().strafe), (0, 0));
-    expect((intent().fire, intent().turn), (false, 0));
+    expect((intent().throwBall, intent().turn), (false, 0));
   });
 
   testWidgets('disposing leaves nothing listening and unlocks', (tester) async {

@@ -2,24 +2,26 @@ class PlayerIntent {
   double forward = 0;
   double strafe = 0;
   double turn = 0;
-  bool sprint = false;
-  bool fire = false;
-  bool reload = false;
+
+  /// Radians to look further up.
+  double lift = 0;
+  bool run = false;
+  bool creep = false;
+  bool throwBall = false;
   bool interact = false;
-  int? weaponSlot;
 
   void clearOneShots() {
     turn = 0;
-    reload = false;
+    lift = 0;
+    throwBall = false;
     interact = false;
-    weaponSlot = null;
   }
 
   void clear() {
     clearOneShots();
     forward = 0;
     strafe = 0;
-    sprint = false;
-    fire = false;
+    run = false;
+    creep = false;
   }
 }

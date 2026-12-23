@@ -97,6 +97,10 @@ jobs:
             <FilesMatch "^main\.dart\.js$">
                 Header set Cache-Control "public, max-age=31536000, immutable"
             </FilesMatch>
+            # Deferred parts have no hash in their URL, so always revalidate them.
+            <FilesMatch "\.part\.js$">
+                Header set Cache-Control "no-cache"
+            </FilesMatch>
         </IfModule>
         EOF
 

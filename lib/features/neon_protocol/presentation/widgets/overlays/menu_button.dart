@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 
 const double menuControlHeight = 48;
 
@@ -18,8 +18,8 @@ class MenuButton extends StatelessWidget {
   });
 
   static final Color _primaryHovered = Color.lerp(
-    NeonPalette.cyan,
-    NeonPalette.white,
+    GamePalette.pencil,
+    GamePalette.chalk,
     0.4,
   )!;
 
@@ -35,10 +35,10 @@ class MenuButton extends StatelessWidget {
       builder: ({required isHovered, required isFocused}) => DecoratedBox(
         decoration: ShapeDecoration(
           color: isPrimary
-              ? (isHovered ? _primaryHovered : NeonPalette.cyan)
+              ? (isHovered ? _primaryHovered : GamePalette.pencil)
               : (isHovered || isFocused
-                    ? NeonPalette.steelDark
-                    : NeonPalette.steelShadow),
+                    ? GamePalette.slateLight
+                    : GamePalette.slate),
           shape: BeveledRectangleBorder(
             side: isFocused ? menuFocusEdge : BorderSide.none,
             borderRadius: _cutCorners,
@@ -55,7 +55,7 @@ class MenuButton extends StatelessWidget {
               child: Text(
                 label,
                 style: SiteText.tagline(
-                  isPrimary ? NeonPalette.recess : NeonPalette.white,
+                  isPrimary ? GamePalette.ink : GamePalette.chalk,
                   size: 21,
                 ),
               ),
@@ -68,7 +68,7 @@ class MenuButton extends StatelessWidget {
 }
 
 const BorderSide menuFocusEdge = BorderSide(
-  color: NeonPalette.white,
+  color: GamePalette.chalk,
   width: 2,
 );
 

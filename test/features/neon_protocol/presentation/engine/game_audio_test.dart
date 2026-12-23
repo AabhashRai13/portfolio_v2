@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
@@ -13,11 +12,8 @@ import '../../helpers/fake_sound_player.dart';
 
 final _here = Vector2(3.5, 3.5);
 
-GameEvent _event(GameEventType type, {Vector2? at}) => GameEvent(
-  type,
-  at ?? _here,
-  weapon: type == GameEventType.shotFired ? WeaponType.pulseBlaster : null,
-);
+GameEvent _event(GameEventType type, {Vector2? at}) =>
+    GameEvent(type, at ?? _here);
 
 void main() {
   late FakeSoundPlayer player;
@@ -51,22 +47,14 @@ void main() {
   }
 
   group('sounds', () {
-    test('every kind of event has one', () {
+    test('every event but being caught has one', () {
       for (final type in GameEventType.values) {
-        expect(soundFor(_event(type)), isNotNull, reason: type.name);
+        expect(
+          soundFor(_event(type)),
+          type == GameEventType.caught ? isNull : isNotNull,
+          reason: type.name,
+        );
       }
-    });
-
-    test('each weapon fires with its own', () {
-      final shots = {
-        for (final weapon in WeaponType.values)
-          soundFor(GameEvent(GameEventType.shotFired, _here, weapon: weapon)),
-      };
-      expect(shots, {
-        GameSound.pulseShot,
-        GameSound.repeaterShot,
-        GameSound.lanceShot,
-      });
     });
 
     test('each has a file of its own on disk', () {
@@ -142,19 +130,19 @@ void main() {
       openDoor();
       time += const Duration(milliseconds: 39);
       openDoor();
-      audio.onEvent(_event(GameEventType.chargerUsed));
+      audio.onEvent(_event(GameEventType.ballTaken));
       time += const Duration(milliseconds: 1);
       openDoor();
       expect(player.playedSounds, [
         GameSound.door,
-        GameSound.charger,
+        GameSound.ballTaken,
         GameSound.door,
       ]);
     });
 
     test('fade with distance', () async {
       await unlock();
-      const type = GameEventType.enemyAlerted;
+      const type = GameEventType.suspicionRaised;
       final near = loudnessOf(type);
       final far = loudnessOf(type, distance: 6);
       final farther = loudnessOf(type, distance: 18);
@@ -163,22 +151,22 @@ void main() {
       expect(farther, inExclusiveRange(0.05, far));
     });
 
-    test('automatic fire varies, and never exceeds the volume', () async {
+    test('footsteps vary, and never exceed the volume', () async {
       await unlock();
-      final shots = [
-        for (var i = 0; i < 20; i++) loudnessOf(GameEventType.shotFired),
+      final steps = [
+        for (var i = 0; i < 20; i++) loudnessOf(GameEventType.footstep),
       ];
-      expect(shots.toSet().length, greaterThan(10));
-      expect(shots, everyElement(inInclusiveRange(0.8 * 0.7, 0.8)));
+      expect(steps.toSet().length, greaterThan(10));
+      expect(steps, everyElement(inInclusiveRange(0.8 * 0.7, 0.8)));
     });
 
     test('the end of a level is heard while the game stands still', () async {
       await unlock();
       audio
         ..setPaused(paused: true)
-        ..onEvent(_event(GameEventType.playerHurt))
-        ..play(GameSound.gameOver);
-      expect(player.playedSounds, [GameSound.playerHurt, GameSound.gameOver]);
+        ..onEvent(_event(GameEventType.suspicionRaised))
+        ..play(GameSound.caught);
+      expect(player.playedSounds, [GameSound.suspicion, GameSound.caught]);
     });
   });
 

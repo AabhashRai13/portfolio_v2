@@ -7,18 +7,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/high_score_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/game_hud.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/briefing_overlay.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/caught_overlay.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/controls_overlay.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/game_over_overlay.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/high_scores_overlay.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/level_complete_overlay.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/main_menu_overlay.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/mission_complete_overlay.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/pause_overlay.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/settings_overlay.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
@@ -108,7 +107,6 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
 
   static NeonProtocolController _createController() => NeonProtocolController(
     settingsRepository: getIt<GameSettingsRepository>(),
-    highScoreRepository: getIt<HighScoreRepository>(),
   );
 
   Widget _menu(GameScreen screen) => switch (screen) {
@@ -118,11 +116,11 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
       isTouched: _isTouched.value,
     ),
     GameScreen.settings => SettingsOverlay(controller: _controller),
-    GameScreen.highScores => HighScoresOverlay(controller: _controller),
+    GameScreen.briefing => BriefingOverlay(controller: _controller),
     GameScreen.paused => PauseOverlay(controller: _controller),
-    GameScreen.gameOver => GameOverOverlay(controller: _controller),
+    GameScreen.caught => CaughtOverlay(controller: _controller),
     GameScreen.levelComplete ||
-    GameScreen.campaignComplete => MissionCompleteOverlay(
+    GameScreen.campaignComplete => LevelCompleteOverlay(
       controller: _controller,
     ),
     GameScreen.playing => const SizedBox.shrink(),
