@@ -14,7 +14,7 @@ class MainMenuOverlay extends StatelessWidget {
   Widget build(BuildContext context) => OverlayFrame(
     controller: controller,
     title: gameTitle,
-    titleSize: 72,
+    titleScale: 8,
     children: [
       const StoryText(
         'Three boys with a score to settle and two teachers with a list. '

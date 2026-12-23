@@ -44,10 +44,10 @@ void main() {
     expect(minimap.isExplored(11, 1), isFalse);
   });
 
-  testWidgets('it is 140 px wide, or 100 px on a narrow screen', (
+  testWidgets('it is 112 px wide, or 88 px on a narrow screen', (
     tester,
   ) async {
-    for (final (width, extent) in [(800, 140), (599, 100)]) {
+    for (final (width, extent) in [(800, 112), (599, 88)]) {
       final pixels = await view(
         tester,
         MinimapRenderer(),
@@ -74,16 +74,18 @@ void main() {
     tester,
   ) async {
     Future<int> redAtMan({required double playerAngle}) async {
+      const cellsAway = 8;
       final world = GameWorld(
-        levelOf(['#' * 24, '#1${'.' * 20}P#', '#' * 24]),
+        levelOf(['#' * 11, '#1${'.' * (cellsAway - 1)}P#', '#' * 11]),
       )..player.angle = playerAngle;
       final pixels = await view(tester, MinimapRenderer(), world: world);
-      const mapLeft = 800 - 12 - 140;
-      const cell = 140 / 24;
-      const top = 12 + (140 - 3 * cell) / 2;
+      const extent = 112;
+      const cell = extent / 18;
+      const middleX = 800 - 12 - extent / 2;
+      const middleY = 12 + extent / 2;
       return pixels.redAt(
-        (mapLeft + 1.5 * cell).round(),
-        (top + 1.5 * cell).round(),
+        (middleX - cellsAway * cell).round(),
+        middleY.round(),
       );
     }
 

@@ -20,6 +20,7 @@ const school = LevelDefinition(
     Errand(
       item: PickupType.phone,
       objective: 'Take your phone back from the staff room',
+      title: 'Get your phone',
       reply: Message(
         'Rice',
         'Got it. Eleven missed calls from Mum. One thing at a time.',
@@ -28,6 +29,7 @@ const school = LevelDefinition(
     Errand(
       item: PickupType.keys,
       objective: 'Find the gate key in the caretaker’s shed',
+      title: 'Find the gate key',
       reply: Message(
         'Rice',
         'That’s the gate key. Sorry, Mr Okafor. You’ll get it back.',
@@ -99,9 +101,9 @@ const school = LevelDefinition(
     LevelArea(
       'South corridor',
       AreaKind.hallway,
-      left: 9,
+      left: 8,
       top: 16,
-      right: 10,
+      right: 11,
       bottom: 21,
     ),
     LevelArea(
@@ -217,6 +219,22 @@ const school = LevelDefinition(
       CeilingLamp(23, 14),
       CeilingLamp(10, 17, runsNorth: true),
       CeilingLamp(10, 20, runsNorth: true),
+      CeilingLamp(2.5, 3),
+      CeilingLamp(6.5, 3),
+      CeilingLamp(2.5, 9),
+      CeilingLamp(6.5, 9),
+      CeilingLamp(13, 1.5),
+      CeilingLamp(11.5, 5),
+      CeilingLamp(14.5, 5),
+      CeilingLamp(11.5, 8),
+      CeilingLamp(14.5, 8),
+      CeilingLamp(21, 2),
+      CeilingLamp(20.5, 5.5),
+      CeilingLamp(21, 10.5),
+      CeilingLamp(4, 16.5),
+      CeilingLamp(4, 18.5),
+      CeilingLamp(15, 18.5),
+      CeilingLamp(21.5, 18.5),
     ],
   ),
 );

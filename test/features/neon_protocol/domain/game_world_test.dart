@@ -2,11 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:vector_math/vector_math.dart';
@@ -32,6 +35,69 @@ List<GameEventType> run(
 PlayerIntent interacting() => PlayerIntent()..interact = true;
 
 void main() {
+  group('what the player is told', () {
+    const rows = ['#######', '#P.k.1#', '#######'];
+
+    test('the objective has a short form where the level gives one', () {
+      const phone = Errand(
+        item: PickupType.keys,
+        objective: 'Take your keys back from the staff room',
+        title: 'Get your keys',
+        reply: Message('Rice', 'Got them.'),
+      );
+      final world = GameWorld(levelOf(rows, errands: [phone]));
+      expect(world.objectiveTitle, 'Get your keys');
+      expect(GameWorld(levelOf(rows)).objectiveTitle, 'Find the keys');
+    });
+
+    test('the place is the area that the player stands in', () {
+      final world = GameWorld(
+        const LevelDefinition(
+          name: 'Two halves',
+          briefing: '',
+          debriefing: '',
+          exit: 'door',
+          errands: [findKeys],
+          theme: LevelTheme.playground,
+          rows: rows,
+          areas: [
+            LevelArea(
+              'West end',
+              AreaKind.hallway,
+              left: 0,
+              top: 0,
+              right: 2,
+              bottom: 2,
+            ),
+          ],
+        ),
+      );
+      expect(world.location, 'West end');
+      world.player.position = Vector2(4.5, 1.5);
+      expect(world.location, isNull);
+    });
+
+    test('nobody has noticed until somebody grows suspicious', () {
+      final world = GameWorld(levelOf(rows));
+      final hunter = world.hunters.single;
+      expect(world.awareness, Awareness.unnoticed);
+      hunter.suspicion = 0.1;
+      expect(world.awareness, Awareness.suspicious);
+      hunter
+        ..suspicion = 0
+        ..enter(HunterState.searching);
+      expect(world.awareness, Awareness.suspicious);
+    });
+
+    test('the player is spotted once a hunter who sees them comes over', () {
+      final world = GameWorld(levelOf(rows));
+      world.hunters.single
+        ..seesPlayer = true
+        ..suspicion = HunterBrain.curiosity;
+      expect(world.awareness, Awareness.spotted);
+    });
+  });
+
   group('errands', () {
     test('open the way out once they are all done', () {
       final world = GameWorld(levelOf(['########', '#P..k.X#', '########']));

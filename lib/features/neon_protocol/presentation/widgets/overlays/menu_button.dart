@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 
 const double menuControlHeight = 48;
-
-const _cutCorners = BorderRadius.only(
-  topRight: Radius.circular(10),
-  bottomLeft: Radius.circular(10),
-);
 
 class MenuButton extends StatelessWidget {
   const MenuButton(
@@ -33,16 +28,15 @@ class MenuButton extends StatelessWidget {
     child: MenuPressable(
       onPressed: onPressed,
       builder: ({required isHovered, required isFocused}) => DecoratedBox(
-        decoration: ShapeDecoration(
+        decoration: BoxDecoration(
           color: isPrimary
               ? (isHovered ? _primaryHovered : GamePalette.pencil)
               : (isHovered || isFocused
                     ? GamePalette.slateLight
                     : GamePalette.slate),
-          shape: BeveledRectangleBorder(
-            side: isFocused ? menuFocusEdge : BorderSide.none,
-            borderRadius: _cutCorners,
-          ),
+          border: isFocused
+              ? const Border.fromBorderSide(menuFocusEdge)
+              : const Border(bottom: _shadeUnderneath),
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: menuControlHeight),
@@ -54,9 +48,8 @@ class MenuButton extends StatelessWidget {
               heightFactor: 1,
               child: Text(
                 label,
-                style: SiteText.tagline(
+                style: GameText.pixel(
                   isPrimary ? GamePalette.ink : GamePalette.chalk,
-                  size: 21,
                 ),
               ),
             ),
@@ -66,6 +59,11 @@ class MenuButton extends StatelessWidget {
     ),
   );
 }
+
+const BorderSide _shadeUnderneath = BorderSide(
+  color: GamePalette.ink,
+  width: 2,
+);
 
 const BorderSide menuFocusEdge = BorderSide(
   color: GamePalette.chalk,

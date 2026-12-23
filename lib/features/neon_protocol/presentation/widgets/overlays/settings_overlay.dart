@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
 
@@ -68,7 +68,7 @@ class SettingsOverlay extends StatelessWidget {
   );
 }
 
-final TextStyle _labelStyle = SiteText.tagline(GamePalette.chalk, size: 18);
+final TextStyle _labelStyle = GameText.pixel(GamePalette.chalk);
 
 class _SettingSlider extends StatelessWidget {
   const _SettingSlider({
@@ -91,9 +91,9 @@ class _SettingSlider extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          spacing: 8,
           children: [
-            Text(label, style: _labelStyle),
+            Expanded(child: Text(label, style: _labelStyle)),
             ExcludeSemantics(child: Text(describe(value), style: _labelStyle)),
           ],
         ),
@@ -205,9 +205,8 @@ class _GraphicsChoice extends StatelessWidget {
           ),
           child: Text(
             _name(quality),
-            style: SiteText.tagline(
+            style: GameText.pixel(
               isChosen ? GamePalette.ink : GamePalette.chalk,
-              size: 17,
             ),
           ),
         ),

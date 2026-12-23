@@ -27,7 +27,8 @@ class TouchControls extends StatelessWidget {
   static const double buttonSize = GameCornerButton.size;
   static const double _gap = 10;
 
-  static const double pauseLeft = GameCornerButton.reach + _gap;
+  /// The page's own button is away while the game is played.
+  static const double pauseLeft = margin;
 
   final NeonProtocolController controller;
   final GameInput input;
@@ -39,13 +40,10 @@ class TouchControls extends StatelessWidget {
       children: [
         Align(
           alignment: Alignment.topLeft,
-          child: Padding(
-            padding: const EdgeInsets.only(left: pauseLeft - margin),
-            child: _TouchButton(
-              label: 'Pause',
-              icon: TouchIcons.pause,
-              onPress: (_) => controller.pause(),
-            ),
+          child: _TouchButton(
+            label: 'Pause',
+            icon: TouchIcons.pause,
+            onPress: (_) => controller.pause(),
           ),
         ),
         Align(

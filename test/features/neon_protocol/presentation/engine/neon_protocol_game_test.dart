@@ -205,7 +205,7 @@ void main() {
     game.update(frame);
     var changes = 0;
     game.controller.hud.addListener(() => changes++);
-    game.controller.intent.creep = true;
+    game.controller.intent.forward = 1;
     game.update(0);
     expect(changes, 0);
     game.update(frame);

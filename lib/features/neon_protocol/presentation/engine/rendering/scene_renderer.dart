@@ -213,8 +213,8 @@ class SceneRenderer {
   /// How much of the ground shows. Its light is laid over it afterwards, in
   /// these same colours, so a darkened floor must not be darkened twice.
   int _groundFade(double visibility, {required bool isRoofed}) {
-    if (!isRoofed || !_roofedFloorDarkens)
-      return packColor(visibility, 1, 1, 1);
+    final fadesIntoHaze = !isRoofed || !_roofedFloorDarkens;
+    if (fadesIntoHaze) return packColor(visibility, 1, 1, 1);
     final brightness = visibility + (1 - visibility) * _brightnessInHaze;
     return packColor(1, brightness, brightness, brightness);
   }

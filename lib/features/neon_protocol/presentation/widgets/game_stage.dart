@@ -5,7 +5,8 @@ import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_loader.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 
-/// The game on a dark panel, with a button of the page's in its corner.
+/// The game on a dark panel, with a button of the page's in its corner
+/// whenever a menu is up. While a level is played the view is the game's own.
 ///
 /// Pages stay alive under the ones opened over them, so several stages can
 /// exist. The one shown last takes the game from the others.
@@ -30,6 +31,8 @@ class GameStage extends StatefulWidget {
 class _GameStageState extends State<GameStage> {
   static _GameStageState? _holder;
 
+  final ValueNotifier<bool> _isPlaying = ValueNotifier(false);
+
   bool get _hasGame => _holder == this;
 
   @override
@@ -42,6 +45,7 @@ class _GameStageState extends State<GameStage> {
 
   @override
   void dispose() {
+    _isPlaying.dispose();
     if (_hasGame) _holder = null;
     super.dispose();
   }
@@ -64,13 +68,19 @@ class _GameStageState extends State<GameStage> {
         fit: StackFit.expand,
         children: [
           if (_hasGame)
-            widget.gameBuilder?.call(context) ?? const NeonProtocolLoader()
+            widget.gameBuilder?.call(context) ??
+                NeonProtocolLoader(isPlaying: _isPlaying)
           else
             const SizedBox.shrink(),
           Positioned(
             left: GameCornerButton.margin,
             top: GameCornerButton.margin,
-            child: widget.cornerButton,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _isPlaying,
+              builder: (context, isPlaying, button) =>
+                  Offstage(offstage: isPlaying, child: button),
+              child: widget.cornerButton,
+            ),
           ),
         ],
       ),

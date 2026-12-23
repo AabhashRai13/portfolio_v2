@@ -17,10 +17,14 @@ class Errand {
     required this.item,
     required this.objective,
     required this.reply,
+    this.title,
   });
 
   final PickupType item;
   final String objective;
+
+  /// The objective in a few words, where there is no room for all of it.
+  final String? title;
 
   /// Shown once the item is taken.
   final Message reply;

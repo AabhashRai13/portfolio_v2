@@ -8,10 +8,18 @@ import 'package:universal_html/html.dart' as html;
 /// Downloads the game the first time it is shown, so visitors who never play
 /// do not pay for it.
 class NeonProtocolLoader extends StatefulWidget {
-  const NeonProtocolLoader({this.load, this.builder, super.key});
+  const NeonProtocolLoader({
+    this.load,
+    this.builder,
+    this.isPlaying,
+    super.key,
+  });
 
   final Future<void> Function()? load;
   final WidgetBuilder? builder;
+
+  /// Passed on to the game, which says whether a level is being played.
+  final ValueNotifier<bool>? isPlaying;
 
   @override
   State<NeonProtocolLoader> createState() => _NeonProtocolLoaderState();
@@ -44,7 +52,8 @@ class _NeonProtocolLoaderState extends State<NeonProtocolLoader> {
       if (download.connectionState != ConnectionState.done) {
         return const _LoadProgress();
       }
-      return widget.builder?.call(context) ?? game.NeonProtocolGameView();
+      return widget.builder?.call(context) ??
+          game.NeonProtocolGameView(isPlaying: widget.isPlaying);
     },
   );
 }
