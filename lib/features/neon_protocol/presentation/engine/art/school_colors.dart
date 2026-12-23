@@ -152,7 +152,7 @@ abstract final class SchoolColors {
   static const parquet = Color(0xFFB98850);
   static const parquetLight = Color(0xFFCB9C62);
   static const parquetDark = Color(0xFFA0723F);
-  static const parquetGap = Color(0xFF6E4B28);
+  static const parquetGap = Color(0xFF8C6539);
   static const carpetRed = Color(0xFF8C4038);
   static const carpetRedDark = Color(0xFF75322D);
   static const carpetGold = Color(0xFFC79A4A);
