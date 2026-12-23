@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/ground_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/ceiling_lamp_renderer.dart';
@@ -39,8 +40,10 @@ class SceneRenderer {
   final _WallColumns _nearWalls = _WallColumns();
   final _WallColumns _farWalls = _WallColumns();
   final _Rows _ceiling = _Rows();
-  final _Rows _roofedGround = _Rows();
-  final _Rows _openGround = _Rows();
+
+  /// The rows of each kind of ground that the level has, apart under a roof
+  /// and in the open.
+  final Map<_Surface, _Rows> _ground = {};
   final Paint _hazePaint = Paint();
   final RayHit _hit = RayHit();
 
@@ -49,6 +52,8 @@ class SceneRenderer {
   FloorLight? _floorLight;
   late LevelTheme _theme;
   late Daylight _daylight;
+  late List<_Surface> _surfaces;
+  late _Surface _edgeSurface;
   late DistanceFog _fog;
   late Color _haze;
 
@@ -94,26 +99,39 @@ class SceneRenderer {
     _haze = GamePalette.haze(theme);
     _floorLight?.dispose();
     _floorLight = FloorLight.of(grid, _daylight, dressing);
+    _surfaces = [
+      for (var y = 0; y < grid.height; y++)
+        for (var x = 0; x < grid.width; x++)
+          (
+            ground: GroundKind.of(
+              theme,
+              dressing.areaAt(x, y),
+              isRoofed: grid.isRoofed(x, y),
+            ),
+            isRoofed: grid.isRoofed(x, y),
+          ),
+    ];
+    _edgeSurface = (
+      ground: GroundKind.of(theme, null, isRoofed: false),
+      isRoofed: false,
+    );
   }
 
   /// The ground at its full brightness, then the light that lies on it.
   void _drawGround(Canvas canvas) {
     final light = _floorLight!.paint;
-    _openGround
-      ..draw(
-        canvas,
-        ({required isShrunk}) => _art.ground(_theme, isShrunk: isShrunk),
-        stay: true,
-      )
-      ..draw(canvas, ({required isShrunk}) => light);
-    _roofedGround
-      ..draw(
-        canvas,
-        _art.floor,
-        colorBlend: _roofedFloorDarkens ? BlendMode.src : BlendMode.modulate,
-        stay: true,
-      )
-      ..draw(canvas, ({required isShrunk}) => light);
+    for (final MapEntry(key: surface, value: rows) in _ground.entries) {
+      final darkens = surface.isRoofed && _roofedFloorDarkens;
+      rows
+        ..draw(
+          canvas,
+          ({required isShrunk}) =>
+              _art.ground(surface.ground, isShrunk: isShrunk),
+          colorBlend: darkens ? BlendMode.src : BlendMode.modulate,
+          stay: true,
+        )
+        ..draw(canvas, ({required isShrunk}) => light);
+    }
   }
 
   /// The open ground thins out into the haze behind it. A floor under a roof
@@ -147,13 +165,13 @@ class SceneRenderer {
     }
   }
 
-  /// A segment that a roof ends in is cut into finer pieces, so that the
-  /// roof's edge stays where the walls are.
+  /// A segment in which the roof ends or the ground changes is cut into finer
+  /// pieces, so that the edge stays where the walls are.
   void _addRow(_Row row) {
     for (var segment = 0; segment < _rowSegments; segment++) {
       final from = segment / _rowSegments;
       final to = (segment + 1) / _rowSegments;
-      if (_hasOneRoof(row, from, to)) {
+      if (_hasOneSurface(row, from, to)) {
         _addStretch(row, from, to);
         continue;
       }
@@ -167,24 +185,27 @@ class SceneRenderer {
     }
   }
 
-  bool _hasOneRoof(_Row row, double from, double to) {
-    final isRoofed = _isRoofedAt(row, from);
-    return _isRoofedAt(row, (from + to) / 2) == isRoofed &&
-        _isRoofedAt(row, to) == isRoofed;
+  bool _hasOneSurface(_Row row, double from, double to) {
+    final surface = _surfaceAt(row, from);
+    return _surfaceAt(row, (from + to) / 2) == surface &&
+        _surfaceAt(row, to) == surface;
   }
 
-  bool _isRoofedAt(_Row row, double along) =>
-      _grid!.isRoofed(row.xAt(along).floor(), row.yAt(along).floor());
+  _Surface _surfaceAt(_Row row, double along) {
+    final (x, y) = (row.xAt(along).floor(), row.yAt(along).floor());
+    final grid = _grid!;
+    final isOnMap = x >= 0 && y >= 0 && x < grid.width && y < grid.height;
+    return isOnMap ? _surfaces[y * grid.width + x] : _edgeSurface;
+  }
 
   /// The part of a row between two points [from] its left end [to] its right
   /// one, each from 0 to 1. Only ceilings hang overhead, and only where there
   /// is a roof.
   void _addStretch(_Row row, double from, double to) {
-    final isRoofed = _isRoofedAt(row, (from + to) / 2);
+    final surface = _surfaceAt(row, (from + to) / 2);
+    final isRoofed = surface.isRoofed;
     if (row.isOverhead && !isRoofed) return;
-    final rows = row.isOverhead
-        ? _ceiling
-        : (isRoofed ? _roofedGround : _openGround);
+    final rows = row.isOverhead ? _ceiling : _ground[surface] ??= _Rows();
     final batch = row.isShrunk ? rows.far : rows.near;
     if (batch.isFull) return;
     final (fromX, fromY) = (row.xAt(from), row.yAt(from));
@@ -275,7 +296,8 @@ class SceneRenderer {
         right,
         camera.horizon + halfHeight,
       ),
-      u: _textureOf(face).atlasU(_alongAsSeen(dirX, dirY)),
+      texture: _textureOf(face),
+      along: _alongAsSeen(dirX, dirY),
       light: face.isUnderRoof
           ? _daylight.colorAt(
               camera.x + dirX * distance,
@@ -311,6 +333,9 @@ class SceneRenderer {
     return isMirrored ? 1 - _hit.textureU : _hit.textureU;
   }
 }
+
+/// What a cell has underfoot and whether it has a roof overhead.
+typedef _Surface = ({GroundKind ground, bool isRoofed});
 
 /// The side of a wall that a ray struck, told by the cell in front of it.
 class _WallFace {
@@ -433,12 +458,15 @@ class _WallColumns {
 
   void add(
     Rect area, {
-    required double u,
+    required WallTexture texture,
+    required double along,
     required int light,
     required int haze,
   }) {
-    _addTo(_lit, area, u, light);
-    _addTo(_hazy, area, u, haze);
+    final u = texture.atlasU(along);
+    final top = texture.atlasTop;
+    _addTo(_lit, area, u, top, light);
+    _addTo(_hazy, area, u, top, haze);
   }
 
   void draw(Canvas canvas, Paint walls) {
@@ -446,16 +474,21 @@ class _WallColumns {
     _hazy.draw(canvas, walls, colorBlend: BlendMode.dstIn);
   }
 
-  static void _addTo(QuadBatch batch, Rect area, double u, int color) =>
-      batch.add(
-        area.left,
-        area.top,
-        area.right,
-        area.bottom,
-        u0: u,
-        v0: 0,
-        u1: u,
-        v1: textureSize,
-        color: color,
-      );
+  static void _addTo(
+    QuadBatch batch,
+    Rect area,
+    double u,
+    double top,
+    int color,
+  ) => batch.add(
+    area.left,
+    area.top,
+    area.right,
+    area.bottom,
+    u0: u,
+    v0: top,
+    u1: u,
+    v1: top + textureSize,
+    color: color,
+  );
 }

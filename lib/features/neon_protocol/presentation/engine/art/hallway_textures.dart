@@ -4,22 +4,47 @@ import 'dart:ui';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/pixel_painter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 
-/// The walls of the corridors: cream over teal, and what hangs on them. Every
-/// texture is 64 pixels square.
+/// The walls of the corridors, cream over teal, and what hangs on a wall in
+/// any room. Every texture is 64 pixels square, and whatever hangs is painted
+/// over a wall that is already there.
 
 const double _railTop = 36;
 const double _skirtingTop = 58;
 
-void paintHallWall(PixelPainter pixels) {
+void paintHallWall(PixelPainter pixels) => paintTwoToneWall(
+  pixels,
+  upper: SchoolColors.hallCream,
+  upperLight: SchoolColors.hallCreamLight,
+  upperShade: SchoolColors.hallCreamShade,
+  lower: SchoolColors.hallTeal,
+  lowerLight: SchoolColors.hallTealLight,
+  lowerShade: SchoolColors.hallTealShade,
+  rail: SchoolColors.hallRail,
+  railLight: SchoolColors.hallRailLight,
+);
+
+/// Paint above a rail and a tougher colour below it, scuffed where bags and
+/// shoes have caught it.
+void paintTwoToneWall(
+  PixelPainter pixels, {
+  required Color upper,
+  required Color upperLight,
+  required Color upperShade,
+  required Color lower,
+  required Color lowerLight,
+  required Color lowerShade,
+  required Color rail,
+  required Color railLight,
+}) {
   pixels
-    ..box(0, 0, 64, _railTop, SchoolColors.hallCream)
-    ..box(0, 0, 64, 2, SchoolColors.hallCreamShade)
-    ..box(0, 2, 64, 1, SchoolColors.hallCreamLight)
-    ..fade(0, 39, 64, 19, SchoolColors.hallTealLight, SchoolColors.hallTeal)
+    ..box(0, 0, 64, _railTop, upper)
+    ..box(0, 0, 64, 2, upperShade)
+    ..box(0, 2, 64, 1, upperLight)
+    ..fade(0, 39, 64, 19, lowerLight, lower)
     ..speckle(seed: 5, marks: 46, strength: 0.05)
-    ..box(0, _railTop, 64, 3, SchoolColors.hallRail)
-    ..box(0, _railTop, 64, 1, SchoolColors.hallRailLight)
-    ..box(0, 39, 64, 1, SchoolColors.hallTealShade)
+    ..box(0, _railTop, 64, 3, rail)
+    ..box(0, _railTop, 64, 1, railLight)
+    ..box(0, 39, 64, 1, lowerShade)
     ..box(0, _skirtingTop, 64, 6, SchoolColors.hallSkirting)
     ..box(0, _skirtingTop, 64, 1, SchoolColors.hallSkirtingLight);
   for (final (x, y, length) in const [
@@ -28,12 +53,11 @@ void paintHallWall(PixelPainter pixels) {
     (51.0, 50.0, 4.0),
     (22.0, 47.0, 3.0),
   ]) {
-    pixels.box(x, y, length, 1, SchoolColors.hallTealShade);
+    pixels.box(x, y, length, 1, lowerShade);
   }
 }
 
-void paintHallRadiator(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintRadiator(PixelPainter pixels) {
   pixels
     ..box(12, 36, 42, 23, SchoolColors.shadow.withValues(alpha: 0.28))
     ..box(10, 35, 42, 22, SchoolColors.enamelGap);
@@ -53,8 +77,7 @@ void paintHallRadiator(PixelPainter pixels) {
     ..box(55, 55, 2, 7, SchoolColors.metalDark);
 }
 
-void paintHallClock(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintClock(PixelPainter pixels) {
   pixels
     ..disc(25, 16, 10, SchoolColors.shadow.withValues(alpha: 0.2))
     ..disc(24, 15, 10, SchoolColors.plastic)
@@ -111,8 +134,7 @@ void _paintPoster(
   }
 }
 
-void paintHallCupPoster(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintCupPoster(PixelPainter pixels) {
   _paintPoster(
     pixels,
     left: 7,
@@ -129,8 +151,7 @@ void paintHallCupPoster(PixelPainter pixels) {
     ..centredText(32, 26, 'V ST ALDRICS', SchoolColors.paper);
 }
 
-void paintHallSportsPoster(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintSportsPoster(PixelPainter pixels) {
   _paintPoster(
     pixels,
     left: 9,
@@ -173,8 +194,7 @@ void _paintSignature(PixelPainter pixels, double left, double y) {
 }
 
 /// Mr Stroud's rules.
-void paintHallRules(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintRules(PixelPainter pixels) {
   _paintPoster(
     pixels,
     left: 13,
@@ -197,8 +217,7 @@ void paintHallRules(PixelPainter pixels) {
 }
 
 /// Where Mr Stroud keeps what he takes.
-void paintHallConfiscated(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintConfiscated(PixelPainter pixels) {
   _paintPoster(
     pixels,
     left: 9,
@@ -221,8 +240,7 @@ void paintHallConfiscated(PixelPainter pixels) {
 }
 
 /// Dr Grimsby, who watches the corridor even when he is not in it.
-void paintHallPortrait(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintPortrait(PixelPainter pixels) {
   pixels
     ..box(18, 1, 30, 29, SchoolColors.shadow.withValues(alpha: 0.25))
     ..box(17, 0, 30, 29, SchoolColors.brassShade)
@@ -268,8 +286,7 @@ void _paintGrimsby(PixelPainter pixels) => pixels
   ..box(35, 16, 2, 1, SchoolColors.hairGrey);
 
 /// The cabinet has a gap where the schools cup should stand.
-void paintHallTrophies(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintTrophies(PixelPainter pixels) {
   pixels
     ..box(5, 5, 54, 30, SchoolColors.woodShade)
     ..box(5, 5, 54, 1, SchoolColors.woodLight)
@@ -329,8 +346,7 @@ void _paintShield(PixelPainter pixels, double left, double top) => pixels
   ..box(left + 1, top + 1, 6, 4, SchoolColors.wood)
   ..box(left + 2, top + 2, 4, 2, SchoolColors.metalLight);
 
-void paintHallNoticeboard(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintNoticeboard(PixelPainter pixels) {
   pixels
     ..box(5, 5, 55, 30, SchoolColors.shadow.withValues(alpha: 0.22))
     ..box(4, 4, 56, 30, SchoolColors.woodShade)
@@ -386,7 +402,7 @@ void paintHallNoticeboard(PixelPainter pixels) {
 }
 
 /// A brick pier, standing a little proud of the painted wall.
-void paintHallPillar(PixelPainter pixels) {
+void paintBrickPillar(PixelPainter pixels) {
   final random = math.Random(31);
   const bricks = [
     SchoolColors.brick,
@@ -413,8 +429,7 @@ void paintHallPillar(PixelPainter pixels) {
     ..box(61, 0, 3, 64, SchoolColors.shadow.withValues(alpha: 0.3));
 }
 
-void paintHallFirePoint(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintFirePoint(PixelPainter pixels) {
   _paintBell(pixels, 22, 13);
   pixels
     ..box(34, 7, 21, 9, SchoolColors.playRed)
@@ -436,8 +451,7 @@ void paintHallFirePoint(PixelPainter pixels) {
 }
 
 /// The glass matches the panes that the floor's light is cut to.
-void paintHallWindow(PixelPainter pixels) {
-  paintHallWall(pixels);
+void paintSunnyWindow(PixelPainter pixels) {
   pixels
     ..box(5, 8, 54, 36, SchoolColors.windowFrameShade)
     ..fade(7, 10, 50, 32, SchoolColors.sunGlare, SchoolColors.sunHaze)
@@ -463,7 +477,7 @@ void paintHallWindow(PixelPainter pixels) {
   }
   pixels
     ..box(3, 44, 58, 3, SchoolColors.windowFrame)
-    ..box(3, 47, 58, 1, SchoolColors.hallTealShade)
+    ..box(3, 47, 58, 1, SchoolColors.shadow.withValues(alpha: 0.3))
     ..box(51, 28, 2, 4, SchoolColors.metalDark);
 }
 

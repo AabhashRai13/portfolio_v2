@@ -34,9 +34,8 @@ class LevelSprites {
   static const double _signFoot = 0.52;
   static const double _thinnestTurn = 0.16;
 
-  /// A prop's frame is one cell wide and tall.
-  static const double _propSize = 1;
-  static const double _propDepthSlack = 0.45;
+  static final double _propWidth = propFrameSize.width / propPixelsPerCell;
+  static final double _propHeight = propFrameSize.height / propPixelsPerCell;
 
   static const double _alarmSize = 0.17;
   static const double _alarmFoot = 0.95;
@@ -178,9 +177,9 @@ class LevelSprites {
       sprite.frame,
       prop.x,
       prop.y,
-      width: _propSize,
-      height: _propSize,
-      isProp: true,
+      width: _propWidth,
+      height: _propHeight,
+      depthSlack: sprite.depthSlack,
     );
   }
 
@@ -233,15 +232,15 @@ class LevelSprites {
     bool isMirrored = false,
     double glow = 0,
     bool isLit = false,
-    bool isProp = false,
+    double? depthSlack,
     HunterProfile? hunter,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
     _nextBillboard(x, y)
       ..hunter = hunter
-      ..isProp = isProp
-      ..depthSlack = isProp ? _propDepthSlack : 0
+      ..isProp = depthSlack != null
+      ..depthSlack = depthSlack ?? 0
       ..frame = frame
       ..depth = depth
       ..isMirrored = isMirrored

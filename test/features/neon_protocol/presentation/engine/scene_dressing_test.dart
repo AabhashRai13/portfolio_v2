@@ -47,6 +47,25 @@ void main() {
     },
   );
 
+  test('a tree stands in the middle of the wall that it grows from', () {
+    const fenced = LevelDefinition(
+      name: 'Fenced',
+      briefing: '',
+      debriefing: '',
+      exit: 'gate',
+      errands: [findKeys],
+      theme: LevelTheme.frontYard,
+      rows: ['FFF', 'FPF', 'FFF'],
+      dressing: LevelDressing(rows: ['.T.', '...', '...']),
+    );
+    final tree = SceneDressing.of(
+      fenced,
+      LevelGrid.parse(fenced.rows),
+    ).props.single;
+    expect(tree.kind, PropKind.tree);
+    expect((tree.x, tree.y), (1.5, 0.5));
+  });
+
   test('a prop stands against the wall beside its cell', () {
     final bench = SceneDressing.of(_dressed, grid).props.single;
     expect(bench.x, 2.5);
@@ -95,16 +114,54 @@ void main() {
       );
     });
 
-    test('elsewhere keeps its own look, whatever hangs in the corridor', () {
+    test('shows a decoration only in a room where such a thing hangs', () {
       expect(
         textureOf(
           TileType.paintedWall,
           facing: AreaKind.classroom,
           decor: WallDecor.portrait,
         ),
-        WallTexture.paint,
+        WallTexture.classWall,
       );
+      expect(
+        textureOf(
+          TileType.paintedWall,
+          facing: AreaKind.office,
+          decor: WallDecor.portrait,
+        ),
+        WallTexture.officePortrait,
+      );
+    });
+
+    test('outside every area keeps the plain look', () {
       expect(textureOf(TileType.paintedWall), WallTexture.paint);
+      expect(
+        textureOf(TileType.bookcase, facing: AreaKind.playground),
+        WallTexture.bookcase,
+      );
+    });
+
+    test('of shelves holds what its room keeps on them', () {
+      expect(
+        textureOf(TileType.bookcase, facing: AreaKind.library),
+        isIn([
+          WallTexture.fictionShelves,
+          WallTexture.historyShelves,
+          WallTexture.scienceShelves,
+        ]),
+      );
+      expect(
+        textureOf(TileType.bookcase, facing: AreaKind.office),
+        WallTexture.officeBookcase,
+      );
+      expect(
+        textureOf(
+          TileType.shed,
+          facing: AreaKind.shed,
+          decor: WallDecor.shedKeys,
+        ),
+        WallTexture.shedKeys,
+      );
     });
 
     test('a door carries the plate that names its room', () {

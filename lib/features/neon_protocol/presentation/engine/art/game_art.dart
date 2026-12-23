@@ -24,7 +24,7 @@ final Size _spriteAtlasSize = Size(
 class GameArt {
   GameArt._({
     required _Texture walls,
-    required Map<LevelTheme, _Texture> grounds,
+    required Map<GroundKind, _Texture> grounds,
     required _Texture ceiling,
     required Map<LevelTheme, _Texture> skies,
     required _Texture sprites,
@@ -37,8 +37,8 @@ class GameArt {
        _farWalls = walls.smoothed(),
        _grounds = grounds,
        _farGrounds = {
-         for (final MapEntry(key: theme, value: ground) in grounds.entries)
-           theme: ground.smoothed(),
+         for (final MapEntry(key: kind, value: ground) in grounds.entries)
+           kind: ground.smoothed(),
        },
        _ceiling = ceiling,
        _farCeiling = ceiling.smoothed(),
@@ -72,9 +72,9 @@ class GameArt {
         tileModeDown: TileMode.clamp,
       ),
       grounds: {
-        for (final theme in LevelTheme.values)
-          theme: await _Texture.of(
-            paintGround(theme),
+        for (final kind in GroundKind.values)
+          kind: await _Texture.of(
+            paintGround(kind),
             const Size.square(groundSize),
           ),
       },
@@ -130,8 +130,8 @@ class GameArt {
 
   final _Texture _walls;
   final _Texture _farWalls;
-  final Map<LevelTheme, _Texture> _grounds;
-  final Map<LevelTheme, _Texture> _farGrounds;
+  final Map<GroundKind, _Texture> _grounds;
+  final Map<GroundKind, _Texture> _farGrounds;
   final _Texture _ceiling;
   final _Texture _farCeiling;
   final Map<LevelTheme, _Texture> _skies;
@@ -153,12 +153,8 @@ class GameArt {
   Paint props({required bool isShrunk}) =>
       (isShrunk ? _farProps : _props).paint;
 
-  Paint ground(LevelTheme theme, {required bool isShrunk}) =>
-      (isShrunk ? _farGrounds : _grounds)[theme]!.paint;
-
-  /// The ground under a roof.
-  Paint floor({required bool isShrunk}) =>
-      ground(LevelTheme.corridors, isShrunk: isShrunk);
+  Paint ground(GroundKind kind, {required bool isShrunk}) =>
+      (isShrunk ? _farGrounds : _grounds)[kind]!.paint;
   Paint ceiling({required bool isShrunk}) =>
       (isShrunk ? _farCeiling : _ceiling).paint;
 

@@ -5,8 +5,10 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.d
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/furniture_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hallway_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/pixel_painter.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/room_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 
 /// Width and height of one wall texture, which covers one cell.
@@ -45,20 +47,67 @@ enum WallTexture {
   frontDoor(_paintFrontDoor),
   gate(_paintGate),
   hallWall(paintHallWall),
-  hallWindow(paintHallWindow),
-  hallRadiator(paintHallRadiator),
-  hallClock(paintHallClock),
-  hallCupPoster(paintHallCupPoster),
-  hallSportsPoster(paintHallSportsPoster),
-  hallRules(paintHallRules),
-  hallConfiscated(paintHallConfiscated),
-  hallPortrait(paintHallPortrait),
-  hallTrophies(paintHallTrophies),
-  hallNoticeboard(paintHallNoticeboard),
-  hallPillar(paintHallPillar),
-  hallFirePoint(paintHallFirePoint);
+  hallWindow(paintHallWall, paintSunnyWindow),
+  hallRadiator(paintHallWall, paintRadiator),
+  hallClock(paintHallWall, paintClock),
+  hallCupPoster(paintHallWall, paintCupPoster),
+  hallSportsPoster(paintHallWall, paintSportsPoster),
+  hallRules(paintHallWall, paintRules),
+  hallConfiscated(paintHallWall, paintConfiscated),
+  hallPortrait(paintHallWall, paintPortrait),
+  hallTrophies(paintHallWall, paintTrophies),
+  hallNoticeboard(paintHallWall, paintNoticeboard),
+  hallPillar(paintBrickPillar),
+  hallFirePoint(paintHallWall, paintFirePoint),
+  brickDrain(_paintBrick, paintDrainpipe),
+  libraryWall(paintLibraryWall),
+  libraryWindow(paintLibraryWall, paintSunnyWindow),
+  libraryRadiator(paintLibraryWall, paintRadiator),
+  libraryClock(paintLibraryWall, paintClock),
+  libraryQuiet(paintLibraryWall, paintQuietSign),
+  libraryPoster(paintLibraryWall, paintReadPoster),
+  libraryNoticeboard(paintLibraryWall, paintNoticeboard),
+  fictionShelves(paintFictionShelves),
+  historyShelves(paintHistoryShelves),
+  scienceShelves(paintScienceShelves),
+  staffWall(paintStaffWall),
+  staffWindow(paintStaffWall, paintSunnyWindow),
+  staffRadiator(paintStaffWall, paintRadiator),
+  staffClock(paintStaffWall, paintClock),
+  staffNoticeboard(paintStaffWall, paintNoticeboard),
+  staffPigeonholes(paintStaffWall, paintPigeonholes),
+  staffConfiscated(paintStaffWall, paintConfiscatedShelf),
+  staffCoats(paintStaffWall, paintCoatPegs),
+  staffDesk(paintDeskScreen, paintStaffDesk),
+  staffDeskTurned(paintDeskScreen, paintStaffDeskTurned),
+  assemblyWall(paintAssemblyWall),
+  assemblyWindow(paintAssemblyWall, paintSunnyWindow),
+  assemblyRadiator(paintAssemblyWall, paintRadiator),
+  assemblyClock(paintAssemblyWall, paintClock),
+  assemblyHonours(paintAssemblyWall, paintHonoursBoard),
+  classWall(paintClassWall),
+  classWindow(paintClassWall, paintSunnyWindow),
+  classRadiator(paintClassWall, paintRadiator),
+  classClock(paintClassWall, paintClock),
+  classBlackboard(paintClassWall, paintBlackboard),
+  classMap(paintClassWall, paintWorldMap),
+  classTables(paintClassWall, paintTimesTable),
+  classCoats(paintClassWall, paintCoatPegs),
+  classNoticeboard(paintClassWall, paintNoticeboard),
+  classCupboard(paintClassWall, paintClassCupboard),
+  officeWall(paintOfficeWall),
+  officeWindow(paintOfficeWall, paintSunnyWindow),
+  officeRadiator(paintOfficeWall, paintRadiator),
+  officeClock(paintOfficeWall, paintClock),
+  officePortrait(paintOfficeWall, paintPortrait),
+  officeCertificates(paintOfficeWall, paintCertificates),
+  officeBookcase(paintOfficeBookcase),
+  shedInside(paintShedInside),
+  shedShelves(paintShedShelves),
+  shedTools(paintShedTools),
+  shedKeys(paintShedKeys);
 
-  const WallTexture(this._paint);
+  const WallTexture(this._paint, [this._hung]);
 
   /// Neighbouring cells differ where a wall has more than one texture, and
   /// the outer walls are plastered on the side [underRoof]. A wall that looks
@@ -72,10 +121,17 @@ enum WallTexture {
     AreaKind? facing,
     WallDecor? decor,
   }) {
-    if (facing == AreaKind.hallway) {
-      final inHallway = _inHallway(wall, decor);
-      if (inHallway != null) return inHallway;
-    }
+    final inItsRoom = switch (facing) {
+      AreaKind.hallway => _inHallway(wall, decor),
+      AreaKind.library => _inLibrary(wall, decor, x, y),
+      AreaKind.staffRoom => _inStaffRoom(wall, decor, x, y),
+      AreaKind.hall => _inAssemblyHall(wall, decor),
+      AreaKind.classroom => _inClassroom(wall, decor),
+      AreaKind.office => _inOffice(wall, decor),
+      AreaKind.shed => _inShed(wall, decor),
+      _ => null,
+    };
+    if (inItsRoom != null) return inItsRoom;
     return switch (wall) {
       TileType.paintedWall => (x * 3 + y * 5) % 7 == 0 ? noticeboard : paint,
       TileType.windowWall => underRoof ? windowInPaint : windowInBrick,
@@ -91,6 +147,7 @@ enum WallTexture {
       TileType.playhouse => playhouse,
       TileType.plinth => plinth,
       TileType.door => _doorNamed(decor),
+      TileType.brickWall when (x * 5 + y * 3) % 6 == 0 => brickDrain,
       TileType.brickWall || TileType.floor || TileType.exit => brick,
     };
   }
@@ -129,6 +186,104 @@ enum WallTexture {
         _ => null,
       };
 
+  static const List<WallTexture> _libraryShelves = [
+    fictionShelves,
+    historyShelves,
+    scienceShelves,
+  ];
+
+  static WallTexture? _inLibrary(
+    TileType wall,
+    WallDecor? decor,
+    int x,
+    int y,
+  ) => switch (wall) {
+    TileType.windowWall => libraryWindow,
+    TileType.bookcase => _libraryShelves[(x + y * 2) % _libraryShelves.length],
+    TileType.paintedWall || TileType.brickWall => switch (decor) {
+      WallDecor.radiator => libraryRadiator,
+      WallDecor.clock => libraryClock,
+      WallDecor.quietSign => libraryQuiet,
+      WallDecor.poster => libraryPoster,
+      WallDecor.noticeboard => libraryNoticeboard,
+      _ => libraryWall,
+    },
+    _ => null,
+  };
+
+  static WallTexture? _inStaffRoom(
+    TileType wall,
+    WallDecor? decor,
+    int x,
+    int y,
+  ) => switch (wall) {
+    TileType.windowWall => staffWindow,
+    TileType.bookcase => (x + y).isEven ? staffDesk : staffDeskTurned,
+    TileType.paintedWall || TileType.brickWall => switch (decor) {
+      WallDecor.radiator => staffRadiator,
+      WallDecor.clock => staffClock,
+      WallDecor.noticeboard => staffNoticeboard,
+      WallDecor.pigeonholes => staffPigeonholes,
+      WallDecor.confiscatedShelf => staffConfiscated,
+      WallDecor.coatPegs => staffCoats,
+      _ => staffWall,
+    },
+    _ => null,
+  };
+
+  static WallTexture? _inAssemblyHall(TileType wall, WallDecor? decor) =>
+      switch (wall) {
+        TileType.windowWall => assemblyWindow,
+        TileType.paintedWall || TileType.brickWall => switch (decor) {
+          WallDecor.radiator => assemblyRadiator,
+          WallDecor.clock => assemblyClock,
+          WallDecor.honoursBoard => assemblyHonours,
+          _ => assemblyWall,
+        },
+        _ => null,
+      };
+
+  static WallTexture? _inClassroom(TileType wall, WallDecor? decor) =>
+      switch (wall) {
+        TileType.windowWall => classWindow,
+        TileType.bookcase => classCupboard,
+        TileType.paintedWall || TileType.brickWall => switch (decor) {
+          WallDecor.radiator => classRadiator,
+          WallDecor.clock => classClock,
+          WallDecor.blackboard => classBlackboard,
+          WallDecor.poster => classMap,
+          WallDecor.sportsPoster => classTables,
+          WallDecor.coatPegs => classCoats,
+          WallDecor.noticeboard => classNoticeboard,
+          _ => classWall,
+        },
+        _ => null,
+      };
+
+  static WallTexture? _inOffice(TileType wall, WallDecor? decor) =>
+      switch (wall) {
+        TileType.windowWall => officeWindow,
+        TileType.bookcase => officeBookcase,
+        TileType.paintedWall || TileType.brickWall => switch (decor) {
+          WallDecor.radiator => officeRadiator,
+          WallDecor.clock => officeClock,
+          WallDecor.portrait => officePortrait,
+          WallDecor.certificates => officeCertificates,
+          _ => officeWall,
+        },
+        _ => null,
+      };
+
+  static WallTexture? _inShed(TileType wall, WallDecor? decor) =>
+      wall != TileType.shed
+      ? null
+      : switch (decor) {
+          WallDecor.shedShelves => shedShelves,
+          WallDecor.shedTools => shedTools,
+          WallDecor.shedKeys => shedKeys,
+          _ => shedInside,
+        };
+
   static WallTexture _doorNamed(WallDecor? decor) => switch (decor) {
     WallDecor.hallDoor => hallDoor,
     WallDecor.libraryDoor => libraryDoor,
@@ -141,30 +296,86 @@ enum WallTexture {
 
   final void Function(PixelPainter pixels) _paint;
 
+  /// Painted over the first, where a wall has something hanging on it.
+  final void Function(PixelPainter pixels)? _hung;
+
+  static const int _perRow = 32;
+
+  /// Each texture's first and last rows of pixels are spread into the gap
+  /// around it, so that no neighbour shows along its edges from far away.
+  static const double _gap = 8;
+  static const double _rowPitch = textureSize + _gap;
+
+  double get _left => index % _perRow * textureSize;
+
+  /// Where the top of the texture lies in the atlas.
+  double get atlasTop => _gap / 2 + index ~/ _perRow * _rowPitch;
+
   /// The atlas column showing the point [along] a wall, from 0 at its left end
   /// to 1 at its right. It never leaves the wall's own texture.
   double atlasU(double along) =>
-      index * textureSize + (along * textureSize).clamp(0.5, textureSize - 0.5);
+      _left + (along * textureSize).clamp(0.5, textureSize - 0.5);
+
+  void _paintAll(PixelPainter pixels) {
+    _paint(pixels);
+    _hung?.call(pixels);
+  }
 }
 
 final Size wallAtlasSize = Size(
-  WallTexture.values.length * textureSize,
-  textureSize,
+  WallTexture._perRow * textureSize,
+  (WallTexture.values.length / WallTexture._perRow).ceil() *
+      WallTexture._rowPitch,
 );
 
 Picture paintWallAtlas() {
   final recorder = PictureRecorder();
   final canvas = Canvas(recorder);
   for (final wall in WallTexture.values) {
-    canvas
-      ..save()
-      ..clipRect(const Rect.fromLTWH(0, 0, textureSize, textureSize));
-    wall._paint(PixelPainter(canvas));
-    canvas
-      ..restore()
-      ..translate(textureSize, 0);
+    final (left, top) = (wall._left, wall.atlasTop);
+    const spread = WallTexture._gap / 2;
+    _paintInto(
+      canvas,
+      wall,
+      Rect.fromLTWH(left, top - spread, textureSize, spread),
+      firstRow: 0,
+      rowHeight: spread,
+    );
+    _paintInto(
+      canvas,
+      wall,
+      Rect.fromLTWH(left, top, textureSize, textureSize),
+      firstRow: 0,
+      rowHeight: 1,
+    );
+    _paintInto(
+      canvas,
+      wall,
+      Rect.fromLTWH(left, top + textureSize, textureSize, spread),
+      firstRow: textureSize - 1,
+      rowHeight: spread,
+    );
   }
   return recorder.endRecording();
+}
+
+/// Paints a texture so that its [firstRow] of pixels lies at the top of
+/// [area], with every row [rowHeight] tall.
+void _paintInto(
+  Canvas canvas,
+  WallTexture wall,
+  Rect area, {
+  required double firstRow,
+  required double rowHeight,
+}) {
+  canvas
+    ..save()
+    ..clipRect(area)
+    ..translate(area.left, area.top)
+    ..scale(1, rowHeight)
+    ..translate(0, -firstRow);
+  wall._paintAll(PixelPainter(canvas));
+  canvas.restore();
 }
 
 const double _courseHeight = 4;

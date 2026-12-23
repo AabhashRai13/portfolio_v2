@@ -7,6 +7,7 @@ enum AreaKind {
   office,
   playground,
   yard,
+  lawn,
   shed,
 }
 

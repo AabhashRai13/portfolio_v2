@@ -65,9 +65,22 @@ class SpriteRenderer {
         last: last,
         spriteDepth: sprite.depth - sprite.depthSlack,
       );
-      if (runs.isEmpty) continue;
+      final risesOverWalls = sprite.isProp;
+      if (runs.isEmpty && !risesOverWalls) continue;
       if (sprite.hasBody) {
         _addRuns(_bodies, sprite, runs, columnWidth, sprite.bodyTint(fog));
+        if (risesOverWalls) {
+          _addTopsOverWalls(
+            _bodies,
+            sprite,
+            camera,
+            depth,
+            first: first,
+            last: last,
+            columnWidth: columnWidth,
+            color: sprite.bodyTint(fog),
+          );
+        }
         _bodies.draw(canvas, _artOf(sprite), colorBlend: BlendMode.dstATop);
       }
       if (sprite.glow > 0) {
@@ -85,6 +98,43 @@ class SpriteRenderer {
 
   static bool _isShrunk(Billboard sprite) =>
       sprite.height < sprite.frame.height;
+
+  /// A wall hides only what is no taller than itself, so a tree behind one
+  /// still shows above it.
+  static void _addTopsOverWalls(
+    QuadBatch batch,
+    Billboard sprite,
+    CameraView camera,
+    Float32List depth, {
+    required int first,
+    required int last,
+    required double columnWidth,
+    required int color,
+  }) {
+    final frame = sprite.frame;
+    final texelsPerPixel = frame.width / sprite.width;
+    final texelsPerRow = frame.height / sprite.height;
+    for (var column = first; column < last && !batch.isFull; column++) {
+      final isHidden = depth[column] <= sprite.depth - sprite.depthSlack;
+      if (!isHidden) continue;
+      final wallTop = camera.horizon - camera.focalLength / depth[column] / 2;
+      final bottom = math.min(wallTop, sprite.bottom);
+      if (bottom <= sprite.top) continue;
+      final left = math.max(sprite.left, column * columnWidth);
+      final right = math.min(sprite.right, (column + 1) * columnWidth);
+      batch.add(
+        left,
+        sprite.top,
+        right,
+        bottom,
+        u0: frame.left + (left - sprite.left) * texelsPerPixel,
+        v0: frame.top,
+        u1: frame.left + (right - sprite.left) * texelsPerPixel,
+        v1: frame.top + (bottom - sprite.top) * texelsPerRow,
+        color: color,
+      );
+    }
+  }
 
   static void _addRuns(
     QuadBatch batch,

@@ -61,7 +61,9 @@ class SceneDressing {
     if (_decorLetters[letter] case final decor?) {
       _decor[y * _width + x] = decor;
     } else if (_propLetters[letter] case final kind?) {
-      final (towardsWallX, towardsWallY) = _wallBeside(x, y, grid);
+      final (towardsWallX, towardsWallY) = kind.growsFromWall
+          ? (0, 0)
+          : _wallBeside(x, y, grid);
       props.add((
         kind: kind,
         x: x + 0.5 + towardsWallX * (0.5 - _offWall),

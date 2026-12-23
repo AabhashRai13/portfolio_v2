@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
@@ -69,6 +71,41 @@ void main() {
         ),
       );
     }
+
+    testWidgets('a tree shows over a nearer wall, and a bin does not', (
+      tester,
+    ) async {
+      final art = (await tester.runAsync(GameArt.paint))!;
+      addTearDown(art.dispose);
+      Future<RenderedPixels> drawBehindWall(
+        String prop,
+        String onRow, {
+        required double wallAt,
+      }) {
+        final world = GameWorld(
+          LevelDefinition(
+            name: 'Dressed',
+            briefing: '',
+            debriefing: '',
+            exit: 'gate',
+            errands: const [findKeys],
+            theme: LevelTheme.frontYard,
+            rows: const ['FFFFFFF', 'FP....F', 'FFFFFFF'],
+            dressing: LevelDressing(rows: ['.......', onRow, '.......']),
+          ),
+        )..player.angle = 0;
+        expect(world.level.dressing.rows[1], contains(prop));
+        return drawWorld(tester, art, world, walls: (_) => wallAt);
+      }
+
+      const aboveTheWall = 20;
+      const onTheWall = 34;
+      final tree = await drawBehindWall('T', '......T', wallAt: 4);
+      expect(tree.alphaAt(60, aboveTheWall), greaterThan(0));
+      expect(tree.alphaAt(60, onTheWall), 0);
+      final bin = await drawBehindWall('i', '.....i.', wallAt: 3);
+      expect(bin.bytes, everyElement(0));
+    });
 
     /// Draws a hunter [ahead] of the player.
     Future<RenderedPixels> drawMan(

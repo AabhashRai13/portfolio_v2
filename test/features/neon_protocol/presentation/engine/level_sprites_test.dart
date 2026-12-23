@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
@@ -123,6 +124,30 @@ void main() {
 
     world.remainingErrands.clear();
     expect(onlyStanding().frame, art.item(ItemSprite.openExit));
+  });
+
+  testWidgets('what the level is dressed with stands where it was put', (
+    tester,
+  ) async {
+    art = (await tester.runAsync(GameArt.paint))!;
+    addTearDown(art.dispose);
+    sprites = LevelSprites(art);
+    world = GameWorld(
+      const LevelDefinition(
+        name: 'Dressed',
+        briefing: '',
+        debriefing: '',
+        exit: 'door',
+        errands: [],
+        theme: LevelTheme.frontYard,
+        rows: ['######', '#P...#', '######'],
+        dressing: LevelDressing(rows: ['......', '...i..', '......']),
+      ),
+    )..player.angle = 0;
+    final props = inSight().where((sprite) => sprite.isProp).toList();
+    expect(props, hasLength(1));
+    expect(props.single.depth, closeTo(2, 1e-9));
+    expect(props.single.depthSlack, greaterThan(0));
   });
 
   testWidgets('sprites are reused from one frame to the next', (tester) async {

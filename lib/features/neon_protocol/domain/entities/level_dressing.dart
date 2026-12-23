@@ -9,7 +9,8 @@ class LevelDressing {
   static const none = LevelDressing();
 
   /// As large as the level's own rows. A [WallDecor] letter on a wall
-  /// decorates it and a [PropKind] letter on the floor stands a prop there.
+  /// decorates it and a [PropKind] letter stands a prop there, on the floor
+  /// unless it grows from a wall.
   final List<String> rows;
   final List<CeilingLamp> lamps;
 
@@ -45,6 +46,17 @@ enum WallDecor {
   noticeboard('b'),
   pillar('p'),
   firePoint('f'),
+  quietSign('q'),
+  poster('a'),
+  pigeonholes('u'),
+  confiscatedShelf('l'),
+  coatPegs('v'),
+  blackboard('d'),
+  honoursBoard('y'),
+  certificates('z'),
+  shedShelves('s'),
+  shedTools('o'),
+  shedKeys('j'),
   hallDoor('A'),
   libraryDoor('L'),
   staffDoor('S'),
@@ -63,9 +75,19 @@ enum PropKind {
   bin('i'),
   backpack('k'),
   books('x'),
-  wetFloorSign('w');
+  wetFloorSign('w'),
+  mopBucket('M'),
+  swivelChair('C'),
+  readingTable('R'),
+  pupilDesk('D'),
+  plant('P'),
+  tree('T', growsFromWall: true);
 
-  const PropKind(this.letter);
+  const PropKind(this.letter, {this.growsFromWall = false});
 
   final String letter;
+
+  /// Marked on a hedge or a fence, which it rises out of, where the others
+  /// are marked on the floor that they stand on.
+  final bool growsFromWall;
 }

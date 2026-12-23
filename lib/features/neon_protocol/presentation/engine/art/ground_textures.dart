@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/pixel_painter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
@@ -12,13 +13,51 @@ const double groundSize = 512;
 /// Width and height of the ceiling, which repeats every two cells.
 const double ceilingSize = 128;
 
-Picture paintGround(LevelTheme theme) => recordPixels(
-  switch (theme) {
-    LevelTheme.playground => _paintTarmac,
-    LevelTheme.corridors => _paintLino,
-    LevelTheme.frontYard => _paintPaving,
-  },
-);
+/// What lies underfoot. Each part of a level has its own, and a level's
+/// theme decides for whatever belongs to no part.
+enum GroundKind {
+  paving(_paintPaving),
+  tarmac(_paintTarmac),
+  grass(_paintGrass),
+  earth(_paintEarth),
+  lino(_paintLino),
+  parquet(_paintParquet),
+  libraryCarpet(_paintLibraryCarpet),
+  staffCarpet(_paintStaffCarpet),
+  officeCarpet(_paintOfficeCarpet);
+
+  const GroundKind(this._paint);
+
+  factory GroundKind.of(
+    LevelTheme theme,
+    AreaKind? area, {
+    required bool isRoofed,
+  }) => isRoofed ? _underRoof(area) : _inTheOpen(theme, area);
+
+  static GroundKind _underRoof(AreaKind? area) => switch (area) {
+    AreaKind.library => libraryCarpet,
+    AreaKind.staffRoom => staffCarpet,
+    AreaKind.office => officeCarpet,
+    AreaKind.hall => parquet,
+    _ => lino,
+  };
+
+  static GroundKind _inTheOpen(LevelTheme theme, AreaKind? area) =>
+      switch (area) {
+        AreaKind.playground => tarmac,
+        AreaKind.lawn => grass,
+        AreaKind.shed => earth,
+        _ => switch (theme) {
+          LevelTheme.playground => tarmac,
+          LevelTheme.corridors => lino,
+          LevelTheme.frontYard => paving,
+        },
+      };
+
+  final void Function(PixelPainter pixels) _paint;
+}
+
+Picture paintGround(GroundKind kind) => recordPixels(kind._paint);
 
 void _paintTarmac(PixelPainter pixels) {
   pixels.box(0, 0, groundSize, groundSize, SchoolColors.tarmac);
@@ -28,12 +67,19 @@ void _paintTarmac(PixelPainter pixels) {
   _wearDown(pixels);
 }
 
-/// Its long lines run on into the next repeat.
-void _paintCourt(PixelPainter pixels) => pixels
-  ..box(0, 252, groundSize, 5, SchoolColors.paintWhite)
-  ..box(28, 0, 5, groundSize, SchoolColors.paintWhite)
-  ..circle(140, 254, 70, 5, SchoolColors.paintWhite)
-  ..disc(140, 254, 6, SchoolColors.paintWhite);
+/// Faded by years of weather and feet. Its long lines run on into the next
+/// repeat.
+void _paintCourt(PixelPainter pixels) {
+  final paint = SchoolColors.paintWhite.withValues(alpha: 0.62);
+  pixels
+    ..box(0, 252, groundSize, 5, paint)
+    ..box(28, 0, 5, groundSize, paint)
+    ..circle(140, 254, 70, 5, paint)
+    ..disc(140, 254, 6, paint)
+    ..box(28, 120, 80, 5, paint)
+    ..box(28, 384, 80, 5, paint)
+    ..box(104, 120, 5, 269, paint);
+}
 
 void _paintHopscotch(
   PixelPainter pixels, {
@@ -221,6 +267,207 @@ void _paintMoss(PixelPainter pixels, math.Random random, double slab) {
       3.0 + random.nextInt(8),
       2,
       SchoolColors.leaf,
+    );
+  }
+}
+
+/// Mown in stripes, with a bald patch where the goal always is.
+void _paintGrass(PixelPainter pixels) {
+  final random = math.Random(41);
+  double anywhere() => random.nextInt(groundSize.toInt()).toDouble();
+  const stripe = 64.0;
+  for (var x = 0.0; x < groundSize; x += stripe) {
+    final isLight = (x / stripe).round().isEven;
+    pixels.box(
+      x,
+      0,
+      stripe,
+      groundSize,
+      isLight ? SchoolColors.grass : SchoolColors.grassDark,
+    );
+  }
+  for (var blade = 0; blade < 9000; blade++) {
+    pixels.box(
+      anywhere(),
+      anywhere(),
+      1,
+      2.0 + random.nextInt(2),
+      (random.nextBool() ? SchoolColors.grassLight : SchoolColors.leafDark)
+          .withValues(alpha: 0.55),
+    );
+  }
+  for (var clump = 0; clump < 240; clump++) {
+    pixels.box(anywhere(), anywhere(), 3, 2, SchoolColors.grassLight);
+  }
+  for (var daisy = 0; daisy < 70; daisy++) {
+    final (x, y) = (anywhere(), anywhere());
+    pixels
+      ..box(x, y, 2, 2, SchoolColors.paintWhite)
+      ..box(x + 0.5, y + 0.5, 1, 1, SchoolColors.playYellow);
+  }
+  pixels
+    ..oval(300, 180, 90, 46, SchoolColors.earth.withValues(alpha: 0.5))
+    ..oval(318, 190, 54, 26, SchoolColors.earthLight.withValues(alpha: 0.5));
+}
+
+/// The trodden floor of the caretaker's store.
+void _paintEarth(PixelPainter pixels) {
+  final random = math.Random(52);
+  double anywhere() => random.nextInt(groundSize.toInt()).toDouble();
+  pixels.box(0, 0, groundSize, groundSize, SchoolColors.earth);
+  for (var patch = 0; patch < 160; patch++) {
+    pixels.oval(
+      anywhere(),
+      anywhere(),
+      10.0 + random.nextInt(30),
+      6.0 + random.nextInt(14),
+      (random.nextBool() ? SchoolColors.earthLight : SchoolColors.earthDark)
+          .withValues(alpha: 0.35),
+    );
+  }
+  for (var stone = 0; stone < 900; stone++) {
+    pixels.box(
+      anywhere(),
+      anywhere(),
+      2,
+      1.0 + random.nextInt(2),
+      random.nextBool() ? SchoolColors.stoneShade : SchoolColors.earthDark,
+    );
+  }
+  for (var straw = 0; straw < 260; straw++) {
+    pixels.box(anywhere(), anywhere(), 4, 1, SchoolColors.playYellowShade);
+  }
+}
+
+/// Blocks laid four to a square, each square turned against its neighbours.
+void _paintParquet(PixelPainter pixels) {
+  final random = math.Random(63);
+  const square = 32.0;
+  const block = 8.0;
+  pixels.box(0, 0, groundSize, groundSize, SchoolColors.parquetGap);
+  for (var y = 0.0; y < groundSize; y += square) {
+    for (var x = 0.0; x < groundSize; x += square) {
+      final liesAcross = ((x + y) / square).round().isEven;
+      for (var plank = 0; plank < 4; plank++) {
+        final color = switch (random.nextInt(5)) {
+          0 => SchoolColors.parquetLight,
+          1 => SchoolColors.parquetDark,
+          _ => SchoolColors.parquet,
+        };
+        final (left, top) = liesAcross
+            ? (x, y + plank * block)
+            : (x + plank * block, y);
+        final (width, height) = liesAcross ? (square, block) : (block, square);
+        pixels
+          ..box(left, top, width - 1, height - 1, color)
+          ..box(
+            left,
+            top,
+            width - 1,
+            1,
+            SchoolColors.white.withValues(alpha: 0.14),
+          );
+      }
+    }
+  }
+  pixels.speckle(seed: 64, marks: 1800, size: groundSize, strength: 0.1);
+  _scuff(pixels, random);
+}
+
+void _paintLibraryCarpet(PixelPainter pixels) {
+  _paintCarpet(
+    pixels,
+    seed: 71,
+    pile: SchoolColors.carpetRed,
+    pileDark: SchoolColors.carpetRedDark,
+  );
+  for (var y = 16.0; y < groundSize; y += 32) {
+    for (var x = 16.0; x < groundSize; x += 32) {
+      final isOffset = (y / 32).floor().isOdd;
+      final middle = x + (isOffset ? 16 : 0);
+      pixels
+        ..box(middle - 1, y - 3, 2, 6, SchoolColors.carpetGold)
+        ..box(middle - 3, y - 1, 6, 2, SchoolColors.carpetGold)
+        ..box(middle - 1, y - 1, 2, 2, SchoolColors.carpetRedDark);
+    }
+  }
+}
+
+/// Brown carpet tiles that nobody has chosen since they were laid.
+void _paintStaffCarpet(PixelPainter pixels) {
+  _paintCarpet(
+    pixels,
+    seed: 82,
+    pile: SchoolColors.carpetBrown,
+    pileDark: SchoolColors.carpetBrownDark,
+  );
+  for (var y = 0.0; y < groundSize; y += 64) {
+    for (var x = 0.0; x < groundSize; x += 64) {
+      pixels
+        ..box(
+          x + 8,
+          y + 8,
+          20,
+          20,
+          SchoolColors.carpetOrange.withValues(alpha: 0.5),
+        )
+        ..box(
+          x + 36,
+          y + 36,
+          20,
+          20,
+          SchoolColors.carpetOrange.withValues(alpha: 0.5),
+        )
+        ..box(x + 12, y + 12, 12, 12, SchoolColors.carpetBrownDark)
+        ..box(x + 40, y + 40, 12, 12, SchoolColors.carpetBrownDark);
+    }
+  }
+}
+
+void _paintOfficeCarpet(PixelPainter pixels) {
+  _paintCarpet(
+    pixels,
+    seed: 93,
+    pile: SchoolColors.carpetGreen,
+    pileDark: SchoolColors.carpetGreenDark,
+  );
+  for (var y = 0.0; y < groundSize; y += 16) {
+    for (var x = (y / 16).round().isEven ? 0.0 : 8.0; x < groundSize; x += 16) {
+      pixels.box(x, y, 2, 2, SchoolColors.carpetGold.withValues(alpha: 0.7));
+    }
+  }
+}
+
+/// Squares of pile that lie in turn one way and the other.
+void _paintCarpet(
+  PixelPainter pixels, {
+  required int seed,
+  required Color pile,
+  required Color pileDark,
+}) {
+  final random = math.Random(seed);
+  const square = 64.0;
+  for (var y = 0.0; y < groundSize; y += square) {
+    for (var x = 0.0; x < groundSize; x += square) {
+      final liesAway = ((x + y) / square).round().isOdd;
+      pixels.box(
+        x,
+        y,
+        square,
+        square,
+        liesAway ? Color.lerp(pile, pileDark, 0.45)! : pile,
+      );
+    }
+  }
+  for (var tuft = 0; tuft < 14000; tuft++) {
+    pixels.box(
+      random.nextInt(groundSize.toInt()).toDouble(),
+      random.nextInt(groundSize.toInt()).toDouble(),
+      1,
+      1,
+      (random.nextBool() ? pileDark : SchoolColors.white).withValues(
+        alpha: 0.18,
+      ),
     );
   }
 }

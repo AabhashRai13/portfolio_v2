@@ -7,8 +7,15 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid
 void main() {
   final grid = LevelGrid.parse(school.rows);
   final dressing = school.dressing;
-  final decorLetters = {for (final decor in WallDecor.values) decor.letter};
-  final propLetters = {for (final prop in PropKind.values) prop.letter};
+  final onWalls = {
+    for (final decor in WallDecor.values) decor.letter,
+    for (final prop in PropKind.values)
+      if (prop.growsFromWall) prop.letter,
+  };
+  final onFloors = {
+    for (final prop in PropKind.values)
+      if (!prop.growsFromWall) prop.letter,
+  };
 
   Iterable<(int, int, String)> dressed() sync* {
     for (final (y, row) in dressing.rows.indexed) {
@@ -25,14 +32,25 @@ void main() {
     }
   });
 
-  test('every letter is a decoration on a wall or a prop on the floor', () {
+  test('every letter suits what it is marked on, a wall or the floor', () {
     for (final (x, y, letter) in dressed()) {
       final tile = grid.tileAt(x, y);
       final isOnFloor = tile == TileType.floor;
       expect(
-        isOnFloor ? propLetters : decorLetters,
+        isOnFloor ? onFloors : onWalls,
         contains(letter),
         reason: '"$letter" at $x, $y on $tile',
+      );
+    }
+  });
+
+  test('a tree grows only from a hedge or a fence', () {
+    for (final (x, y, letter) in dressed()) {
+      if (letter != PropKind.tree.letter) continue;
+      expect(
+        grid.tileAt(x, y),
+        anyOf(TileType.hedge, TileType.fence),
+        reason: 'the tree at $x, $y',
       );
     }
   });
