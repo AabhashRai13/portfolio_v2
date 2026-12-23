@@ -11,8 +11,13 @@ const double nearestDepth = 0.2;
 /// A flat picture placed on the screen, either standing and facing the player
 /// or lying level. Mutable, so that each frame can reuse the last one's.
 class Billboard {
-  /// Whose sheet the [frame] is cut from, or none for one of the items.
+  /// Whose sheet the [frame] is cut from, or none for an item or a prop.
   HunterProfile? hunter;
+  bool isProp = false;
+
+  /// How far behind it a wall may begin without hiding it. A prop against a
+  /// wall would otherwise lose the side of it that turns into the wall.
+  double depthSlack = 0;
   Rect frame = Rect.zero;
   double depth = 0;
   double left = 0;

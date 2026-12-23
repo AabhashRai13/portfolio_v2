@@ -21,6 +21,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hiding_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
@@ -49,6 +50,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final ScreenEffects _effects = ScreenEffects();
   final HidingView _hidingView = HidingView();
   GameWorld? _world;
+  SceneDressing _dressing = const SceneDressing.none();
   _Renderers? _renderers;
   double _time = 0;
 
@@ -72,6 +74,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   void onRemove() {
     _minimap.dispose();
     _effects.dispose();
+    _renderers?.scene.dispose();
     unawaited(_art.then((art) => art.dispose()));
     super.onRemove();
   }
@@ -99,7 +102,8 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   };
 
   void _enterWorld() {
-    _world = _worldInView;
+    final world = _world = _worldInView;
+    _dressing = SceneDressing.of(world.level, world.grid);
     _time = 0;
   }
 
@@ -136,6 +140,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       _view,
       detail,
       world.level.theme,
+      dressing: _dressing,
     );
     sprites.render(
       canvas,

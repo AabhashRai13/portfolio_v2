@@ -130,30 +130,56 @@ void _wearDown(PixelPainter pixels) {
 
 void _paintLino(PixelPainter pixels) {
   const tile = 32.0;
+  final random = math.Random(17);
   for (var y = 0.0; y < groundSize; y += tile) {
     for (var x = 0.0; x < groundSize; x += tile) {
       final isDark = ((x + y) / tile).round().isOdd;
+      final worn = random.nextDouble() * 0.08;
+      final base = isDark ? SchoolColors.linoDark : SchoolColors.lino;
+      final color = random.nextInt(22) == 0
+          ? Color.lerp(base, SchoolColors.white, 0.16)!
+          : Color.lerp(base, SchoolColors.linoSeam, worn)!;
       pixels
-        ..box(
-          x,
-          y,
-          tile,
-          tile,
-          isDark ? SchoolColors.linoDark : SchoolColors.lino,
-        )
+        ..box(x, y, tile, tile, color)
         ..box(x, y, tile, 1, SchoolColors.linoSeam)
-        ..box(x, y, 1, tile, SchoolColors.linoSeam);
+        ..box(x, y, 1, tile, SchoolColors.linoSeam)
+        ..box(
+          x + 1,
+          y + 1,
+          tile - 1,
+          1,
+          SchoolColors.white.withValues(alpha: 0.1),
+        )
+        ..box(
+          x + 1,
+          y + 1,
+          1,
+          tile - 1,
+          SchoolColors.white.withValues(alpha: 0.1),
+        );
     }
   }
-  pixels
-    ..speckle(seed: 9, marks: 2600, size: groundSize, strength: 0.16)
-    ..speckle(
-      seed: 10,
-      marks: 60,
-      size: groundSize,
-      strength: 0.2,
-      longest: 26,
-    );
+  pixels.speckle(seed: 9, marks: 3400, size: groundSize, strength: 0.13);
+  _scuff(pixels, random);
+}
+
+/// The marks that years of school shoes leave.
+void _scuff(PixelPainter pixels, math.Random random) {
+  for (var mark = 0; mark < 90; mark++) {
+    final x = random.nextInt(groundSize.toInt()).toDouble();
+    final y = random.nextInt(groundSize.toInt()).toDouble();
+    final length = 4 + random.nextInt(9);
+    final slope = random.nextInt(3) - 1;
+    for (var step = 0; step < length; step++) {
+      pixels.box(
+        x + step,
+        y + (step * slope / 3).roundToDouble(),
+        1,
+        1,
+        SchoolColors.shadow.withValues(alpha: 0.22),
+      );
+    }
+  }
 }
 
 void _paintPaving(PixelPainter pixels) {
@@ -202,16 +228,68 @@ void _paintMoss(PixelPainter pixels, math.Random random, double slab) {
 Picture paintCeiling() => recordPixels((pixels) {
   pixels
     ..box(0, 0, ceilingSize, ceilingSize, SchoolColors.ceilingTile)
-    ..speckle(seed: 23, marks: 500, size: ceilingSize, longest: 2);
+    ..speckle(seed: 23, marks: 700, size: ceilingSize, longest: 2);
+  _stainCeiling(pixels, 74, 20);
   for (var edge = 0.0; edge < ceilingSize; edge += 32) {
     pixels
       ..box(edge, 0, 2, ceilingSize, SchoolColors.ceilingSeam)
-      ..box(0, edge, ceilingSize, 2, SchoolColors.ceilingSeam);
+      ..box(0, edge, ceilingSize, 2, SchoolColors.ceilingSeam)
+      ..box(
+        edge + 2,
+        0,
+        1,
+        ceilingSize,
+        SchoolColors.white.withValues(alpha: 0.2),
+      )
+      ..box(
+        0,
+        edge + 2,
+        ceilingSize,
+        1,
+        SchoolColors.white.withValues(alpha: 0.2),
+      );
+  }
+  _paintVent(pixels, 6, 70);
+});
+
+/// Where the roof once leaked.
+void _stainCeiling(PixelPainter pixels, double x, double y) => pixels
+  ..oval(x, y, 16, 10, SchoolColors.cork.withValues(alpha: 0.2))
+  ..oval(x + 2, y + 1, 11, 7, SchoolColors.ceilingTile.withValues(alpha: 0.7))
+  ..oval(x + 7, y + 4, 9, 7, SchoolColors.cork.withValues(alpha: 0.16));
+
+void _paintVent(PixelPainter pixels, double x, double y) {
+  pixels
+    ..box(x, y, 22, 20, SchoolColors.metal)
+    ..box(x, y, 22, 1, SchoolColors.metalLight);
+  for (var slat = 2.0; slat < 19; slat += 3) {
+    pixels.box(x + 2, y + slat, 18, 2, SchoolColors.metalDark);
+  }
+}
+
+/// A strip light with the glow it throws on the ceiling around it. The frame
+/// is as large as the lamp, with room for the glow on every side.
+const Size lampFrameSize = Size(112, 48);
+const double lampGlowRoom = 16;
+
+Picture paintLamp() => recordPixels((pixels) {
+  for (var ring = 0; ring < 8; ring++) {
+    final inset = ring * 2.0;
+    pixels.oval(
+      inset * 2,
+      inset,
+      lampFrameSize.width - inset * 4,
+      lampFrameSize.height - inset * 2,
+      SchoolColors.lampGlow.withValues(alpha: 0.07),
+    );
   }
   pixels
-    ..box(32, 32, 66, 34, SchoolColors.metalDark)
-    ..box(34, 34, 62, 30, SchoolColors.lampOff);
-  for (var x = 38.0; x < 94; x += 8) {
-    pixels.box(x, 34, 1, 30, SchoolColors.metal);
+    ..box(lampGlowRoom, 14, 80, 20, SchoolColors.metalDark)
+    ..box(lampGlowRoom + 1, 15, 78, 18, SchoolColors.lampGlass)
+    ..box(lampGlowRoom + 1, 23.5, 78, 1, SchoolColors.lampGlow)
+    ..box(lampGlowRoom, 14, 3, 20, SchoolColors.metal)
+    ..box(lampGlowRoom + 77, 14, 3, 20, SchoolColors.metal);
+  for (var x = lampGlowRoom + 11; x < lampGlowRoom + 76; x += 8) {
+    pixels.box(x, 15, 1, 18, SchoolColors.lampGlow);
   }
 });

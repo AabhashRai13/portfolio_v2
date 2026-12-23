@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/grou
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hand_sprite.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/prop_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/sky_panorama.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/sprite_brush.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
@@ -28,8 +29,10 @@ class GameArt {
     required Map<LevelTheme, _Texture> skies,
     required _Texture sprites,
     required _Texture spriteLight,
+    required _Texture props,
     required Map<HunterProfile, _Texture> hunters,
     required _Texture hand,
+    required _Texture lamp,
   }) : _walls = walls,
        _farWalls = walls.smoothed(),
        _grounds = grounds,
@@ -43,13 +46,20 @@ class GameArt {
        _sprites = sprites,
        _farSprites = sprites.smoothed(),
        _spriteLight = spriteLight,
+       _props = props,
+       _farProps = props.smoothed(),
        _hunters = hunters,
-       _hand = hand;
+       _hand = hand,
+       _lamp = lamp;
 
   static Future<GameArt> paint() async {
     final sprites = SpriteSheet();
     paintItems(sprites);
     final spritePictures = sprites.finish();
+    final props = SpriteSheet();
+    paintProps(props);
+    final propPictures = props.finish();
+    propPictures.light.dispose();
     final hand = SpriteSheet();
     paintHand(hand);
     final handPictures = hand.finish();
@@ -89,6 +99,12 @@ class GameArt {
         quality: _smooth,
         blendMode: BlendMode.plus,
       ),
+      props: await _Texture.of(
+        propPictures.body,
+        propSheetSize,
+        tileModeAcross: TileMode.decal,
+        tileModeDown: TileMode.decal,
+      ),
       hunters: {
         for (final profile in HunterProfile.values)
           profile: await _Texture.ofAsset(hunterSheetAsset(profile)),
@@ -96,6 +112,13 @@ class GameArt {
       hand: await _Texture.of(
         handPictures.body,
         handSheetSize,
+        tileModeAcross: TileMode.decal,
+        tileModeDown: TileMode.decal,
+      ),
+      lamp: await _Texture.of(
+        paintLamp(),
+        lampFrameSize,
+        quality: FilterQuality.low,
         tileModeAcross: TileMode.decal,
         tileModeDown: TileMode.decal,
       ),
@@ -115,14 +138,20 @@ class GameArt {
   final _Texture _sprites;
   final _Texture _farSprites;
   final _Texture _spriteLight;
+  final _Texture _props;
+  final _Texture _farProps;
   final Map<HunterProfile, _Texture> _hunters;
   final _Texture _hand;
+  final _Texture _lamp;
 
   /// Crisp pixels up close; smoothed where several texels share a pixel.
   Paint walls({required bool isShrunk}) =>
       (isShrunk ? _farWalls : _walls).paint;
   Paint sprites({required bool isShrunk}) =>
       (isShrunk ? _farSprites : _sprites).paint;
+
+  Paint props({required bool isShrunk}) =>
+      (isShrunk ? _farProps : _props).paint;
 
   Paint ground(LevelTheme theme, {required bool isShrunk}) =>
       (isShrunk ? _farGrounds : _grounds)[theme]!.paint;
@@ -140,6 +169,7 @@ class GameArt {
   /// Only outdoor themes have one.
   Paint sky(LevelTheme theme) => _skies[theme]!.paint;
   Paint get hand => _hand.paint;
+  Paint get lamp => _lamp.paint;
 
   Rect item(ItemSprite item) => item.frame;
 
@@ -155,8 +185,11 @@ class GameArt {
       _sprites,
       _farSprites,
       _spriteLight,
+      _props,
+      _farProps,
       ..._hunters.values,
       _hand,
+      _lamp,
     ]) {
       texture.dispose();
     }
@@ -170,7 +203,8 @@ class _Texture {
     BlendMode blendMode = BlendMode.srcOver,
     TileMode tileModeAcross = TileMode.repeated,
     TileMode tileModeDown = TileMode.repeated,
-  }) : _tileModeDown = tileModeDown,
+  }) : _tileModeAcross = tileModeAcross,
+       _tileModeDown = tileModeDown,
        _shader = ImageShader(
          _image,
          tileModeAcross,
@@ -220,6 +254,7 @@ class _Texture {
   }
 
   final Image _image;
+  final TileMode _tileModeAcross;
   final TileMode _tileModeDown;
   final ImageShader _shader;
   final Paint paint = Paint();
@@ -227,6 +262,7 @@ class _Texture {
   _Texture smoothed() => _Texture._(
     _image.clone(),
     quality: FilterQuality.medium,
+    tileModeAcross: _tileModeAcross,
     tileModeDown: _tileModeDown,
   );
 

@@ -13,12 +13,14 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/prop_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/billboard.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/daylight.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hunter_look.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 
 /// Decides which pictures stand for the people and things in a level. The
 /// pictures are reused from frame to frame.
@@ -31,6 +33,10 @@ class LevelSprites {
   static const double _signSize = 0.52;
   static const double _signFoot = 0.52;
   static const double _thinnestTurn = 0.16;
+
+  /// A prop's frame is one cell wide and tall.
+  static const double _propSize = 1;
+  static const double _propDepthSlack = 0.45;
 
   static const double _alarmSize = 0.17;
   static const double _alarmFoot = 0.95;
@@ -49,6 +55,7 @@ class LevelSprites {
   late double _viewDistance;
   late Color _openHaze;
   LevelGrid? _grid;
+  List<PlacedProp> _props = const [];
   ({double x, double y})? _exit;
 
   /// In drawing order. The list is only valid until the next call.
@@ -65,6 +72,7 @@ class LevelSprites {
     for (final ball in world.balls) {
       _addThrownBall(ball);
     }
+    _props.forEach(_addProp);
     _addExit(isOpen: world.isExitOpen);
     return _inSight..sort(Billboard.compareForDrawing);
   }
@@ -73,7 +81,12 @@ class LevelSprites {
     final theme = world.level.theme;
     _grid = world.grid;
     _exit = _findExit(world.grid);
-    _daylight = Daylight.of(world.grid, theme);
+    _props = SceneDressing.of(world.level, world.grid).props;
+    _daylight = Daylight.of(
+      world.grid,
+      theme,
+      lamps: world.level.dressing.lamps,
+    );
     _viewDistance = DistanceFog.of(theme).viewDistance;
     _openHaze = GamePalette.haze(theme);
   }
@@ -158,6 +171,19 @@ class LevelSprites {
     );
   }
 
+  void _addProp(PlacedProp prop) {
+    final sprite = PropSprite.of(prop.kind);
+    if (sprite.shadowWidth > 0) _addShadow(prop.x, prop.y, sprite.shadowWidth);
+    _addStanding(
+      sprite.frame,
+      prop.x,
+      prop.y,
+      width: _propSize,
+      height: _propSize,
+      isProp: true,
+    );
+  }
+
   void _addExit({required bool isOpen}) {
     final exit = _exit;
     if (exit == null) return;
@@ -207,12 +233,15 @@ class LevelSprites {
     bool isMirrored = false,
     double glow = 0,
     bool isLit = false,
+    bool isProp = false,
     HunterProfile? hunter,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
     _nextBillboard(x, y)
       ..hunter = hunter
+      ..isProp = isProp
+      ..depthSlack = isProp ? _propDepthSlack : 0
       ..frame = frame
       ..depth = depth
       ..isMirrored = isMirrored
@@ -242,6 +271,8 @@ class LevelSprites {
     if (!_isInSight(depth)) return;
     _nextBillboard(x, y)
       ..hunter = null
+      ..isProp = false
+      ..depthSlack = 0
       ..frame = _items[item.index]
       ..depth = depth
       ..isMirrored = false

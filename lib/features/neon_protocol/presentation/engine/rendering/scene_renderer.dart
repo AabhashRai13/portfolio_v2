@@ -9,14 +9,17 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/ceiling_lamp_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/daylight.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/floor_light.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sky_renderer.dart';
 
 /// Draws the walls, the ground and the sky or ceiling of a level as the player
-/// sees them.
+/// sees them, in the light that falls on each.
 class SceneRenderer {
   SceneRenderer(this._art) : _sky = SkyRenderer(_art);
 
@@ -31,6 +34,7 @@ class SceneRenderer {
 
   final GameArt _art;
   final SkyRenderer _sky;
+  final CeilingLampRenderer _lamps = CeilingLampRenderer();
   final Float32List _depth = Float32List(RenderDetail.high.rayCount);
   final _WallColumns _nearWalls = _WallColumns();
   final _WallColumns _farWalls = _WallColumns();
@@ -41,6 +45,8 @@ class SceneRenderer {
   final RayHit _hit = RayHit();
 
   LevelGrid? _grid;
+  SceneDressing? _dressing;
+  FloorLight? _floorLight;
   late LevelTheme _theme;
   late Daylight _daylight;
   late DistanceFog _fog;
@@ -56,31 +62,63 @@ class SceneRenderer {
     LevelGrid grid,
     CameraView camera,
     RenderDetail detail,
-    LevelTheme theme,
-  ) {
-    if (!identical(grid, _grid)) _enter(grid, theme);
+    LevelTheme theme, {
+    SceneDressing dressing = const SceneDressing.none(),
+  }) {
+    final hasChanged =
+        !identical(grid, _grid) || !identical(dressing, _dressing);
+    if (hasChanged) _enter(grid, theme, dressing);
     canvas.drawRect(Offset.zero & size, _hazePaint..color = _haze);
     if (theme.isOutdoors) _sky.render(canvas, size, camera, theme);
     _addRows(size.width, 0, camera, detail.floorRows);
     _ceiling.draw(canvas, _art.ceiling);
+    _lamps.render(canvas, camera, dressing.lamps, _fog, _art.lamp);
     _addRows(size.width, size.height, camera, detail.floorRows);
-    _openGround.draw(
-      canvas,
-      ({required isShrunk}) => _art.ground(theme, isShrunk: isShrunk),
-    );
-    _roofedGround.draw(canvas, _art.floor);
+    _drawGround(canvas);
     _addWalls(size.width, camera, detail.rayCount);
     _farWalls.draw(canvas, _art.walls(isShrunk: true));
     _nearWalls.draw(canvas, _art.walls(isShrunk: false));
   }
 
-  void _enter(LevelGrid grid, LevelTheme theme) {
+  void dispose() {
+    _floorLight?.dispose();
+    _floorLight = null;
+  }
+
+  void _enter(LevelGrid grid, LevelTheme theme, SceneDressing dressing) {
     _grid = grid;
+    _dressing = dressing;
     _theme = theme;
-    _daylight = Daylight.of(grid, theme);
+    _daylight = Daylight.of(grid, theme, lamps: dressing.lamps);
     _fog = DistanceFog.of(theme);
     _haze = GamePalette.haze(theme);
+    _floorLight?.dispose();
+    _floorLight = FloorLight.of(grid, _daylight, dressing);
   }
+
+  /// The ground at its full brightness, then the light that lies on it.
+  void _drawGround(Canvas canvas) {
+    final light = _floorLight!.paint;
+    _openGround
+      ..draw(
+        canvas,
+        ({required isShrunk}) => _art.ground(_theme, isShrunk: isShrunk),
+        stay: true,
+      )
+      ..draw(canvas, ({required isShrunk}) => light);
+    _roofedGround
+      ..draw(
+        canvas,
+        _art.floor,
+        colorBlend: _roofedFloorDarkens ? BlendMode.src : BlendMode.modulate,
+        stay: true,
+      )
+      ..draw(canvas, ({required isShrunk}) => light);
+  }
+
+  /// The open ground thins out into the haze behind it. A floor under a roof
+  /// cannot, because that haze is the wrong colour, so it darkens instead.
+  bool get _roofedFloorDarkens => _theme.isOutdoors;
 
   /// Fills the screen between the horizon and [screenEdge], its top for the
   /// ceilings or its bottom for the ground.
@@ -162,27 +200,34 @@ class SceneRenderer {
       v1: (toY - row.towardsEyeY / 2) * textureSize,
       uDown: row.towardsEyeX * textureSize,
       vDown: row.towardsEyeY * textureSize,
-      color: _rowLight(fromX, fromY, row.visibility, isRoofed: isRoofed),
-      rightColor: _rowLight(toX, toY, row.visibility, isRoofed: isRoofed),
+      color: row.isOverhead
+          ? _ceilingLight(fromX, fromY, row.visibility)
+          : _groundFade(row.visibility, isRoofed: isRoofed),
+      rightColor: row.isOverhead
+          ? _ceilingLight(toX, toY, row.visibility)
+          : null,
       alongRow: true,
     );
   }
 
-  /// The open ground thins out into the haze behind it. A floor under a roof
-  /// cannot, because that haze is the wrong colour, so it darkens instead.
-  int _rowLight(
-    double x,
-    double y,
-    double visibility, {
-    required bool isRoofed,
-  }) => isRoofed && _theme.isOutdoors
-      ? _daylight.colorAt(
+  /// How much of the ground shows. Its light is laid over it afterwards, in
+  /// these same colours, so a darkened floor must not be darkened twice.
+  int _groundFade(double visibility, {required bool isRoofed}) {
+    if (!isRoofed || !_roofedFloorDarkens)
+      return packColor(visibility, 1, 1, 1);
+    final brightness = visibility + (1 - visibility) * _brightnessInHaze;
+    return packColor(1, brightness, brightness, brightness);
+  }
+
+  int _ceilingLight(double x, double y, double visibility) =>
+      _roofedFloorDarkens
+      ? _daylight.ambientAt(
           x,
           y,
           alpha: 1,
           brightness: visibility + (1 - visibility) * _brightnessInHaze,
         )
-      : _daylight.colorAt(x, y, alpha: visibility);
+      : _daylight.ambientAt(x, y, alpha: visibility);
 
   void _addWalls(double width, CameraView camera, int rayCount) {
     for (var column = 0; column < rayCount; column++) {
@@ -231,12 +276,18 @@ class SceneRenderer {
         camera.horizon + halfHeight,
       ),
       u: _textureOf(face).atlasU(_alongAsSeen(dirX, dirY)),
-      light: _daylight.colorAt(
-        camera.x + dirX * distance,
-        camera.y + dirY * distance,
-        alpha: 1,
-        brightness: _hit.crossedVertical ? _sideWallBrightness : 1,
-      ),
+      light: face.isUnderRoof
+          ? _daylight.colorAt(
+              camera.x + dirX * distance,
+              camera.y + dirY * distance,
+              alpha: 1,
+              brightness: _hit.crossedVertical ? _sideWallBrightness : 1,
+            )
+          : _daylight.sunlightOn(
+              facingX: face.facingX,
+              facingY: face.facingY,
+              alpha: 1,
+            ),
       haze: packColor(1 - _fog.visibilityAt(distance), haze.r, haze.g, haze.b),
     );
   }
@@ -249,6 +300,8 @@ class SceneRenderer {
           _hit.cellX,
           _hit.cellY,
           underRoof: face.isUnderRoof,
+          facing: _dressing!.areaAt(face.frontX, face.frontY),
+          decor: _dressing!.decorAt(_hit.cellX, _hit.cellY),
         );
 
   /// [RayHit.textureU] follows the map axes, which run right to left on the
@@ -261,7 +314,14 @@ class SceneRenderer {
 
 /// The side of a wall that a ray struck, told by the cell in front of it.
 class _WallFace {
-  const _WallFace({required this.isUnderRoof, required this.isWayOut});
+  const _WallFace({
+    required this.frontX,
+    required this.frontY,
+    required this.facingX,
+    required this.facingY,
+    required this.isUnderRoof,
+    required this.isWayOut,
+  });
 
   factory _WallFace.of(RayHit hit, double dirX, double dirY, LevelGrid grid) {
     final stepX = hit.crossedVertical ? dirX.sign.toInt() : 0;
@@ -274,11 +334,22 @@ class _WallFace {
         beyondY < 0 ||
         beyondY >= grid.height;
     return _WallFace(
+      frontX: frontX,
+      frontY: frontY,
+      facingX: -stepX.toDouble(),
+      facingY: -stepY.toDouble(),
       isUnderRoof: grid.isRoofed(frontX, frontY),
       isWayOut: isAtEdge && grid.tileAt(frontX, frontY) == TileType.exit,
     );
   }
 
+  /// The cell that the face looks onto.
+  final int frontX;
+  final int frontY;
+
+  /// The way the face looks, as a step along one axis.
+  final double facingX;
+  final double facingY;
   final bool isUnderRoof;
 
   /// Whether the wall stands between an exit and the edge of the map.
@@ -339,9 +410,14 @@ class _Rows {
   final QuadBatch near = _create();
   final QuadBatch far = _create();
 
-  void draw(Canvas canvas, Paint Function({required bool isShrunk}) art) {
-    far.draw(canvas, art(isShrunk: true));
-    near.draw(canvas, art(isShrunk: false));
+  void draw(
+    Canvas canvas,
+    Paint Function({required bool isShrunk}) art, {
+    BlendMode colorBlend = BlendMode.modulate,
+    bool stay = false,
+  }) {
+    far.draw(canvas, art(isShrunk: true), colorBlend: colorBlend, stay: stay);
+    near.draw(canvas, art(isShrunk: false), colorBlend: colorBlend, stay: stay);
   }
 
   /// Room for every row and for the pieces at the edges of the roofs.

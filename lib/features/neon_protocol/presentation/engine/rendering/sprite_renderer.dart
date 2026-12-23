@@ -63,7 +63,7 @@ class SpriteRenderer {
         depth: depth,
         first: first,
         last: last,
-        spriteDepth: sprite.depth,
+        spriteDepth: sprite.depth - sprite.depthSlack,
       );
       if (runs.isEmpty) continue;
       if (sprite.hasBody) {
@@ -79,6 +79,7 @@ class SpriteRenderer {
 
   Paint _artOf(Billboard sprite) => switch (sprite.hunter) {
     final hunter? => _art.hunter(hunter),
+    null when sprite.isProp => _art.props(isShrunk: _isShrunk(sprite)),
     null => _art.sprites(isShrunk: _isShrunk(sprite)),
   };
 
