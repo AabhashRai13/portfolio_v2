@@ -241,13 +241,18 @@ void main() {
       world.player.balls = 1;
       world.step(_step, PlayerIntent()..throwBall = true);
       final hunter = world.hunters.single;
-      secondsUntil(world, () => hunter.state == HunterState.searching);
+      bool isOver() => world.status != WorldStatus.running;
       secondsUntil(
         world,
-        () =>
-            world.status == WorldStatus.caught ||
-            hunter.state == HunterState.lookingAround,
+        () => isOver() || hunter.state == HunterState.lookingAround,
       );
+      final ball = world.pickups.single;
+      expect(hunter.position.distanceTo(ball.position), lessThan(1));
+      secondsUntil(
+        world,
+        () => isOver() || hunter.state == HunterState.patrolling,
+      );
+      expect(world.status, WorldStatus.running);
     });
   });
 
