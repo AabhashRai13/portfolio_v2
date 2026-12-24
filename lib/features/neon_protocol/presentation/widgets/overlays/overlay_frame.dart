@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
 
@@ -14,7 +14,7 @@ class OverlayFrame extends StatefulWidget {
     required this.controller,
     required this.title,
     required this.children,
-    this.titleSize = 44,
+    this.titleScale = 4,
     this.width = 400,
     this.ignoresFirstPresses = false,
     super.key,
@@ -22,7 +22,9 @@ class OverlayFrame extends StatefulWidget {
 
   final NeonProtocolController controller;
   final String title;
-  final double titleSize;
+
+  /// How many pixels wide each pixel of the title is.
+  final int titleScale;
   final double width;
 
   /// Keeps what was pressed as the level ended from pressing a button.
@@ -208,14 +210,13 @@ class _OverlayFrameState extends State<OverlayFrame> {
   Widget _panelBox() => SizedBox(
     width: widget.width,
     child: DecoratedBox(
-      decoration: ShapeDecoration(
+      decoration: const BoxDecoration(
         color: GamePalette.ink,
-        shape: BeveledRectangleBorder(
-          side: BorderSide(color: GamePalette.chalkDim.withValues(alpha: 0.4)),
-          borderRadius: const BorderRadius.only(
-            topRight: Radius.circular(24),
-            bottomLeft: Radius.circular(24),
-          ),
+        border: Border(
+          top: BorderSide(color: GamePalette.pencil, width: 4),
+          left: BorderSide(color: GamePalette.slate, width: 2),
+          right: BorderSide(color: GamePalette.slate, width: 2),
+          bottom: BorderSide(color: GamePalette.slate, width: 2),
         ),
       ),
       child: Padding(
@@ -239,9 +240,9 @@ class _OverlayFrameState extends State<OverlayFrame> {
             header: true,
             child: Text(
               widget.title,
-              style: SiteText.display(
+              style: GameText.pixel(
                 GamePalette.chalk,
-                size: widget.titleSize,
+                scale: widget.titleScale,
               ),
             ),
           ),

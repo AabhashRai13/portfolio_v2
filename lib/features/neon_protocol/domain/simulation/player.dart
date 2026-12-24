@@ -56,6 +56,9 @@ class Player {
 
   bool get isHiding => _hidingPlace != null;
 
+  /// Where the player stood before hiding.
+  Vector2? get hidingEntrance => _hidingPlace?.entrance;
+
   bool get isMoving => _isMoving;
 
   /// How many cells away the player can be heard right now.

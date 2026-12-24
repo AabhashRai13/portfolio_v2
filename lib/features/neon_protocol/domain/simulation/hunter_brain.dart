@@ -29,6 +29,10 @@ class HunterBrain {
   final LevelGrid _grid;
   final math.Random _random;
 
+  /// Whether he sees the player and has made up his mind to come over.
+  static bool hasSpottedPlayer(Hunter hunter) =>
+      hunter.seesPlayer && hunter.suspicion >= curiosity;
+
   void update(
     Hunter hunter, {
     required Player player,
@@ -38,14 +42,20 @@ class HunterBrain {
   }) {
     hunter.stateTime += dt;
     _look(hunter, player, dt);
-    final knowsWhereThePlayerIs = hunter.seesPlayer || hunter.sawPlayerHide;
-    if (!knowsWhereThePlayerIs) _listen(hunter, noises);
+    if (!hunter.seesPlayer) _listen(hunter, noises);
     _act(hunter, player, dt);
     _keepClearOf(others, hunter);
   }
 
+  void noticeHiding(Hunter hunter, Player player) {
+    hunter.sawPlayerHide = hasSpottedPlayer(hunter);
+    if (hunter.sawPlayerHide) _search(hunter, player.hidingEntrance!);
+  }
+
   bool catches(Hunter hunter, Player player) {
-    if (player.isHiding) return hunter.sawPlayerHide && _hasReachedGoal(hunter);
+    if (player.hidingEntrance case final entrance?) {
+      return hunter.sawPlayerHide && _hasReached(hunter, entrance);
+    }
     return hunter.suspicion >= 1 ||
         hunter.position.distanceTo(player.position) < _touchRange &&
             hasLineOfSight(_grid, hunter.position, player.position);
@@ -160,12 +170,18 @@ class HunterBrain {
   }
 
   bool _hasReachedGoal(Hunter hunter) {
-    final x = hunter.position.x.floor();
-    final y = hunter.position.y.floor();
-    final cellsLeft = hunter.route.distanceAt(x, y);
-    final centre = Vector2(x + 0.5, y + 0.5);
+    final cellsLeft = hunter.route.distanceAt(
+      hunter.position.x.floor(),
+      hunter.position.y.floor(),
+    );
     return cellsLeft < 0 ||
-        cellsLeft == 0 && hunter.position.distanceTo(centre) < _arrivalDistance;
+        cellsLeft == 0 && _hasReached(hunter, hunter.position);
+  }
+
+  /// Whether he stands in the middle of the cell that [place] is in.
+  bool _hasReached(Hunter hunter, Vector2 place) {
+    final centre = Vector2(place.x.floor() + 0.5, place.y.floor() + 0.5);
+    return hunter.position.distanceTo(centre) < _arrivalDistance;
   }
 
   void _keepClearOf(List<Hunter> others, Hunter hunter) {

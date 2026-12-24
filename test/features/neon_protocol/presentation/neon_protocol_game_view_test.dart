@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flame/game.dart' hide Matrix4;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -177,6 +180,30 @@ void main() {
     listenBriefly(controller);
   });
 
+  testWidgets('a picture that fails to download offers a reload', (
+    tester,
+  ) async {
+    _withholdAsset(tester, endingIn: 'slink_side.png');
+    final controller = sessionOf([quickLevel]);
+    addTearDown(controller.dispose);
+    await show(tester, controller: controller);
+    final failure = find.text('The game could not load.');
+    for (var i = 0; i < 200 && failure.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(failure, findsOneWidget);
+    expect(find.text('Reload page'), findsOneWidget);
+    expect(find.byType(ErrorWidget), findsNothing);
+    expect(tester.takeException(), isFlutterError);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(tester.takeException(), isNull);
+  });
+
   group('sound', () {
     late NeonProtocolController controller;
     late FakeSoundPlayer sounds;
@@ -256,4 +283,16 @@ void main() {
       expect(sounds.loopVolume, isNull);
     });
   });
+}
+
+void _withholdAsset(WidgetTester tester, {required String endingIn}) {
+  const channel = 'flutter/assets';
+  final messenger = tester.binding.defaultBinaryMessenger
+    ..setMockMessageHandler(channel, (message) async {
+      final key = utf8.decode(Uint8List.sublistView(message!));
+      if (key.endsWith(endingIn)) return null;
+      final file = File('build/unit_test_assets/${Uri.decodeFull(key)}');
+      return ByteData.sublistView(file.readAsBytesSync());
+    });
+  addTearDown(() => messenger.setMockMessageHandler(channel, null));
 }

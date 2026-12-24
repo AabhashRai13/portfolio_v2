@@ -23,6 +23,9 @@ export 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.d
 
 enum WorldStatus { running, caught, escaped }
 
+/// How much the hunters know of the player.
+enum Awareness { unnoticed, suspicious, spotted }
+
 class GameWorld {
   GameWorld(this.level, {math.Random? random})
     : grid = LevelGrid.parse(
@@ -75,6 +78,14 @@ class GameWorld {
       ? 'Get to the ${level.exit}'
       : remainingErrands.first.objective;
 
+  /// The objective in as few words as the level has for it.
+  String get objectiveTitle =>
+      isExitOpen ? objective : remainingErrands.first.title ?? objective;
+
+  /// The name of the part of the level that the player is in, if it has one.
+  String? get location =>
+      level.areaAt(player.position.x.floor(), player.position.y.floor())?.name;
+
   Message? get message => elapsed < _messageEnds ? _lastMessage : null;
 
   Interaction? get availableInteraction => _fixtures.availableTo(player);
@@ -82,6 +93,14 @@ class GameWorld {
   /// How close the player is to being recognised, from 0 to 1.
   double get danger =>
       hunters.fold(0, (most, hunter) => math.max(most, hunter.suspicion));
+
+  Awareness get awareness {
+    if (hunters.any(HunterBrain.hasSpottedPlayer)) return Awareness.spotted;
+    final isSuspected = hunters.any(
+      (hunter) => hunter.suspicion > 0 || hunter.isAlert,
+    );
+    return isSuspected ? Awareness.suspicious : Awareness.unnoticed;
+  }
 
   /// Whether the player can see this hunter or hear his footsteps.
   bool isAwareOf(Hunter hunter) {
@@ -136,7 +155,7 @@ class GameWorld {
     switch (_fixtures.operate(player)) {
       case Interaction.hide:
         for (final hunter in hunters) {
-          hunter.sawPlayerHide = _isWatching(hunter);
+          _brain.noticeHiding(hunter, player);
         }
         _emit(GameEventType.hidden, player.position);
       case Interaction.leaveHiding:
@@ -213,7 +232,8 @@ class GameWorld {
   /// Once for each search, however often he loses sight of the player.
   void _callOnFirstSight(Hunter hunter) {
     if (!hunter.isAlert) hunter.hasCalledTheOthers = false;
-    if (hunter.hasCalledTheOthers || !_isWatching(hunter)) return;
+    if (hunter.hasCalledTheOthers) return;
+    if (!HunterBrain.hasSpottedPlayer(hunter)) return;
     hunter.hasCalledTheOthers = true;
     _calls.add((position: player.position.clone(), loudness: _callLoudness));
     _emit(
@@ -223,9 +243,6 @@ class GameWorld {
       hunter.position,
     );
   }
-
-  bool _isWatching(Hunter hunter) =>
-      hunter.seesPlayer && hunter.suspicion >= HunterBrain.curiosity;
 
   void _collectPickups() {
     if (player.isHiding) return;

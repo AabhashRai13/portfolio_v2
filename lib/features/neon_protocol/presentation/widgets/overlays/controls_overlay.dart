@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
-import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
@@ -58,7 +58,7 @@ class ControlsOverlay extends StatelessWidget {
           Expanded(
             child: Text(
               action,
-              style: SiteText.tagline(GamePalette.chalk, size: 18),
+              style: GameText.pixel(GamePalette.chalk),
             ),
           ),
           Row(spacing: 4, children: caps),

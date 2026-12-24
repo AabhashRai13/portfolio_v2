@@ -10,20 +10,23 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 
-/// A map in the corner that fills in as the player explores.
+/// A map in the corner that keeps the player in its middle and fills in as
+/// they explore.
 class MinimapRenderer {
   static const double _sight = 6;
-  static const double _wideExtent = 140;
-  static const double _narrowExtent = 100;
+
+  /// How many cells the map shows on each side of the player.
+  static const double _reach = 9;
+  static const double _wideExtent = 112;
+  static const double _narrowExtent = 88;
   static const double _narrowScreen = 600;
   static const double _margin = 12;
+  static const double _edge = 2;
+  static const double _cornerMark = 8;
 
   bool visible = true;
 
   final Paint _paint = Paint();
-  final Paint _border = Paint()
-    ..style = PaintingStyle.stroke
-    ..color = GamePalette.chalkDim.withValues(alpha: 0.35);
   final Path _arrow = Path()
     ..addPolygon(const [
       Offset(1.3, 0),
@@ -53,27 +56,53 @@ class MinimapRenderer {
   void render(Canvas canvas, Size size, GameWorld world) {
     _explore(world);
     if (!visible) return;
-    final grid = world.grid;
     final frame = frameOn(size);
-    final extent = frame.width;
-    final cell = extent / math.max(grid.width, grid.height);
+    final player = world.player.position;
     canvas
+      ..drawRect(frame, _paint..color = GamePalette.slate)
       ..drawRect(
-        frame,
-        _paint..color = GamePalette.ink.withValues(alpha: 0.62),
+        frame.deflate(_edge),
+        _paint..color = GamePalette.ink.withValues(alpha: 0.86),
       )
-      ..drawRect(frame, _border)
       ..save()
-      ..translate(
-        frame.left + (extent - grid.width * cell) / 2,
-        frame.top + (extent - grid.height * cell) / 2,
-      )
-      ..scale(cell)
+      ..clipRect(frame.deflate(_edge))
+      ..translate(frame.center.dx, frame.center.dy)
+      ..scale(frame.width / (2 * _reach))
+      ..translate(-player.x, -player.y)
       ..drawPicture(_cellsOf(world));
     _drawItems(canvas, world);
     _drawHunters(canvas, world);
     _drawPlayer(canvas, world.player);
     canvas.restore();
+    _drawCornerMarks(canvas, frame);
+  }
+
+  void _drawCornerMarks(Canvas canvas, Rect frame) {
+    _paint.color = GamePalette.pencil;
+    for (final corner in [
+      frame.topLeft,
+      frame.topRight,
+      frame.bottomLeft,
+      frame.bottomRight,
+    ]) {
+      final across = corner.dx == frame.left ? 1 : -1;
+      final down = corner.dy == frame.top ? 1 : -1;
+      canvas
+        ..drawRect(
+          Rect.fromPoints(
+            corner,
+            corner.translate(across * _cornerMark, down * _edge),
+          ),
+          _paint,
+        )
+        ..drawRect(
+          Rect.fromPoints(
+            corner,
+            corner.translate(across * _edge, down * _cornerMark),
+          ),
+          _paint,
+        );
+    }
   }
 
   bool isExplored(int x, int y) => _explored[y * _grid!.width + x] == 1;
@@ -135,12 +164,14 @@ class MinimapRenderer {
 
   static Color _cellColor(GameWorld world, TileType tile) => switch (tile) {
     TileType.floor => GamePalette.slate,
-    TileType.hedge || TileType.climbingFrame => const Color(0xFF4C7A55),
-    TileType.locker || TileType.playhouse => const Color(0xFF6FA8DC),
+    TileType.hedge || TileType.climbingFrame => const Color(0xFF5E7F55),
+    TileType.locker ||
+    TileType.playhouse ||
+    TileType.bush => const Color(0xFF5E8DB8),
     TileType.door => GamePalette.pencil,
     TileType.exit =>
       world.isExitOpen ? GamePalette.exitGreen : GamePalette.slateLight,
-    _ => const Color(0xFF7D8A92),
+    _ => GamePalette.chalkDim,
   };
 
   void _drawItems(Canvas canvas, GameWorld world) {

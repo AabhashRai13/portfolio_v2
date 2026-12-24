@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -21,9 +22,11 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hiding_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/load_error.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
   NeonProtocolGame({
@@ -42,8 +45,8 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final GameInput input;
   final GameAudio audio;
 
-  late final GameWorld _backdrop = GameWorld(controller.firstLevel);
-  late final Future<GameArt> _art = _paintArt();
+  late final GameWorld _backdrop = _backdropOf(controller.firstLevel);
+  late final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
   final MinimapRenderer _minimap = MinimapRenderer();
   final ScreenEffects _effects = ScreenEffects();
@@ -54,8 +57,19 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     input.minimapVisible,
   ]);
   GameWorld? _world;
+  SceneDressing _dressing = const SceneDressing.none();
   _Renderers? _renderers;
   double _time = 0;
+
+  static GameWorld _backdropOf(LevelDefinition level) {
+    final world = GameWorld(level);
+    final view = level.dressing.menuView;
+    if (view == null) return world;
+    world.player
+      ..position.setValues(view.x, view.y)
+      ..angle = view.angle;
+    return world;
+  }
 
   /// The level in play, or the first one standing still behind the menu.
   GameWorld get _worldInView => controller.world ?? _backdrop;
@@ -63,25 +77,12 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   Color backgroundColor() => GamePalette.haze(_worldInView.level.theme);
 
-  Future<GameArt> _paintArt() async {
-    try {
-      return await GameArt.paint();
-    } catch (error, stackTrace) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stackTrace,
-          library: 'Neon Protocol',
-          context: ErrorDescription('while loading the art'),
-        ),
-      );
-      rethrow;
-    }
-  }
-
   @override
   Future<void> onLoad() async {
-    final art = await _art;
+    final art = await reportingErrors(
+      () => _art,
+      during: 'while loading the art',
+    );
     _renderers = (
       scene: SceneRenderer(art),
       sprites: SpriteRenderer(art),
@@ -108,6 +109,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _whatIsDrawn.removeListener(_runOnlyDuringPlay);
     _minimap.dispose();
     _effects.dispose();
+    _renderers?.scene.dispose();
     _art.then((art) => art.dispose()).ignore();
     super.onRemove();
   }
@@ -140,7 +142,8 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   void _enterWorldInView() {
     if (identical(_worldInView, _world)) return;
-    _world = _worldInView;
+    final world = _world = _worldInView;
+    _dressing = SceneDressing.of(world.level, world.grid);
     _time = 0;
   }
 
@@ -173,6 +176,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       _view,
       detail,
       world.level.theme,
+      dressing: _dressing,
     );
     sprites.render(
       canvas,
@@ -180,6 +184,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       world,
       _view,
       scene.depth,
+      scene.wallsUnderRoof,
       detail.rayCount,
       _time,
     );
@@ -193,14 +198,16 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     canvas.restore();
   }
 
-  /// The eye follows the player about, and looks out of his hiding place
-  /// with him.
+  /// The eye follows the player about. It looks through his own eyes out of
+  /// a hiding place, and at the view that was picked for the menu.
   void _lookAt(GameWorld world, Size size) {
     final fovDegrees = controller.settings.fieldOfView;
     final sway = controller.reducedMotion
         ? 0.0
         : _headMovement(world) * size.height;
-    if (world.player.isHiding) {
+    final isThroughHisEyes =
+        world.player.isHiding || identical(world, _backdrop);
+    if (isThroughHisEyes) {
       _view.update(
         size: size,
         fovDegrees: fovDegrees,

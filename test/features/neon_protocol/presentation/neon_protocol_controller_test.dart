@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -282,7 +283,7 @@ void main() {
         controller.tick(frame);
       }
       expect(changes, 0);
-      controller.intent.creep = true;
+      controller.intent.forward = 1;
       controller.tick(frame);
       expect(changes, 1);
     });
@@ -298,9 +299,10 @@ void main() {
       HudState.of(world),
       const HudState(
         objective: 'Find the keys',
-        pace: Pace.creep,
+        noise: Noise.still,
         isHiding: false,
         balls: 2,
+        items: [(item: PickupType.keys, isHeld: false)],
         interaction: Interaction.openDoor,
       ),
     );

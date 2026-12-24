@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/load_error.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart'
     deferred as game;
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_load_status.dart';
@@ -6,33 +7,28 @@ import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_lo
 /// Downloads the game the first time it is shown, so visitors who never play
 /// do not pay for it.
 class NeonProtocolLoader extends StatefulWidget {
-  const NeonProtocolLoader({this.load, this.builder, super.key});
+  const NeonProtocolLoader({
+    this.load,
+    this.builder,
+    this.isPlaying,
+    super.key,
+  });
 
   final Future<void> Function()? load;
   final WidgetBuilder? builder;
+
+  /// Passed on to the game, which says whether a level is being played.
+  final ValueNotifier<bool>? isPlaying;
 
   @override
   State<NeonProtocolLoader> createState() => _NeonProtocolLoaderState();
 }
 
 class _NeonProtocolLoaderState extends State<NeonProtocolLoader> {
-  late final Future<void> _download = _load();
-
-  Future<void> _load() async {
-    try {
-      await (widget.load ?? game.loadLibrary)();
-    } catch (error, stackTrace) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stackTrace,
-          library: 'Neon Protocol',
-          context: ErrorDescription('while downloading the game'),
-        ),
-      );
-      rethrow;
-    }
-  }
+  late final Future<void> _download = reportingErrors(
+    widget.load ?? game.loadLibrary,
+    during: 'while downloading the game',
+  );
 
   @override
   Widget build(BuildContext context) => FutureBuilder<void>(
@@ -42,7 +38,8 @@ class _NeonProtocolLoaderState extends State<NeonProtocolLoader> {
       if (download.connectionState != ConnectionState.done) {
         return const GameLoadProgress();
       }
-      return widget.builder?.call(context) ?? game.NeonProtocolGameView();
+      return widget.builder?.call(context) ??
+          game.NeonProtocolGameView(isPlaying: widget.isPlaying);
     },
   );
 }

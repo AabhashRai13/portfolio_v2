@@ -6,6 +6,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/ground_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/prop_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/sky_panorama.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/sprite_brush.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
@@ -22,19 +23,21 @@ final Size _spriteAtlasSize = Size(
 class GameArt {
   GameArt._({
     required _Texture walls,
-    required Map<LevelTheme, _Texture> grounds,
+    required Map<GroundKind, _Texture> grounds,
     required _Texture ceiling,
     required Map<LevelTheme, _Texture> skies,
     required _Texture sprites,
     required _Texture spriteLight,
+    required _Texture props,
     required Map<HunterProfile, _WalkSheets> hunters,
     required _WalkSheets player,
+    required _Texture lamp,
   }) : _walls = walls,
        _farWalls = walls.smoothed(),
        _grounds = grounds,
        _farGrounds = {
-         for (final MapEntry(key: theme, value: ground) in grounds.entries)
-           theme: ground.smoothed(),
+         for (final MapEntry(key: kind, value: ground) in grounds.entries)
+           kind: ground.smoothed(),
        },
        _ceiling = ceiling,
        _farCeiling = ceiling.smoothed(),
@@ -42,8 +45,11 @@ class GameArt {
        _sprites = sprites,
        _farSprites = sprites.smoothed(),
        _spriteLight = spriteLight,
+       _props = props,
+       _farProps = props.smoothed(),
        _hunters = hunters,
-       _player = player;
+       _player = player,
+       _lamp = lamp;
 
   /// The walk sheets come first, because only they can fail, and by then
   /// nothing else is made that would be left undisposed.
@@ -52,6 +58,10 @@ class GameArt {
     final sprites = SpriteSheet();
     paintItems(sprites);
     final spritePictures = sprites.finish();
+    final props = SpriteSheet();
+    paintProps(props);
+    final propPictures = props.finish();
+    propPictures.light.dispose();
     return GameArt._(
       walls: await _Texture.of(
         paintWallAtlas(),
@@ -60,9 +70,9 @@ class GameArt {
         tileModeDown: TileMode.clamp,
       ),
       grounds: {
-        for (final theme in LevelTheme.values)
-          theme: await _Texture.of(
-            paintGround(theme),
+        for (final kind in GroundKind.values)
+          kind: await _Texture.of(
+            paintGround(kind),
             const Size.square(groundSize),
           ),
       },
@@ -87,8 +97,21 @@ class GameArt {
         quality: _smooth,
         blendMode: BlendMode.plus,
       ),
+      props: await _Texture.of(
+        propPictures.body,
+        propSheetSize,
+        tileModeAcross: TileMode.decal,
+        tileModeDown: TileMode.decal,
+      ),
       hunters: Map.fromIterables(HunterProfile.values, hunters),
       player: player,
+      lamp: await _Texture.of(
+        paintLamp(),
+        lampFrameSize,
+        quality: FilterQuality.low,
+        tileModeAcross: TileMode.decal,
+        tileModeDown: TileMode.decal,
+      ),
     );
   }
 
@@ -119,16 +142,19 @@ class GameArt {
 
   final _Texture _walls;
   final _Texture _farWalls;
-  final Map<LevelTheme, _Texture> _grounds;
-  final Map<LevelTheme, _Texture> _farGrounds;
+  final Map<GroundKind, _Texture> _grounds;
+  final Map<GroundKind, _Texture> _farGrounds;
   final _Texture _ceiling;
   final _Texture _farCeiling;
   final Map<LevelTheme, _Texture> _skies;
   final _Texture _sprites;
   final _Texture _farSprites;
   final _Texture _spriteLight;
+  final _Texture _props;
+  final _Texture _farProps;
   final Map<HunterProfile, _WalkSheets> _hunters;
   final _WalkSheets _player;
+  final _Texture _lamp;
 
   /// Crisp pixels up close; smoothed where several texels share a pixel.
   Paint walls({required bool isShrunk}) =>
@@ -136,12 +162,11 @@ class GameArt {
   Paint sprites({required bool isShrunk}) =>
       (isShrunk ? _farSprites : _sprites).paint;
 
-  Paint ground(LevelTheme theme, {required bool isShrunk}) =>
-      (isShrunk ? _farGrounds : _grounds)[theme]!.paint;
+  Paint props({required bool isShrunk}) =>
+      (isShrunk ? _farProps : _props).paint;
 
-  /// The ground under a roof.
-  Paint floor({required bool isShrunk}) =>
-      ground(LevelTheme.corridors, isShrunk: isShrunk);
+  Paint ground(GroundKind kind, {required bool isShrunk}) =>
+      (isShrunk ? _farGrounds : _grounds)[kind]!.paint;
   Paint ceiling({required bool isShrunk}) =>
       (isShrunk ? _farCeiling : _ceiling).paint;
 
@@ -153,6 +178,7 @@ class GameArt {
 
   /// Only outdoor themes have one.
   Paint sky(LevelTheme theme) => _skies[theme]!.paint;
+  Paint get lamp => _lamp.paint;
 
   Rect item(ItemSprite item) => item.frame;
 
@@ -168,8 +194,11 @@ class GameArt {
       _sprites,
       _farSprites,
       _spriteLight,
+      _props,
+      _farProps,
       for (final sheets in _hunters.values) ...sheets.values,
       ..._player.values,
+      _lamp,
     ]) {
       texture.dispose();
     }
@@ -186,7 +215,8 @@ class _Texture {
     BlendMode blendMode = BlendMode.srcOver,
     TileMode tileModeAcross = TileMode.repeated,
     TileMode tileModeDown = TileMode.repeated,
-  }) : _tileModeDown = tileModeDown,
+  }) : _tileModeAcross = tileModeAcross,
+       _tileModeDown = tileModeDown,
        _shader = ImageShader(
          _image,
          tileModeAcross,
@@ -240,6 +270,7 @@ class _Texture {
   }
 
   final Image _image;
+  final TileMode _tileModeAcross;
   final TileMode _tileModeDown;
   final ImageShader _shader;
   final Paint paint = Paint();
@@ -247,6 +278,7 @@ class _Texture {
   _Texture smoothed() => _Texture._(
     _image.clone(),
     quality: FilterQuality.medium,
+    tileModeAcross: _tileModeAcross,
     tileModeDown: _tileModeDown,
   );
 

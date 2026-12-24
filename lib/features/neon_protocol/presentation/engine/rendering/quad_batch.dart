@@ -72,10 +72,13 @@ class QuadBatch {
   }
 
   /// [colorBlend] combines the texture, as the source, with the quad colours.
+  /// The quads are forgotten afterwards unless they are told to [stay] for
+  /// another pass.
   void draw(
     Canvas canvas,
     Paint paint, {
     BlendMode colorBlend = BlendMode.modulate,
+    bool stay = false,
   }) {
     if (_count == 0) return;
     final vertices = Vertices.raw(
@@ -91,7 +94,7 @@ class QuadBatch {
     );
     canvas.drawVertices(vertices, colorBlend, paint);
     vertices.dispose();
-    _count = 0;
+    if (!stay) _count = 0;
   }
 
   static Uint16List _twoTrianglesPerQuad(int quads) {

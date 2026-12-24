@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
 
 import '../../../helpers/site_test_harness.dart';
 import '../helpers/fake_pointer_lock.dart';
+import '../helpers/game_font.dart';
 import '../helpers/loaded_game.dart';
 import '../helpers/test_levels.dart';
 import '../helpers/test_session.dart';
@@ -19,6 +19,8 @@ const _phone = Size(327, 660);
 final LevelDefinition _doorAhead = levelOf(['######', '#PD.X#', '######']);
 
 void main() {
+  setUpAll(loadGameFont);
+
   late NeonProtocolController controller;
   late FakePointerLock lock;
 
@@ -186,9 +188,6 @@ void main() {
       final areas = {
         for (final label in [..._alwaysShown, 'Throw', 'Use'])
           label: tester.getRect(control(label)),
-        "the page's button":
-            const Offset(GameCornerButton.margin, GameCornerButton.margin) &
-            const Size.square(GameCornerButton.size),
       };
       final screen = (Offset.zero & size).deflate(12);
       for (final MapEntry(key: label, value: area) in areas.entries) {

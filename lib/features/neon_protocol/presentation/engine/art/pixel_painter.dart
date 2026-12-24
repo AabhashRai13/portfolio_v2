@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/tiny_font.dart';
 
 /// Paints a texture with hard edges on its own pixel grid.
 class PixelPainter {
@@ -15,6 +16,9 @@ class PixelPainter {
   void disc(double x, double y, double radius, Color color) =>
       _canvas.drawCircle(Offset(x, y), radius, _flat(color));
 
+  void oval(double x, double y, double width, double height, Color color) =>
+      _canvas.drawOval(Rect.fromLTWH(x, y, width, height), _flat(color));
+
   void circle(double x, double y, double radius, double width, Color color) =>
       _canvas.drawCircle(Offset(x, y), radius, _stroke(width, color));
 
@@ -23,6 +27,31 @@ class PixelPainter {
 
   void shape(List<Offset> corners, Color color) =>
       _canvas.drawPath(Path()..addPolygon(corners, true), _flat(color));
+
+  /// Capitals and figures, each pixel of them [scale] pixels wide.
+  void text(double x, double y, String words, Color color, {double scale = 1}) {
+    for (var letter = 0; letter < words.length; letter++) {
+      final left = x + letter * TinyFont.advance * scale;
+      for (final (column, row) in TinyFont.pixelsOf(words[letter])) {
+        box(left + column * scale, y + row * scale, scale, scale, color);
+      }
+    }
+  }
+
+  /// As [text], with the words set evenly about [middle].
+  void centredText(
+    double middle,
+    double y,
+    String words,
+    Color color, {
+    double scale = 1,
+  }) => text(
+    (middle - TinyFont.widthOf(words) * scale / 2).roundToDouble(),
+    y,
+    words,
+    color,
+    scale: scale,
+  );
 
   /// Turns the pixels in this area transparent again.
   void erase(double x, double y, double width, double height) =>

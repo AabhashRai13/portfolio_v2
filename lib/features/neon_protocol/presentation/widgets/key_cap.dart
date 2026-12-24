@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 
 /// A key or button of the player's, as it is named in prompts and help.
 class KeyCap extends StatelessWidget {
@@ -15,24 +15,26 @@ class KeyCap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(
+    decoration: const BoxDecoration(
       color: GamePalette.slate,
-      shape: BeveledRectangleBorder(
-        side: BorderSide(color: GamePalette.chalkDim.withValues(alpha: 0.6)),
-        borderRadius: const BorderRadius.all(Radius.circular(4)),
+      border: Border(
+        top: BorderSide(color: GamePalette.slateLight, width: 2),
+        left: BorderSide(color: GamePalette.slateLight, width: 2),
+        right: BorderSide(color: GamePalette.slateLight, width: 2),
+        bottom: BorderSide(color: GamePalette.chalkDim, width: 4),
       ),
     ),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minWidth: _size, minHeight: _size),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
           child: icon == null
               ? Text(
                   label,
-                  style: SiteText.tagline(GamePalette.chalkDim, size: 15),
+                  style: GameText.pixel(GamePalette.chalkDim),
                 )
               : Icon(
                   icon,

@@ -28,6 +28,7 @@ class NeonProtocolGameView extends StatefulWidget {
     this.controller,
     this.pointerLock,
     this.soundPlayer,
+    this.isPlaying,
     super.key,
   });
 
@@ -39,6 +40,9 @@ class NeonProtocolGameView extends StatefulWidget {
 
   /// Disposed with the view.
   final SoundPlayer? soundPlayer;
+
+  /// Told whether a level is being played, as opposed to a menu being up.
+  final ValueNotifier<bool>? isPlaying;
 
   @override
   State<NeonProtocolGameView> createState() => _NeonProtocolGameViewState();
@@ -143,6 +147,7 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
   }
 
   void _onControllerChange() {
+    widget.isPlaying?.value = _controller.screen == GameScreen.playing;
     _showOverlays();
     _updateAudio();
     if (_controller.screen != GameScreen.playing) return;

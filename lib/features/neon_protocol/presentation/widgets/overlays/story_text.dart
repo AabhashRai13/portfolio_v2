@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 
 class StoryText extends StatelessWidget {
   const StoryText(this.words, {super.key});
@@ -10,6 +10,6 @@ class StoryText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     words,
-    style: SiteText.body(GamePalette.chalkDim, size: 16),
+    style: GameText.pixel(GamePalette.chalkDim, height: 1.4),
   );
 }

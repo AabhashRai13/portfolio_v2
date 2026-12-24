@@ -69,6 +69,7 @@ class SpriteRenderer {
     GameWorld world,
     CameraView camera,
     Float32List depth,
+    List<bool> wallsUnderRoof,
     int columns,
     double time,
   ) {
@@ -82,11 +83,25 @@ class SpriteRenderer {
         depth: depth,
         first: first,
         last: last,
-        spriteDepth: sprite.depth,
+        spriteDepth: sprite.depth - sprite.depthSlack,
       );
-      if (_runs.count == 0) continue;
+      final risesOverWalls = sprite.isProp;
+      if (_runs.count == 0 && !risesOverWalls) continue;
       if (sprite.hasBody) {
         _addRuns(_bodies, sprite, _runs, columnWidth, sprite.bodyTint(fog));
+        if (risesOverWalls) {
+          _addTopsOverWalls(
+            _bodies,
+            sprite,
+            camera,
+            depth,
+            wallsUnderRoof,
+            first: first,
+            last: last,
+            columnWidth: columnWidth,
+            color: sprite.bodyTint(fog),
+          );
+        }
         _bodies.draw(canvas, _artOf(sprite), colorBlend: BlendMode.dstATop);
       }
       if (sprite.glow > 0) {
@@ -96,11 +111,54 @@ class SpriteRenderer {
     }
   }
 
-  Paint _artOf(Billboard sprite) =>
-      sprite.sheet ?? _art.sprites(isShrunk: _isShrunk(sprite));
+  Paint _artOf(Billboard sprite) {
+    if (sprite.sheet case final sheet?) return sheet;
+    final isShrunk = _isShrunk(sprite);
+    return sprite.isProp
+        ? _art.props(isShrunk: isShrunk)
+        : _art.sprites(isShrunk: isShrunk);
+  }
 
   static bool _isShrunk(Billboard sprite) =>
       sprite.height < sprite.frame.height;
+
+  /// A wall hides only what is no taller than itself, so a tree behind one
+  /// still shows above it, unless a ceiling meets the wall there.
+  static void _addTopsOverWalls(
+    QuadBatch batch,
+    Billboard sprite,
+    CameraView camera,
+    Float32List depth,
+    List<bool> wallsUnderRoof, {
+    required int first,
+    required int last,
+    required double columnWidth,
+    required int color,
+  }) {
+    final frame = sprite.frame;
+    final texelsPerPixel = frame.width / sprite.width;
+    final texelsPerRow = frame.height / sprite.height;
+    for (var column = first; column < last && !batch.isFull; column++) {
+      final isHidden = depth[column] <= sprite.depth - sprite.depthSlack;
+      if (!isHidden || wallsUnderRoof[column]) continue;
+      final wallTop = camera.wallTopAt(depth[column]);
+      final bottom = math.min(wallTop, sprite.bottom);
+      if (bottom <= sprite.top) continue;
+      final left = math.max(sprite.left, column * columnWidth);
+      final right = math.min(sprite.right, (column + 1) * columnWidth);
+      batch.add(
+        left,
+        sprite.top,
+        right,
+        bottom,
+        u0: frame.left + (left - sprite.left) * texelsPerPixel,
+        v0: frame.top,
+        u1: frame.left + (right - sprite.left) * texelsPerPixel,
+        v1: frame.top + (bottom - sprite.top) * texelsPerRow,
+        color: color,
+      );
+    }
+  }
 
   static void _addRuns(
     QuadBatch batch,

@@ -112,8 +112,10 @@ void main() {
       return pixels.blueAt(5, 5) - pixels.redAt(5, 5);
     }
 
-    expect(await bluenessOverhead(LevelTheme.playground), greaterThan(15));
-    expect(await bluenessOverhead(LevelTheme.corridors), lessThan(15));
+    final sky = await bluenessOverhead(LevelTheme.playground);
+    final ceiling = await bluenessOverhead(LevelTheme.corridors);
+    printOnFailure('sky $sky, ceiling $ceiling');
+    expect(sky, greaterThan(ceiling + 20));
   });
 
   testWidgets('a roof ends where the open air begins', (tester) async {
@@ -221,7 +223,8 @@ void main() {
         _size,
       );
       return [
-        for (var x = 24; x < 216; x += 6) pixels.redAt(x, 90) < 30,
+        // Darker than any paint, even on the side away from the sun.
+        for (var x = 24; x < 216; x += 6) pixels.redAt(x, 90) < 23,
       ];
     }
 

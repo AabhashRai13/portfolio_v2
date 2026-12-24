@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/data/levels/campaign.dart';
@@ -9,6 +8,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profi
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
@@ -23,6 +23,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlay
 
 import '../../../helpers/site_test_harness.dart';
 import '../helpers/fake_pointer_lock.dart';
+import '../helpers/game_font.dart';
 import '../helpers/loaded_game.dart';
 import '../helpers/test_levels.dart';
 import '../helpers/test_session.dart';
@@ -93,6 +94,7 @@ void main() {
     return label;
   }
 
+  setUpAll(loadGameFont);
   setUp(() => storage = {});
 
   testWidgets('Play leads to the HUD', (tester) async {
@@ -104,8 +106,8 @@ void main() {
     expect(controller.screen, GameScreen.playing);
     expect(find.byType(OverlayFrame), findsNothing);
     expect(find.text('Find the keys'), findsOneWidget);
-    expect(find.text('Walking'), findsOneWidget);
-    expect(find.text('0 balls'), findsOneWidget);
+    expect(find.bySemanticsLabel('Key: not yet'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 balls'), findsOneWidget);
   });
 
   group('the story', () {
@@ -325,35 +327,71 @@ void main() {
           ),
         );
 
-        final plateSizes = <Size>{};
-        for (final (pace, label) in [
-          (Pace.creep, 'Creeping'),
-          (Pace.walk, 'Walking'),
-          (Pace.run, 'Running'),
-        ]) {
+        final statusSizes = <Size>{};
+        for (final noise in Noise.values) {
           for (final isHiding in [false, true]) {
-            hud.value = _sneaking(pace, isHiding: isHiding);
+            hud.value = _sneaking(noise, isHiding: isHiding);
             await tester.pump();
-            final shown = isHiding ? 'Hidden' : label;
-            for (final text in [shown, '3 balls']) {
-              expect(_isOnOneLine(tester, text), isTrue, reason: text);
-            }
-            plateSizes.add(_plateAround(tester, shown).size);
+            expect(tester.takeException(), isNull);
+            statusSizes.add(tester.getSize(find.byKey(GameHud.statusKey)));
           }
         }
-        expect(plateSizes, hasLength(1));
+        expect(statusSizes, hasLength(1));
       });
     }
+
+    testWidgets('says whether anybody has noticed the player', (
+      tester,
+    ) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      for (final (awareness, isHiding, shown) in [
+        (Awareness.unnoticed, false, null),
+        (Awareness.unnoticed, true, 'Hidden'),
+        (Awareness.suspicious, false, 'Noticed?'),
+        (Awareness.suspicious, true, 'Noticed?'),
+        (Awareness.spotted, false, 'Spotted!'),
+      ]) {
+        hud.value = HudState(
+          objective: 'Reach the back door',
+          location: 'Main corridor',
+          noise: Noise.walking,
+          isHiding: isHiding,
+          balls: 0,
+          awareness: awareness,
+          suspicion: 3,
+          interaction: null,
+        );
+        await tester.pump();
+        for (final words in ['Hidden', 'Noticed?', 'Spotted!']) {
+          expect(
+            find.text(words),
+            words == shown ? findsOneWidget : findsNothing,
+            reason: '$awareness, hiding: $isHiding',
+          );
+        }
+        expect(find.text('Main corridor'), findsOneWidget);
+      }
+    });
 
     testWidgets('rebuilds only what has changed', (tester) async {
       await show(tester);
       await choose(tester, 'Play');
-      final balls = tester.widget(find.text('0 balls'));
-      controller.intent.creep = true;
+      final balls = tester.widget(find.bySemanticsLabel('0 balls'));
+      controller.intent.forward = 1;
       controller.tick(frame);
       await tester.pump();
-      expect(find.text('Creeping'), findsOneWidget);
-      expect(tester.widget(find.text('0 balls')), same(balls));
+      expect(find.bySemanticsLabel('Walking'), findsOneWidget);
+      expect(tester.widget(find.bySemanticsLabel('0 balls')), same(balls));
     });
 
     testWidgets('offers a hiding place, then the way out of it', (
@@ -407,12 +445,9 @@ void main() {
             await tester.pump();
             expect(tester.takeException(), isNull);
             final parts = {
-              for (final text in [
-                'Find the keys',
-                'Walking',
-                'Open door',
-              ])
-                text: _plateAround(tester, text),
+              'the objective': _plateAround(tester, 'Find the keys'),
+              'the status': tester.getRect(find.byKey(GameHud.statusKey)),
+              'the prompt': tester.getRect(find.byKey(GameHud.promptKey)),
             };
             final obstacles = {
               'crosshair': Rect.fromCircle(
@@ -420,7 +455,6 @@ void main() {
                 radius: 32,
               ),
               'map': MinimapRenderer.frameOn(size),
-              "the page's button": _pageButton,
               if (platform == TargetPlatform.iOS)
                 for (final label in _touchLabels)
                   label: tester.getRect(find.bySemanticsLabel(label).last),
@@ -877,7 +911,10 @@ void main() {
       );
       expect(message.overlaps(crosshair), isFalse, reason: '$message');
       expect(message.overlaps(MinimapRenderer.frameOn(size)), isFalse);
-      expect(message.overlaps(_plateAround(tester, '0 balls')), isFalse);
+      expect(
+        message.overlaps(tester.getRect(find.byKey(GameHud.statusKey))),
+        isFalse,
+      );
       expect((Offset.zero & size).contains(message.bottomRight), isTrue);
     }, variant: _onPhoneAndDesktop);
   }
@@ -913,21 +950,14 @@ LevelDefinition _answeredWith(Message reply) => levelOf(
   ],
 );
 
-HudState _sneaking(Pace pace, {required bool isHiding}) => HudState(
+HudState _sneaking(Noise noise, {required bool isHiding}) => HudState(
   objective: 'Reach the back door',
-  pace: pace,
+  noise: noise,
   isHiding: isHiding,
   balls: Player.mostBalls,
+  items: const [(item: PickupType.keys, isHeld: true)],
   interaction: null,
 );
-
-bool _isOnOneLine(WidgetTester tester, String text) {
-  final paragraph = tester.renderObject<RenderParagraph>(
-    find.descendant(of: find.text(text), matching: find.byType(RichText)),
-  );
-  return paragraph.getMaxIntrinsicWidth(double.infinity) <=
-      paragraph.size.width;
-}
 
 Rect _plateAround(WidgetTester tester, String text) => tester.getRect(
   find.ancestor(of: find.text(text), matching: find.byType(DecoratedBox)).first,
