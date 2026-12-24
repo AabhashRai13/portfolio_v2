@@ -166,6 +166,19 @@ void main() {
       expect(world.player.position.x, closeTo(2.5, 0.1));
     });
 
+    test('looks out of the side that the player got in by', () {
+      final world = GameWorld(
+        levelOf(['######', '#P...#', '#.LL.#', '#....#', '######']),
+      );
+      world.player
+        ..position = Vector2(2.3, 1.75)
+        ..angle = math.atan2(0.25, 0.8);
+      run(world, intent: interacting());
+      expect(world.player.position.x, closeTo(3.5, 1e-3));
+      expect(world.player.position.y, closeTo(2.1, 1e-3));
+      expect(world.player.angle, closeTo(-math.pi / 2, 1e-6));
+    });
+
     test('nobody sees a hidden player', () {
       final world = GameWorld(levelOf(['########', '#1....PL', '########']))
         ..hunters.single.facing = math.pi
@@ -314,7 +327,7 @@ void main() {
       expect(run(world, intent: throwing), isEmpty);
       world.player
         ..balls = 1
-        ..hideIn(0, 1);
+        ..hideIn(0, 1, outwards: Vector2(1, 0));
       run(world, intent: PlayerIntent()..throwBall = true);
       expect(world.player.balls, 1);
     });

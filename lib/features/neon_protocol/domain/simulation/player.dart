@@ -78,10 +78,10 @@ class Player {
     _isMoving = walked > 0;
   }
 
-  /// Steps into the wall cell at ([x], [y]) and looks out of it.
-  void hideIn(int x, int y) {
+  /// Steps into the wall cell at ([x], [y]) and looks out of the side that
+  /// faces [outwards], a step along one axis.
+  void hideIn(int x, int y, {required Vector2 outwards}) {
     final centre = Vector2(x + 0.5, y + 0.5);
-    final outwards = _alongOneAxis(position - centre);
     _hidingPlace = (
       entrance: position,
       outlook: math.atan2(outwards.y, outwards.x),
@@ -126,11 +126,6 @@ class Player {
     if (heading.length > 1) heading.normalize();
     return heading;
   }
-
-  static Vector2 _alongOneAxis(Vector2 direction) =>
-      direction.x.abs() > direction.y.abs()
-      ? Vector2(direction.x.sign, 0)
-      : Vector2(0, direction.y.sign);
 }
 
 typedef _HidingPlace = ({Vector2 entrance, double outlook});

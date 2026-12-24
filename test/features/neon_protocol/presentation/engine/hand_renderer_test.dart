@@ -23,7 +23,7 @@ void main() {
     final player = Player(position: Vector2(1.5, 1.5))
       ..balls = balls
       ..bobPhase = bobPhase;
-    if (isHiding) player.hideIn(2, 1);
+    if (isHiding) player.hideIn(2, 1, outwards: Vector2(-1, 0));
     return drawn(
       tester,
       _size,
