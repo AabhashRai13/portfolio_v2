@@ -102,7 +102,7 @@ void main() {
     final walking = followed(0).singleWhere((sprite) => !sprite.isFlat);
     expect(walking.frame, walkingFrame(0));
 
-    world.player.hideIn(0, 5);
+    world.player.hideIn(0, 5, outwards: Vector2(1, 0));
     expect(followed(0).where((sprite) => !sprite.isFlat), isEmpty);
   });
 

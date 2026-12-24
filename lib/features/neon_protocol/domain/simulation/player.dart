@@ -82,15 +82,13 @@ class Player {
     if (_isMoving) _turnBodyTowards(math.atan2(step.y, step.x), dt);
   }
 
-  /// Steps into the wall cell at ([x], [y]) and looks out of it.
-  void hideIn(int x, int y) {
-    final centre = Vector2(x + 0.5, y + 0.5);
-    final outwards = _alongOneAxis(position - centre);
+  /// Steps into the wall cell at ([x], [y]) and looks [outwards] from it.
+  void hideIn(int x, int y, {required Vector2 outwards}) {
     _hidingPlace = (
       entrance: position,
       outlook: math.atan2(outwards.y, outwards.x),
     );
-    position = centre + outwards * 0.4;
+    position = Vector2(x + 0.5, y + 0.5) + outwards * 0.4;
     angle = _hidingPlace!.outlook;
     pitch = 0;
   }
@@ -139,11 +137,6 @@ class Player {
     if (heading.length > 1) heading.normalize();
     return heading;
   }
-
-  static Vector2 _alongOneAxis(Vector2 direction) =>
-      direction.x.abs() > direction.y.abs()
-      ? Vector2(direction.x.sign, 0)
-      : Vector2(0, direction.y.sign);
 }
 
 typedef _HidingPlace = ({Vector2 entrance, double outlook});

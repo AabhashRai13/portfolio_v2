@@ -44,7 +44,11 @@ class Fixtures {
       case Interaction.openDoor:
         _facedDoor.open();
       case Interaction.hide:
-        player.hideIn(_faced.cellX, _faced.cellY);
+        player.hideIn(
+          _faced.cellX,
+          _faced.cellY,
+          outwards: _outOfFacedSide(player),
+        );
       case Interaction.leaveHiding:
         player.leaveHiding();
       case null:
@@ -72,6 +76,10 @@ class Fixtures {
   static bool _isOccupied(Door door, Player player, List<Hunter> hunters) =>
       overlapsCell(player.position, Player.radius, door.x, door.y) ||
       hunters.any(
+  Vector2 _outOfFacedSide(Player player) => _faced.crossedVertical
+      ? Vector2(-math.cos(player.angle).sign, 0)
+      : Vector2(0, -math.sin(player.angle).sign);
+
         (hunter) =>
             overlapsCell(hunter.position, Hunter.radius, door.x, door.y),
       );
