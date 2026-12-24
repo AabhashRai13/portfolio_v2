@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
@@ -54,6 +55,10 @@ class LevelSprites {
   static const double _shownCrouching = 0.66;
 
   static const double _hopHeight = 0.05;
+  static const double _drawnUpToStrike = 1.08;
+  static const double _raisedArmSize = 0.42;
+  static const double _stoneSize = 0.09;
+  static const double _stoneHeight = 0.42;
   static const double _dustSize = 0.18;
   static const double _sweatSize = 0.2;
   static const double _headHeight = 0.6;
@@ -98,6 +103,9 @@ class LevelSprites {
     }
     for (final ball in world.balls) {
       _addThrownBall(ball);
+    }
+    for (final stone in world.stones) {
+      _addStone(stone);
     }
     for (final cloud in world.haze.clouds) {
       _addCloud(cloud, time);
@@ -155,6 +163,9 @@ class LevelSprites {
       lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
     );
     if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
+    if (player.secondsSinceHurt < _burstSeconds) {
+      _addBurst(x, y, player.secondsSinceHurt);
+    }
     if (!player.isRunning) return;
     _addDust(x, y, player.heading, player.bobPhase / Player.stride);
     if (world.awareness == Awareness.chased) _addSweat(x, y, time);
@@ -237,13 +248,36 @@ class LevelSprites {
         y,
         sheet: sheet,
         lift: hunter.isChasing ? _hopOf(hunter.walked, Hunter.stride) : 0,
+        stretch: hunter.windUp == null ? 1 : _drawnUpToStrike,
       );
     }
+    if (hunter.windUp != null) _addRaisedArm(x, y, hunter.facing);
     if (hunter.isChasing) {
       _addDust(x, y, hunter.facing, hunter.walked / Hunter.stride);
     }
     if (hunter.isAlert) _addAlarm(x, y);
   }
+
+  /// No picture of anybody strikes, so he draws himself up under the arc
+  /// of what he is about to bring down.
+  void _addRaisedArm(double x, double y, double facing) => _addStanding(
+    _items[ItemSprite.swoosh.index],
+    x + math.cos(facing) * 0.15,
+    y + math.sin(facing) * 0.15,
+    width: _raisedArmSize,
+    height: _raisedArmSize,
+    foot: _headHeight,
+    isLit: true,
+  );
+
+  void _addStone(Stone stone) => _addStanding(
+    _items[ItemSprite.stone.index],
+    stone.position.x,
+    stone.position.y,
+    width: _stoneSize,
+    height: _stoneSize,
+    foot: _stoneHeight,
+  );
 
   /// No picture of him falls over, so he slumps and sways under his stars.
   void _addStunned(Hunter hunter, WalkerLook look, Paint sheet, double time) {

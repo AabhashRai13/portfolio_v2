@@ -68,4 +68,29 @@ void main() {
     expect(await litPixels('.', sprinklersOn: true), 0);
     expect(await litPixels(',', sprinklersOn: true), greaterThan(50));
   });
+
+  testWidgets('a blow reddens the view for a moment', (tester) async {
+    final world = watched(suspicion: 0);
+    expect((await view(tester, world)).alphaAt(40, 40), 0);
+    world.player.hurt(20);
+    final hurt = await view(tester, world);
+    expect(hurt.alphaAt(40, 40), greaterThan(0));
+    expect(hurt.redAt(40, 40), greaterThan(hurt.blueAt(40, 40)));
+    world.player.secondsSinceHurt = 1;
+    expect((await view(tester, world)).alphaAt(40, 40), 0);
+  });
+
+  testWidgets('the view comes back out of the dark after a detention', (
+    tester,
+  ) async {
+    final world = watched(suspicion: 0)..secondsSinceDetention = 0;
+    expect((await view(tester, world)).alphaAt(40, 40), 255);
+    world.secondsSinceDetention = 0.8;
+    expect(
+      (await view(tester, world)).alphaAt(40, 40),
+      inExclusiveRange(0, 255),
+    );
+    world.secondsSinceDetention = 5;
+    expect((await view(tester, world)).alphaAt(40, 40), 0);
+  });
 }

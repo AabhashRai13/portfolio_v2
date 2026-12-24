@@ -62,17 +62,24 @@ void winLevel(NeonProtocolController controller) {
   throw StateError('The level never ended');
 }
 
+/// A teacher only has to get hold of the player. A rival has to land the
+/// blow that finishes him.
 void loseLevel(
   NeonProtocolController controller, {
   HunterProfile to = HunterProfile.stroud,
 }) {
   final world = controller.world!;
-  world.hunters.add(
-    Hunter(
-      profile: to,
-      position: world.player.position.clone(),
-      grid: world.grid,
-    ),
+  final hunter = Hunter(
+    profile: to,
+    position: world.player.position.clone(),
+    grid: world.grid,
   );
+  world.hunters.add(hunter);
+  if (to.weapon != null) {
+    world.player.health = 1;
+    hunter
+      ..enter(HunterState.chasing)
+      ..windUp = frame / 2;
+  }
   controller.tick(frame);
 }

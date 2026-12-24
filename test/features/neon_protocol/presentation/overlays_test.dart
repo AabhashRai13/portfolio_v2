@@ -302,21 +302,20 @@ void main() {
       expect(find.text('Your best: A+ in 1:05'), findsOneWidget);
     });
 
-    testWidgets('the staff and the rivals end it in their own ways', (
-      tester,
-    ) async {
+    testWidgets('each of them ends it in his own way', (tester) async {
       await show(tester);
-      controller.startNewGame();
-      loseLevel(controller, to: HunterProfile.grimsby);
-      await tester.pump();
-      expect(find.text('Detention'), findsOneWidget);
-      expect(find.textContaining('Dr Grimsby has you'), findsOneWidget);
-
-      controller.restartLevel();
-      loseLevel(controller, to: HunterProfile.moose);
-      await tester.pump();
-      expect(find.text('They got you'), findsOneWidget);
-      expect(find.textContaining('Moose saw you first'), findsOneWidget);
+      for (final (catcher, title, ending) in const [
+        (HunterProfile.stroud, 'Detention', 'Mr Stroud has you by the collar'),
+        (HunterProfile.grimsby, 'Expelled', 'Dr Grimsby does not raise'),
+        (HunterProfile.moose, 'They got you', 'Moose and his cricket bat'),
+        (HunterProfile.stub, 'They got you', 'Stub has settled the score'),
+      ]) {
+        controller.startNewGame();
+        loseLevel(controller, to: catcher);
+        await tester.pump();
+        expect(find.text(title), findsOneWidget, reason: catcher.fullName);
+        expect(find.textContaining(ending), findsOneWidget);
+      }
     });
 
     for (final MapEntry(key: action, value: (levels, end)) in {
@@ -445,6 +444,39 @@ void main() {
         }
         expect(find.text('Main corridor'), findsOneWidget);
       }
+    });
+
+    testWidgets('counts the health left and the detentions given', (
+      tester,
+    ) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      HudState state({required int health, int? detentions}) => HudState(
+        objective: 'Reach the back door',
+        noise: Noise.still,
+        isHiding: false,
+        balls: 0,
+        health: health,
+        detentions: detentions,
+        interaction: Interaction.drink,
+      );
+      hud.value = state(health: 3);
+      await tester.pump();
+      expect(find.bySemanticsLabel('Health: 3 of 5'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('detention')), findsNothing);
+      expect(find.text('Have a drink'), findsOneWidget);
+      hud.value = state(health: 5, detentions: 1);
+      await tester.pump();
+      expect(find.bySemanticsLabel('1 detention'), findsOneWidget);
     });
 
     testWidgets('offers the fire points by what they do', (tester) async {

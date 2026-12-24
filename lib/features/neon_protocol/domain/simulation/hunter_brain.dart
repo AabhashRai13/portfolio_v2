@@ -48,6 +48,7 @@ class HunterBrain {
     hunter.stateTime += dt;
     if (hunter.isStunned) return _comeRound(hunter);
     _look(hunter, player, dt);
+    if (_touches(hunter, player)) setOn(hunter, player);
     if (!hunter.seesPlayer) _listen(hunter, noises);
     _act(hunter, player, dt);
     _keepClearOf(others, hunter);
@@ -64,8 +65,31 @@ class HunterBrain {
     if (player.hidingEntrance case final entrance?) {
       return hunter.sawPlayerHide && _hasReached(hunter, entrance);
     }
-    return hunter.position.distanceTo(player.position) < _touchRange &&
-        hasLineOfSight(_grid, hunter.position, player.position);
+    return _touches(hunter, player);
+  }
+
+  /// Leaves him in no doubt of the player, whom he goes straight for.
+  void setOn(Hunter hunter, Player player) {
+    hunter
+      ..seesPlayer = true
+      ..suspicion = 1;
+    _chase(hunter, player.position);
+  }
+
+  bool _touches(Hunter hunter, Player player) =>
+      !player.isHiding &&
+      hunter.position.distanceTo(player.position) < _touchRange &&
+      hasLineOfSight(_grid, hunter.position, player.position);
+
+  /// Has him forget the player and go about his day again.
+  void sendBack(Hunter hunter) {
+    hunter
+      ..suspicion = 0
+      ..seesPlayer = false
+      ..sawPlayerHide = false
+      ..hasCalledTheOthers = false
+      ..windUp = null;
+    if (!hunter.isStunned) _rest(hunter);
   }
 
   /// Knocks everything he knew out of his head for a while.
@@ -162,6 +186,8 @@ class HunterBrain {
       case HunterState.searching:
         _follow(hunter, hunter.profile.searchSpeed, dt);
         if (_hasReachedGoal(hunter)) hunter.enter(HunterState.lookingAround);
+      case HunterState.chasing when hunter.isTakingAim:
+        _facePlayer(hunter, player, dt);
       case HunterState.chasing when hunter.seesPlayer:
         _runAt(hunter, player, dt);
       case HunterState.chasing:

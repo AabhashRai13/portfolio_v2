@@ -44,6 +44,7 @@ const school = LevelDefinition(
   exit: 'front gate',
   theme: LevelTheme.frontYard,
   parSeconds: 180,
+  detention: (x: 4, y: 20),
   rows: [
     '###GG#G####GG#GG###GG#GG##FFFFFFFFFFFF',
     '#,,,,,,,,W,,,,,,,W,,,,,,,#........SSSF',

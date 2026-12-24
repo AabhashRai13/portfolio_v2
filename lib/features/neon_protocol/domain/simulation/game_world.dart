@@ -6,6 +6,8 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/checkpoint.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart';
@@ -74,6 +76,12 @@ class GameWorld {
   static const double _secondsBetweenRings = 1.6;
   static const double _extinguisherLoudness = 5;
 
+  /// How many times a teacher marches the player off before he has had
+  /// enough, and what each one costs on the clock.
+  static const int detentionsAllowed = 2;
+  static const double _secondsInDetention = 30;
+  static const double _hurtOfBeingDraggedOut = 30;
+
   /// A little more than his body, so that a near miss still counts.
   static const double _ballReach = Hunter.radius + 0.1;
 
@@ -96,12 +104,19 @@ class GameWorld {
   /// Set whenever an errand is done.
   Checkpoint? checkpoint;
 
+  /// How many the player has been given since he last started or tried
+  /// again.
+  int detentions = 0;
+  double secondsSinceDetention = double.infinity;
+
   /// Whoever ended it, once the player is caught.
   HunterProfile? caughtBy;
 
   final math.Random _random;
   late final Fixtures _fixtures = Fixtures(grid);
   late final HunterBrain _brain = HunterBrain(grid, _random, haze, cover);
+  late final Attacks _attacks = Attacks(grid);
+  HunterProfile? _lastToHurtHim;
   Vector2? _ringingAlarm;
   double _nextRing = 0;
   final List<Noise> _noises = [];
@@ -127,6 +142,12 @@ class GameWorld {
       level.areaAt(player.position.x.floor(), player.position.y.floor())?.name;
 
   Message? get message => elapsed < _messageEnds ? _lastMessage : null;
+
+  /// The shots from a slingshot that are in the air.
+  List<Stone> get stones => _attacks.stones;
+
+  bool get _canBeDetained =>
+      level.detention != null && detentions < detentionsAllowed;
 
   Interaction? get availableInteraction => _fixtures.availableTo(player);
 
@@ -174,6 +195,7 @@ class GameWorld {
       ..addAll(_calls);
     _calls.clear();
     haze.update(time);
+    secondsSinceDetention += time;
     _movePlayer(intent, time);
     eye.follow(player, grid, time);
     if (intent.throwBall) _throwBall();
@@ -182,6 +204,7 @@ class GameWorld {
     _updateBalls(time);
     _updateDoors(time);
     _updateHunters(time);
+    _updateAttacks(time);
     _collectPickups();
     _endIfDecided();
     intent.clearOneShots();
@@ -240,6 +263,8 @@ class GameWorld {
         _soundAlarm();
       case Interaction.useExtinguisher:
         _burstExtinguisher();
+      case Interaction.drink:
+        _emit(GameEventType.itemTaken, _fixtures.facedCentre);
       case null:
         break;
     }
@@ -359,6 +384,25 @@ class GameWorld {
     }
   }
 
+  void _updateAttacks(double dt) => _attacks.update(
+    hunters,
+    player,
+    dt,
+    onStrike: (hunter) => _emit(
+      hunter.profile.weapon!.shoots
+          ? GameEventType.stoneShot
+          : GameEventType.weaponSwung,
+      hunter.position,
+    ),
+    onBlow: _hurt,
+  );
+
+  void _hurt(Blow blow) {
+    player.hurt(blow.damage);
+    _lastToHurtHim = blow.by;
+    _emit(GameEventType.playerHurt, player.position);
+  }
+
   Hunter? _nearestHunter() {
     Hunter? nearest;
     for (final hunter in hunters) {
@@ -446,17 +490,76 @@ class GameWorld {
 
   void _endIfDecided() {
     final (x, y) = (player.position.x.floor(), player.position.y.floor());
-    final catcher = hunters
+    final holder = hunters
         .where((hunter) => _brain.catches(hunter, player))
         .firstOrNull;
-    if (catcher != null) {
-      status = WorldStatus.caught;
-      timesCaught++;
-      caughtBy = catcher.profile;
-      _emit(GameEventType.caught, player.position);
+    if (player.health <= 0) {
+      _end(_lastToHurtHim);
+    } else if (holder != null) {
+      _punish(holder);
     } else if (isExitOpen && grid.tileAt(x, y) == TileType.exit) {
       status = WorldStatus.escaped;
     }
+  }
+
+  /// The Head expels on the spot and a teacher gives detention while he has
+  /// the patience. The rivals leave it to what they brought with them, and
+  /// only fetch a hidden player out.
+  void _punish(Hunter holder) {
+    switch (holder.profile.punishment) {
+      case Punishment.expulsion:
+        _end(holder.profile);
+      case Punishment.detention when _canBeDetained:
+        _detain(holder);
+      case Punishment.detention:
+        _end(holder.profile);
+      case Punishment.beating:
+        if (player.isHiding) _dragOut(holder);
+    }
+  }
+
+  void _end(HunterProfile? by) {
+    status = WorldStatus.caught;
+    timesCaught++;
+    caughtBy = by;
+    _emit(GameEventType.caught, player.position);
+  }
+
+  /// Costs a catch and half a minute, and leaves the player in the room
+  /// that the level keeps for it with everybody back at their business.
+  void _detain(Hunter teacher) {
+    final (:x, :y) = level.detention!;
+    detentions++;
+    timesCaught++;
+    elapsed += _secondsInDetention;
+    secondsSinceDetention = 0;
+    player
+      ..leaveHiding()
+      ..position = Vector2(x + 0.5, y + 0.5)
+      ..pitch = 0;
+    eye.settle(player, grid);
+    for (final hunter in hunters) {
+      _brain.sendBack(hunter);
+    }
+    teacher.position = teacher.home.clone();
+    stones.clear();
+    _say(
+      Message(teacher.profile.fullName, _detentionWords),
+      seconds: _secondsOnAir,
+    );
+    _emit(GameEventType.detentionGiven, player.position);
+  }
+
+  String get _detentionWords => detentions < detentionsAllowed
+      ? 'Detention, Rice. Sit there and think about it.'
+      : 'Detention again. Once more and it is the Head’s office.';
+
+  void _dragOut(Hunter rival) {
+    player.leaveHiding();
+    eye.settle(player, grid);
+    _brain.setOn(rival, player);
+    _hurt((by: rival.profile, damage: _hurtOfBeingDraggedOut));
+    _emit(GameEventType.leftHiding, player.position);
   }
 
   void _makeNoise(Vector2 position, double loudness) {

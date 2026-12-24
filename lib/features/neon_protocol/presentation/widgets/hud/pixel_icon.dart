@@ -93,6 +93,36 @@ class PixelArt {
     {'#': _outline, 's': _steelLight, 'r': GamePalette.alarm},
   );
 
+  static const heart = PixelArt(
+    [
+      '.##...##.',
+      '#rr#.#rr#',
+      '#rwr#rrr#',
+      '#rrrrrrr#',
+      '.#rrrrr#.',
+      '..#rrr#..',
+      '...#r#...',
+      '....#....',
+    ],
+    {'#': _outline, 'r': GamePalette.alarm, 'w': GamePalette.chalk},
+  );
+
+  /// A detention slip.
+  static const slip = PixelArt(
+    [
+      '########.',
+      '#wwwwww##',
+      '#w###www#',
+      '#wwwwwww#',
+      '#w#####w#',
+      '#wwwwwww#',
+      '#w###wrw#',
+      '#wwwwwww#',
+      '#########',
+    ],
+    {'#': _outline, 'w': GamePalette.chalk, 'r': GamePalette.alarm},
+  );
+
   static const shoe = PixelArt(
     [
       '.###.....',

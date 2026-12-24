@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon.dart';
+
 /// The five people looking for Rice, and how each of them goes about it.
 enum HunterProfile {
   grimsby(
     fullName: 'Dr Grimsby',
     isStaff: true,
+    punishment: Punishment.expulsion,
     sightRange: 9,
     sightHalfAngle: 1.3,
     watchfulness: 1.3,
@@ -17,6 +20,7 @@ enum HunterProfile {
   stroud(
     fullName: 'Mr Stroud',
     isStaff: true,
+    punishment: Punishment.detention,
     sightRange: 9,
     strollSpeed: 1.7,
     searchSpeed: 2.9,
@@ -25,6 +29,7 @@ enum HunterProfile {
   ),
   moose(
     fullName: 'Moose',
+    weapon: Weapon.cricketBat,
     sightRange: 6,
     watchfulness: 0.8,
     hearing: 0.8,
@@ -34,6 +39,7 @@ enum HunterProfile {
   ),
   slink(
     fullName: 'Slink',
+    weapon: Weapon.slingshot,
     sightRange: 15,
     watchfulness: 1.2,
     strollSpeed: 1.8,
@@ -42,6 +48,7 @@ enum HunterProfile {
   ),
   stub(
     fullName: 'Stub',
+    weapon: Weapon.belt,
     sightRange: 7,
     hearing: 1.2,
     strollSpeed: 1.6,
@@ -58,6 +65,8 @@ enum HunterProfile {
     required this.chaseSpeed,
     this.patrolRange = 11,
     this.isStaff = false,
+    this.weapon,
+    this.punishment = Punishment.beating,
     this.sightHalfAngle = math.pi / 3.4,
     this.watchfulness = 1,
     this.hearing = 1,
@@ -66,8 +75,13 @@ enum HunterProfile {
 
   final String fullName;
 
-  /// The staff hand out detention, the rivals a beating.
   final bool isStaff;
+
+  /// What a rival hits with. The staff have no need of one.
+  final Weapon? weapon;
+
+  /// What he does to a player he gets hold of.
+  final Punishment punishment;
 
   /// How many cells away he can make somebody out.
   final double sightRange;

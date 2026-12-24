@@ -15,6 +15,7 @@ enum Interaction {
   leaveHiding,
   soundAlarm,
   useExtinguisher,
+  drink,
 }
 
 /// The doors, hiding places and fire points that the player can use.
@@ -43,6 +44,8 @@ class Fixtures {
       TileType(isHidingPlace: true) => Interaction.hide,
       TileType.fireAlarm => Interaction.soundAlarm,
       TileType.fireExtinguisher => Interaction.useExtinguisher,
+      TileType.waterFountain when player.health < Player.fullHealth =>
+        Interaction.drink,
       TileType.door when !_facedDoor.isOpening => Interaction.openDoor,
       _ => null,
     };
@@ -68,6 +71,8 @@ class Fixtures {
         _replaceFaced(TileType.soundedFireAlarm);
       case Interaction.useExtinguisher:
         _replaceFaced(TileType.emptyBracket);
+      case Interaction.drink:
+        player.recover();
       case null:
         break;
     }

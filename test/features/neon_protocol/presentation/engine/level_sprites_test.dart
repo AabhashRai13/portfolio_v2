@@ -6,6 +6,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
@@ -324,6 +325,37 @@ void main() {
       hunter.enter(HunterState.chasing);
       expect(hasDust(), isTrue);
     });
+  });
+
+  testWidgets('a rival about to strike draws himself up under his arm', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    final rival = addMan(2);
+    final height = onlyStanding().height;
+    rival.windUp = 0.3;
+    final standing = inSight().where((sprite) => !sprite.isFlat).toList();
+    expect(
+      standing.singleWhere((sprite) => sprite.sheet != null).height,
+      greaterThan(height),
+    );
+    expect(
+      standing.map((sprite) => sprite.frame),
+      contains(art.item(ItemSprite.swoosh)),
+    );
+  });
+
+  testWidgets('a stone from a slingshot shows in the air', (tester) async {
+    await openLevel(tester);
+    world.stones.add(
+      Stone(
+        position: ahead(3),
+        towards: world.player.position,
+        by: HunterProfile.slink,
+        damage: 15,
+      ),
+    );
+    expect(onlyStanding().frame, art.item(ItemSprite.stone));
   });
 
   testWidgets('a ball in flight leaves its shadow on the ground', (

@@ -32,6 +32,7 @@ class Player {
   static const double radius = 0.2;
   static const double maxPitch = 0.6;
   static const int mostBalls = 3;
+  static const double fullHealth = 100;
 
   /// Cells walked per step.
   static const double stride = 0.6;
@@ -53,6 +54,10 @@ class Player {
 
   /// Long enough ago at first that no throw shows.
   double secondsSinceThrow = double.infinity;
+
+  /// What the rivals' blows take away, down to nothing.
+  double health = fullHealth;
+  double secondsSinceHurt = double.infinity;
   Pace pace = Pace.walk;
   bool _isMoving = false;
   _HidingPlace? _hidingPlace;
@@ -74,6 +79,7 @@ class Player {
 
   void move(PlayerIntent intent, LevelGrid grid, double dt) {
     secondsSinceThrow += dt;
+    secondsSinceHurt += dt;
     pitch = (pitch + intent.lift).clamp(-maxPitch, maxPitch);
     _turn(intent.turn);
     if (isHiding) {
@@ -111,6 +117,13 @@ class Player {
     position = place.entrance;
     _hidingPlace = null;
   }
+
+  void hurt(double damage) {
+    health = math.max(0, health - damage);
+    secondsSinceHurt = 0;
+  }
+
+  void recover() => health = fullHealth;
 
   /// A throw goes the way he looks, so his body has to turn there.
   void throwBall() {

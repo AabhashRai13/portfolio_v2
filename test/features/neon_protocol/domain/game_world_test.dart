@@ -7,6 +7,8 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
@@ -668,7 +670,7 @@ void main() {
       walkTo(world, x: 4.5);
       world.hunters.add(
         Hunter(
-          profile: HunterProfile.moose,
+          profile: HunterProfile.grimsby,
           position: world.player.position.clone(),
           grid: world.grid,
         ),
@@ -708,7 +710,7 @@ void main() {
       final world = GameWorld(levelOf(rows));
       world.hunters.add(
         Hunter(
-          profile: HunterProfile.moose,
+          profile: HunterProfile.grimsby,
           position: world.player.position.clone(),
           grid: world.grid,
         ),
@@ -747,12 +749,250 @@ void main() {
   });
 
   test('whoever catches the player is remembered', () {
-    final world = GameWorld(levelOf(['#####', '#P3.#', '#####']));
+    final world = GameWorld(levelOf(['#####', '#P1.#', '#####']));
     expect(world.caughtBy, isNull);
     world.player.position = Vector2(2.2, 1.5);
     run(world);
     expect(world.status, WorldStatus.caught);
-    expect(world.caughtBy, HunterProfile.moose);
+    expect(world.caughtBy, HunterProfile.grimsby);
+  });
+
+  group('a rival', () {
+    const yard = ['#########', '#P......#', '#.......#', '#########'];
+
+    /// The rival stands a step east of the player and has seen him.
+    ({GameWorld world, Hunter rival}) setUpon(
+      HunterProfile profile, {
+      double apart = 0.8,
+    }) {
+      final world = GameWorld(levelOf(yard));
+      final rival = Hunter(
+        profile: profile,
+        position: world.player.position + Vector2(apart, 0),
+        grid: world.grid,
+      )..facing = math.pi;
+      world.hunters.add(rival);
+      while (!rival.isChasing) {
+        run(world);
+      }
+      return (world: world, rival: rival);
+    }
+
+    test('who gets hold of the player hits him instead of ending it', () {
+      final (:world, :rival) = setUpon(HunterProfile.moose);
+      final events = run(world, seconds: 1);
+      expect(world.status, WorldStatus.running);
+      expect(
+        events,
+        containsAllInOrder([
+          GameEventType.weaponSwung,
+          GameEventType.playerHurt,
+        ]),
+      );
+      expect(world.player.health, Player.fullHealth - Weapon.cricketBat.damage);
+      expect(rival.restLeft, greaterThan(0));
+    });
+
+    test('ends it once the player has no health left, and is remembered', () {
+      final world = setUpon(HunterProfile.moose).world;
+      run(world, seconds: 8);
+      expect(world.status, WorldStatus.caught);
+      expect(world.caughtBy, HunterProfile.moose);
+      expect(world.player.health, 0);
+    });
+
+    test('misses a player who is out of reach by the time the blow falls', () {
+      final (:world, :rival) = setUpon(HunterProfile.moose);
+      while (rival.windUp == null) {
+        run(world);
+      }
+      world.player.position = Vector2(6.5, 2.5);
+      final events = run(world, seconds: 0.7);
+      expect(events, contains(GameEventType.weaponSwung));
+      expect(events, isNot(contains(GameEventType.playerHurt)));
+      expect(world.player.health, Player.fullHealth);
+    });
+
+    test('with a belt hits sooner and lighter than one with a bat', () {
+      expect(Weapon.belt.windUp, lessThan(Weapon.cricketBat.windUp));
+      expect(Weapon.belt.rest, lessThan(Weapon.cricketBat.rest));
+      expect(Weapon.belt.damage, lessThan(Weapon.cricketBat.damage));
+      final world = setUpon(HunterProfile.stub, apart: 0.7).world;
+      run(world, seconds: 0.5);
+      expect(world.player.health, Player.fullHealth - Weapon.belt.damage);
+    });
+
+    test('with a slingshot stands off and shoots', () {
+      final (:world, :rival) = setUpon(HunterProfile.slink, apart: 5);
+      final from = rival.position.clone();
+      final events = <GameEventType>[];
+      while (!events.contains(GameEventType.stoneShot)) {
+        events.addAll(run(world));
+      }
+      expect(rival.position.distanceTo(from), lessThan(3));
+      expect(world.stones, hasLength(1));
+      events.addAll(run(world, seconds: 0.6));
+      expect(events, contains(GameEventType.playerHurt));
+      expect(world.player.health, Player.fullHealth - Weapon.slingshot.damage);
+      expect(world.stones, isEmpty);
+    });
+
+    test('whose stone meets a wall first hurts nobody', () {
+      final world = GameWorld(
+        levelOf(['#########', '#P..#...#', '#.......#', '#########']),
+      );
+      world.stones.add(
+        Stone(
+          position: Vector2(7.5, 1.5),
+          towards: world.player.position,
+          by: HunterProfile.slink,
+          damage: 15,
+        ),
+      );
+      run(world, seconds: 1);
+      expect(world.stones, isEmpty);
+      expect(world.player.health, Player.fullHealth);
+    });
+
+    test('who is hit by a ball breaks off his blow', () {
+      final (:world, :rival) = setUpon(HunterProfile.moose);
+      while (rival.windUp == null) {
+        run(world);
+      }
+      world.player
+        ..balls = 1
+        ..angle = 0;
+      run(world, intent: PlayerIntent()..throwBall = true);
+      run(world, seconds: 1);
+      expect(rival.isStunned, isTrue);
+      expect(world.player.health, Player.fullHealth);
+    });
+
+    test('drags a player out of the locker that he saw him get into', () {
+      final world = GameWorld(
+        levelOf(['##########L###', '#3........P..#', '##############']),
+      );
+      final rival = world.hunters.single
+        ..position = Vector2(6.5, 1.5)
+        ..facing = 0;
+      while (!rival.isChasing) {
+        run(world);
+      }
+      world.player.angle = -math.pi / 2;
+      run(world, intent: interacting());
+      expect(world.player.isHiding, isTrue);
+      run(world, seconds: 2);
+      expect(world.player.isHiding, isFalse);
+      expect(world.status, WorldStatus.running);
+      expect(world.player.health, lessThan(Player.fullHealth));
+    });
+  });
+
+  group('a teacher', () {
+    const school = LevelDefinition(
+      name: 'Two rooms',
+      briefing: '',
+      debriefing: '',
+      exit: 'door',
+      errands: [findKeys],
+      theme: LevelTheme.playground,
+      rows: ['#########', '#P..2.#.#', '#########'],
+      detention: (x: 7, y: 1),
+    );
+
+    GameWorld caughtByTheTeacher([LevelDefinition? level]) {
+      final world = GameWorld(level ?? school)..hunters.single.facing = 0;
+      world.player.position = world.hunters.single.position + Vector2(-0.3, 0);
+      return world;
+    }
+
+    test('gives detention: half a minute in the room kept for it', () {
+      final world = caughtByTheTeacher();
+      final teacher = world.hunters.single..suspicion = 0.8;
+      final home = teacher.home.clone();
+      teacher.position = Vector2(3.5, 1.5);
+      world.player.position = Vector2(3.2, 1.5);
+      final events = run(world);
+      expect(events, contains(GameEventType.detentionGiven));
+      expect(world.status, WorldStatus.running);
+      expect(world.player.position, Vector2(7.5, 1.5));
+      expect(world.detentions, 1);
+      expect(world.timesCaught, 1);
+      expect(world.elapsed, greaterThan(30));
+      expect(world.secondsSinceDetention, lessThan(0.1));
+      expect(teacher.position, home);
+      expect(teacher.suspicion, 0);
+      expect(world.message?.speaker, 'Mr Stroud');
+    });
+
+    test('has had enough the third time', () {
+      final world = caughtByTheTeacher();
+      for (var given = 1; given <= GameWorld.detentionsAllowed; given++) {
+        run(world);
+        expect(world.detentions, given);
+        world.player.position =
+            world.hunters.single.position + Vector2(-0.3, 0);
+      }
+      run(world);
+      expect(world.status, WorldStatus.caught);
+      expect(world.caughtBy, HunterProfile.stroud);
+    });
+
+    test('ends a level that has no room to keep the player in', () {
+      final world = caughtByTheTeacher(levelOf(school.rows));
+      run(world);
+      expect(world.status, WorldStatus.caught);
+    });
+
+    test('gives a player who tries again a clean sheet', () {
+      final world = caughtByTheTeacher();
+      for (var given = 0; given <= GameWorld.detentionsAllowed; given++) {
+        run(world);
+        world.player.position =
+            world.hunters.single.position + Vector2(-0.3, 0);
+      }
+      final again = GameWorld.retrying(world);
+      expect(again.detentions, 0);
+      expect(again.player.health, Player.fullHealth);
+    });
+  });
+
+  test('the Head expels on the spot, whatever room there is', () {
+    final world = GameWorld(
+      const LevelDefinition(
+        name: 'Office',
+        briefing: '',
+        debriefing: '',
+        exit: 'door',
+        errands: [findKeys],
+        theme: LevelTheme.playground,
+        rows: ['#########', '#P..1.#.#', '#########'],
+        detention: (x: 7, y: 1),
+      ),
+    );
+    world.player.position = Vector2(4.2, 1.5);
+    run(world);
+    expect(world.status, WorldStatus.caught);
+    expect(world.caughtBy, HunterProfile.grimsby);
+    expect(world.detentions, 0);
+  });
+
+  group('the water fountain', () {
+    GameWorld facingIt() =>
+        GameWorld(levelOf(['#N###', '#P..#', '#####']))
+          ..player.angle = -math.pi / 2;
+
+    test('is no use to a player who is not hurt', () {
+      expect(facingIt().availableInteraction, isNull);
+    });
+
+    test('sets a hurt player right', () {
+      final world = facingIt()..player.hurt(60);
+      expect(world.availableInteraction, Interaction.drink);
+      run(world, intent: interacting());
+      expect(world.player.health, Player.fullHealth);
+      expect(world.availableInteraction, isNull);
+    });
   });
 
   test('walking into a hunter is being caught', () {

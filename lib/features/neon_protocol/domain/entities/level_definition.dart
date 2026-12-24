@@ -42,6 +42,7 @@ class LevelDefinition {
     this.areas = const [],
     this.dressing = LevelDressing.none,
     this.parSeconds = 240,
+    this.detention,
   });
 
   final String name;
@@ -60,6 +61,10 @@ class LevelDefinition {
 
   /// The slowest time that still earns an A.
   final double parSeconds;
+
+  /// The cell that a teacher marches the player to. Where a level has none,
+  /// being caught by one ends it.
+  final ({int x, int y})? detention;
 
   LevelArea? areaAt(int x, int y) {
     for (final area in areas) {

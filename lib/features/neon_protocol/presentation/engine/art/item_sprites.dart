@@ -26,6 +26,7 @@ enum ItemSprite {
   swoosh(_paintSwoosh),
   puff(_paintPuff, isOutlined: false),
   sweat(_paintSweat),
+  stone(_paintStone),
   shadow(_paintShadow, isOutlined: false),
   glow(_paintGlow, isOutlined: false);
 
@@ -131,6 +132,12 @@ void _paintSweat(SpriteBrush brush) {
       ..disc((x - 2, y), 1.5, SchoolColors.white);
   }
 }
+
+/// What a slingshot sends.
+void _paintStone(SpriteBrush brush) => brush
+  ..disc(_centre, 20, SchoolColors.metalDark)
+  ..disc(const (22, 22), 15, SchoolColors.metal)
+  ..disc(const (18, 17), 5, SchoolColors.metalLight);
 
 void _paintRadio(SpriteBrush brush) {
   brush

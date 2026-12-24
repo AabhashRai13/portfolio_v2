@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
@@ -20,15 +21,16 @@ class CaughtOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final catcher = controller.world?.caughtBy;
+    final detentions = controller.world?.detentions ?? 0;
     return OverlayFrame(
       controller: controller,
-      title: _titleFor(catcher),
+      title: _titleFor(catcher, detentions),
       width: 380,
       ignoresFirstPresses: true,
       children: [
         StoryText(
           [
-            _endingFor(catcher),
+            _endingFor(catcher, detentions),
             if (controller.hasCheckpoint) _secondChance,
             _advice,
           ].join('\n\n'),
@@ -43,17 +45,34 @@ class CaughtOverlay extends StatelessWidget {
     );
   }
 
-  static String _titleFor(HunterProfile? catcher) => switch (catcher) {
-    HunterProfile(isStaff: true) => 'Detention',
-    _ => 'They got you',
-  };
+  /// A teacher who has given no detention yet ends a level that has no room
+  /// to keep the player in.
+  static String _titleFor(HunterProfile? catcher, int detentions) =>
+      switch (catcher?.punishment) {
+        Punishment.expulsion => 'Expelled',
+        Punishment.detention => detentions > 0 ? 'Expelled' : 'Detention',
+        Punishment.beating || null => 'They got you',
+      };
 
-  static String _endingFor(HunterProfile? catcher) => switch (catcher) {
-    null => 'Somebody saw you.',
-    HunterProfile(isStaff: true, :final fullName) =>
-      '$fullName has you by the collar, and your name is already on the '
-          'list.',
-    HunterProfile(:final fullName) =>
-      '$fullName saw you first. The other two were not far behind.',
-  };
+  static String _endingFor(HunterProfile? catcher, int detentions) =>
+      switch (catcher) {
+        null => 'Somebody saw you.',
+        HunterProfile(punishment: Punishment.expulsion, :final fullName) =>
+          '$fullName does not raise his voice. He holds his office door '
+              'open, and your parents are already on their way.',
+        HunterProfile(punishment: Punishment.detention, :final fullName)
+            when detentions > 0 =>
+          'That makes three in one afternoon. $fullName walks you to the '
+              'Head’s office himself.',
+        HunterProfile(punishment: Punishment.detention, :final fullName) =>
+          '$fullName has you by the collar, and your name is already on '
+              'the list.',
+        HunterProfile(:final fullName, weapon: Weapon.cricketBat) =>
+          '$fullName and his cricket bat have settled the score.',
+        HunterProfile(:final fullName, weapon: Weapon.slingshot) =>
+          '$fullName never came near you. He did not have to.',
+        HunterProfile(:final fullName) =>
+          '$fullName has settled the score, and the other two came to '
+              'watch.',
+      };
 }

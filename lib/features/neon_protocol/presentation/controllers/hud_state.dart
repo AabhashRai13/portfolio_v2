@@ -36,6 +36,8 @@ class HudState extends Equatable {
     this.location,
     this.isInCover = false,
     this.time = '0:00',
+    this.health = healthSteps,
+    this.detentions,
     this.items = const [],
     this.awareness = Awareness.unnoticed,
     this.suspicion = 0,
@@ -46,6 +48,8 @@ class HudState extends Equatable {
     objective: world.objectiveTitle,
     location: world.location,
     time: stopwatchTime(world.elapsed),
+    health: (world.player.health / Player.fullHealth * healthSteps).ceil(),
+    detentions: world.level.detention == null ? null : world.detentions,
     noise: Noise.of(world.player),
     isHiding: world.player.isHiding,
     isInCover: world.cover.isUsedBy(world.player),
@@ -66,12 +70,19 @@ class HudState extends Equatable {
   /// Suspicion is counted in steps, so that the HUD is not redrawn for every
   /// little change in it.
   static const int suspicionSteps = 6;
+  static const int healthSteps = 5;
 
   final String objective;
   final String? location;
 
   /// How long the level has taken so far, as on a stopwatch.
   final String time;
+
+  /// From 0 to [healthSteps].
+  final int health;
+
+  /// How many the player has been given, where the level gives any.
+  final int? detentions;
   final Noise noise;
   final bool isHiding;
 
@@ -91,6 +102,8 @@ class HudState extends Equatable {
     objective,
     location,
     time,
+    health,
+    detentions,
     noise,
     isHiding,
     isInCover,

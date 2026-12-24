@@ -27,14 +27,17 @@ enum GameSound {
 /// has no sound.
 GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.footstep => GameSound.footstep,
-  GameEventType.ballThrown => GameSound.ballThrow,
+  GameEventType.ballThrown ||
+  GameEventType.weaponSwung ||
+  GameEventType.stoneShot => GameSound.ballThrow,
   GameEventType.ballBounced => GameSound.ballBounce,
-  GameEventType.ballHit => GameSound.ballHit,
+  GameEventType.ballHit || GameEventType.playerHurt => GameSound.ballHit,
   GameEventType.ballTaken => GameSound.ballTaken,
   GameEventType.itemTaken => GameSound.itemTaken,
   GameEventType.doorOpened => GameSound.door,
   GameEventType.hidden || GameEventType.leftHiding => GameSound.hide,
-  GameEventType.whistleBlown => GameSound.whistle,
+  GameEventType.whistleBlown ||
+  GameEventType.detentionGiven => GameSound.whistle,
   GameEventType.shouted || GameEventType.chaseBegan => GameSound.shout,
   GameEventType.alarmRang => GameSound.alarmBell,
   GameEventType.extinguisherBurst => GameSound.spray,

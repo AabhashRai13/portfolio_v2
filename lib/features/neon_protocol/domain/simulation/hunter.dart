@@ -19,7 +19,8 @@ class Hunter {
     required this.profile,
     required this.position,
     required LevelGrid grid,
-  }) : route = FlowField(grid, passesDoors: true),
+  }) : home = position.clone(),
+       route = FlowField(grid, passesDoors: true),
        beat = _cellsAround(position, grid, profile.patrolRange);
 
   static const double radius = 0.2;
@@ -30,6 +31,9 @@ class Hunter {
   static const int _shortestWalk = 3;
 
   final HunterProfile profile;
+
+  /// Where he started the day.
+  final Vector2 home;
 
   /// Leads to wherever he is going.
   final FlowField route;
@@ -50,6 +54,12 @@ class Hunter {
   bool sawPlayerHide = false;
   bool hasCalledTheOthers = false;
 
+  /// Seconds until the blow that he has begun lands, if he has begun one.
+  double? windUp;
+
+  /// Seconds before he can begin another.
+  double restLeft = 0;
+
   bool get isAlert =>
       state == HunterState.searching ||
       state == HunterState.lookingAround ||
@@ -58,6 +68,9 @@ class Hunter {
   bool get isChasing => state == HunterState.chasing;
 
   bool get isStunned => state == HunterState.stunned;
+
+  /// Whoever shoots stands still to do it.
+  bool get isTakingAim => windUp != null && (profile.weapon?.shoots ?? false);
 
   bool get isWalking =>
       state == HunterState.patrolling ||

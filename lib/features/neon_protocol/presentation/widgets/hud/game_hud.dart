@@ -382,7 +382,35 @@ class _Status extends StatelessWidget {
           builder: (balls) => _Slot(
             label: balls == 1 ? '1 ball' : '$balls balls',
             isLit: balls > 0,
-            child: _Balls(balls),
+            child: _Tally(PixelArt.ball, count: balls, outOf: Player.mostBalls),
+          ),
+        ),
+        _HudValue(
+          hud: hud,
+          select: (hud) => hud.health,
+          builder: (health) => _Slot(
+            label: 'Health: $health of ${HudState.healthSteps}',
+            isLit: health > 0,
+            child: _Tally(
+              PixelArt.heart,
+              count: health,
+              outOf: HudState.healthSteps,
+              color: GamePalette.alarm,
+            ),
+          ),
+        ),
+        _HudValue(
+          hud: hud,
+          select: (hud) => hud.detentions,
+          builder: (detentions) => _Slot(
+            label: detentions == 1 ? '1 detention' : '$detentions detentions',
+            isLit: detentions > 0,
+            child: _Tally(
+              PixelArt.slip,
+              count: detentions,
+              outOf: GameWorld.detentionsAllowed,
+              color: GamePalette.alarm,
+            ),
           ),
         ),
         const SizedBox(width: 4),
@@ -435,13 +463,21 @@ class _Slot extends StatelessWidget {
   );
 }
 
-/// The ball over a pip for each one carried.
-class _Balls extends StatelessWidget {
-  const _Balls(this.count);
+/// A picture over a pip for each one of something that there is.
+class _Tally extends StatelessWidget {
+  const _Tally(
+    this.picture, {
+    required this.count,
+    required this.outOf,
+    this.color = GamePalette.pencil,
+  });
 
   static const double _pip = 4;
 
+  final PixelArt picture;
   final int count;
+  final int outOf;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -449,17 +485,17 @@ class _Balls extends StatelessWidget {
     spacing: 3,
     children: [
       PixelIcon(
-        PixelArt.ball,
+        picture,
         scale: 2,
         tint: count == 0 ? GamePalette.slateLight : null,
       ),
       Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 3,
+        spacing: 2,
         children: [
-          for (var ball = 0; ball < Player.mostBalls; ball++)
+          for (var one = 0; one < outOf; one++)
             ColoredBox(
-              color: ball < count ? GamePalette.pencil : GamePalette.slate,
+              color: one < count ? color : GamePalette.slate,
               child: const SizedBox.square(dimension: _pip),
             ),
         ],
@@ -658,5 +694,6 @@ class _Prompt extends StatelessWidget {
     Interaction.leaveHiding => 'Come out',
     Interaction.soundAlarm => 'Set off the alarm',
     Interaction.useExtinguisher => 'Let off the extinguisher',
+    Interaction.drink => 'Have a drink',
   };
 }
