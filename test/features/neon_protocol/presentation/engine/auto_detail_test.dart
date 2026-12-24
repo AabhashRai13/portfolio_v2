@@ -19,7 +19,8 @@ void main() {
 
   test('a few late frames cost nothing', () {
     final hitches = [
-      for (var frame = 0; frame < 600; frame++) frame % 10 == 0 ? late : onTime,
+      for (var frame = 0; frame < 600; frame++)
+        if (frame % 10 == 0) late else onTime,
     ];
     expect(after(hitches).detail, RenderDetail.high);
   });
