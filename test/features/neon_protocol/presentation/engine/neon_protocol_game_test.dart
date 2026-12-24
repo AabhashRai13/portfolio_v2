@@ -166,7 +166,7 @@ void main() {
       'head', (tester) async {
     Future<Uint8List> midStride(NeonProtocolGame game) async {
       game.controller.startNewGame();
-      game.controller.world!.player.bobPhase = Player.stride / 4;
+      game.controller.world!.player.bobPhase = Player.stride / 2;
       return nextView(tester, game);
     }
 

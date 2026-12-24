@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
@@ -118,6 +119,23 @@ void main() {
         time: 0,
       );
     }
+
+    test('takes a step for each stride of his own', () {
+      final player = Player(position: Vector2(5.5, 5.5))
+        ..move(PlayerIntent()..forward = 1, field, 1 / 60);
+      Rect frameAfter(double walked) => WalkerLook.ofPlayer(
+        player..bobPhase = walked,
+        eyeX: 3.5,
+        eyeY: 5.5,
+        time: 0,
+      ).frame;
+
+      expect(
+        frameAfter(Player.stride * 2 - 0.01),
+        walkingFrame(walkingFrames - 1),
+      );
+      expect(frameAfter(Player.stride * 2), walkingFrame(0));
+    });
 
     test('shows his back while he walks ahead', () {
       expect(lookAfter(PlayerIntent()..forward = 1).view, WalkerView.back);

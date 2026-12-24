@@ -173,9 +173,10 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     }
   }
 
+  /// Once in a walk of two strides, because a dip with every step shakes
+  /// the view at a run.
   double _headMovement(GameWorld world) =>
-      math.sin(world.player.bobPhase / Player.stride * 2 * math.pi) *
-      _bobHeight;
+      math.sin(world.player.bobPhase / Player.stride * math.pi) * _bobHeight;
 
   void _soundEnding() {
     switch (controller.screen) {

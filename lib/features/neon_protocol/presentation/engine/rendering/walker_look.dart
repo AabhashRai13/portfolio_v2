@@ -21,7 +21,7 @@ class WalkerLook {
     eyeX: eyeX,
     eyeY: eyeY,
     frame: hunter.isWalking
-        ? _walkingFrame(hunter.walked)
+        ? _walkingFrame(hunter.walked, Hunter.stride)
         : _standingFrame(time),
   );
 
@@ -36,7 +36,7 @@ class WalkerLook {
     eyeX: eyeX,
     eyeY: eyeY,
     frame: player.isMoving
-        ? _walkingFrame(player.bobPhase)
+        ? _walkingFrame(player.bobPhase, Player.stride)
         : _standingFrame(time),
   );
 
@@ -74,8 +74,8 @@ class WalkerLook {
       (radians + math.pi) % (2 * math.pi) - math.pi;
 
   /// The walk takes two strides, one with each foot.
-  static Rect _walkingFrame(double walked) =>
-      walkingFrame((walked / (Hunter.stride * 2) * walkingFrames).floor());
+  static Rect _walkingFrame(double walked, double stride) =>
+      walkingFrame((walked / (stride * 2) * walkingFrames).floor());
 
   static Rect _standingFrame(double time) =>
       standingFrame((time * standingFramesPerSecond).floor());

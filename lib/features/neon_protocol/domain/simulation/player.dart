@@ -34,7 +34,7 @@ class Player {
   static const int mostBalls = 3;
 
   /// Cells walked per step.
-  static const double stride = 1.4;
+  static const double stride = 0.8;
   static const double _widestLookFromHiding = 0.6;
   static const double _bodyTurnPerSecond = 14;
 
