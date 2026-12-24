@@ -78,15 +78,17 @@ class HunterBrain {
   }
 
   void _listen(Hunter hunter, List<Noise> noises) {
-    for (final (:position, :loudness) in noises) {
-      final reach = loudness * hunter.profile.hearing;
-      if (hunter.position.distanceTo(position) > reach) continue;
-      _search(hunter, position);
-    }
+    final latest = noises.where((noise) => _reaches(noise, hunter)).lastOrNull;
+    if (latest != null) _search(hunter, latest.position);
   }
 
+  static bool _reaches(Noise noise, Hunter hunter) =>
+      hunter.position.distanceTo(noise.position) <=
+      noise.loudness * hunter.profile.hearing;
+
   void _search(Hunter hunter, Vector2 position) {
-    hunter.route.rebuild(position.x.floor(), position.y.floor());
+    final (x, y) = (position.x.floor(), position.y.floor());
+    if (!hunter.route.leadsTo(x, y)) hunter.route.rebuild(x, y);
     if (hunter.state == HunterState.searching) return;
     hunter.enter(HunterState.searching);
   }

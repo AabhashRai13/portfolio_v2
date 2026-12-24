@@ -43,6 +43,8 @@ void main() {
       [-1, 2, 1, 0, -1, -1],
     );
     expect(field.directionFrom(Vector2(1.5, 1.5))!.x, closeTo(1, 1e-3));
+    expect(field.leadsTo(3, 1), isTrue);
+    expect(field.leadsTo(1, 1), isFalse);
   });
 
   test('nothing is reachable outside the map or before the first build', () {

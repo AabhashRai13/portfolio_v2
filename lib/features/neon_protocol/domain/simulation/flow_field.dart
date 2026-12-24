@@ -50,6 +50,8 @@ class FlowField {
     return !isPassableDoor && _grid.blocks(x, y);
   }
 
+  bool leadsTo(int x, int y) => distanceAt(x, y) == 0;
+
   int distanceAt(int x, int y) {
     final isInside = x >= 0 && x < _grid.width && y >= 0 && y < _grid.height;
     return isInside ? _distances[y * _grid.width + x] : _unreachable;
