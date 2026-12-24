@@ -38,6 +38,9 @@ class Fixtures {
     return isShutDoor ? Interaction.openDoor : null;
   }
 
+  /// The middle of the door or hiding place that was last looked at.
+  Vector2 get facedCentre => Vector2(_faced.cellX + 0.5, _faced.cellY + 0.5);
+
   Interaction? operate(Player player) {
     final interaction = availableTo(player);
     switch (interaction) {
@@ -73,13 +76,13 @@ class Fixtures {
 
   Door get _facedDoor => _grid.doorAt(_faced.cellX, _faced.cellY)!;
 
-  static bool _isOccupied(Door door, Player player, List<Hunter> hunters) =>
-      overlapsCell(player.position, Player.radius, door.x, door.y) ||
-      hunters.any(
   Vector2 _outOfFacedSide(Player player) => _faced.crossedVertical
       ? Vector2(-math.cos(player.angle).sign, 0)
       : Vector2(0, -math.sin(player.angle).sign);
 
+  static bool _isOccupied(Door door, Player player, List<Hunter> hunters) =>
+      overlapsCell(player.position, Player.radius, door.x, door.y) ||
+      hunters.any(
         (hunter) =>
             overlapsCell(hunter.position, Hunter.radius, door.x, door.y),
       );

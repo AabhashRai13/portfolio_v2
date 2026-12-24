@@ -144,7 +144,11 @@ class GameWorld {
           hunter.sawPlayerHide = false;
         }
         _emit(GameEventType.leftHiding, player.position);
-      case Interaction.openDoor || null:
+      case Interaction.openDoor:
+        if (player.pace != Pace.creep) {
+          _makeNoise(_fixtures.facedCentre, _doorLoudness);
+        }
+      case null:
         break;
     }
   }
@@ -165,10 +169,6 @@ class GameWorld {
   void _updateDoors(double dt) {
     for (final position in _fixtures.updateDoors(dt, player, hunters)) {
       _emit(GameEventType.doorOpened, position);
-      final isPlayers = position.distanceTo(player.position) < 2;
-      if (isPlayers && player.pace != Pace.creep) {
-        _makeNoise(position, _doorLoudness);
-      }
     }
   }
 
@@ -224,12 +224,12 @@ class GameWorld {
     );
   }
 
-  void _collectPickups() {
-    if (player.isHiding) return;
-    for (final pickup in pickups) {
   bool _isWatching(Hunter hunter) =>
       hunter.seesPlayer && hunter.suspicion >= HunterBrain.curiosity;
 
+  void _collectPickups() {
+    if (player.isHiding) return;
+    for (final pickup in pickups) {
       if (pickup.collected) continue;
       if (pickup.position.distanceTo(player.position) > _pickupReach) continue;
       pickup.type == PickupType.ball ? _takeBall(pickup) : _takeItem(pickup);

@@ -177,6 +177,49 @@ void main() {
     });
   });
 
+  group('a door', () {
+    const sealedOff = [
+      '###########',
+      '#1..D.....#',
+      '###########',
+      '####P######',
+      '###########',
+    ];
+
+    test('that a hunter opens is not taken for the player', () {
+      final world = GameWorld(levelOf(sealedOff), random: math.Random(7));
+      world.player.position = Vector2(4.5, 3.3);
+      final events = <GameEventType>[];
+      for (var second = 0; second < 60; second++) {
+        events.addAll(run(world, seconds: 1));
+        expect(world.hunters.single.isAlert, isFalse);
+      }
+      expect(events, contains(GameEventType.doorOpened));
+    });
+
+    const outOfSight = [
+      '########',
+      '#.PD...#',
+      '######.#',
+      '######2#',
+      '########',
+    ];
+
+    bool isHeardOpeningTheDoor({required bool creeping}) {
+      final world = GameWorld(levelOf(outOfSight));
+      world.hunters.single.facing = math.pi / 2;
+      world.player.angle = 0;
+      final events = run(world, intent: interacting()..creep = creeping);
+      expect(events, contains(GameEventType.doorOpened));
+      return world.hunters.single.isAlert;
+    }
+
+    test('that the player opens is heard, unless he creeps', () {
+      expect(isHeardOpeningTheDoor(creeping: false), isTrue);
+      expect(isHeardOpeningTheDoor(creeping: true), isFalse);
+    });
+  });
+
   group('the ball', () {
     test('is picked up, thrown, heard and left to pick up again', () {
       final world = GameWorld(
