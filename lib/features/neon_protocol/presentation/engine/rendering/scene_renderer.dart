@@ -37,6 +37,10 @@ class SceneRenderer {
   final SkyRenderer _sky;
   final CeilingLampRenderer _lamps = CeilingLampRenderer();
   final Float32List _depth = Float32List(RenderDetail.high.rayCount);
+  final List<bool> _wallsUnderRoof = List.filled(
+    RenderDetail.high.rayCount,
+    false,
+  );
   final _WallColumns _nearWalls = _WallColumns();
   final _WallColumns _farWalls = _WallColumns();
   final _Rows _ceiling = _Rows();
@@ -60,6 +64,10 @@ class SceneRenderer {
   /// Distance to the wall in each column, infinite where there is none. Only
   /// the first [RenderDetail.rayCount] entries belong to the last frame.
   Float32List get depth => _depth;
+
+  /// Whether a ceiling meets the wall in each column. Means nothing where
+  /// [depth] is infinite.
+  List<bool> get wallsUnderRoof => _wallsUnderRoof;
 
   void render(
     Canvas canvas,
@@ -267,7 +275,10 @@ class SceneRenderer {
       );
       _depth[column] = isWall ? _hit.distance : double.infinity;
       if (!isWall) continue;
+      final face = _WallFace.of(_hit, dirX, dirY, _grid!);
+      _wallsUnderRoof[column] = face.isUnderRoof;
       _addWallColumn(
+        face,
         width * column / rayCount,
         width * (column + 1) / rayCount,
         camera,
@@ -278,6 +289,7 @@ class SceneRenderer {
   }
 
   void _addWallColumn(
+    _WallFace face,
     double left,
     double right,
     CameraView camera,
@@ -287,7 +299,6 @@ class SceneRenderer {
     final distance = _hit.distance;
     final halfHeight = camera.focalLength / distance / 2;
     final isShrunk = halfHeight * 2 < textureSize;
-    final face = _WallFace.of(_hit, dirX, dirY, _grid!);
     final haze = face.isUnderRoof ? GamePalette.indoorHaze : _haze;
     (isShrunk ? _farWalls : _nearWalls).add(
       Rect.fromLTRB(

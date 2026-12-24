@@ -9,6 +9,8 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -66,6 +68,7 @@ void main() {
           world,
           camera,
           Float32List.fromList(List.generate(_columns, walls)),
+          List.filled(_columns, false),
           _columns,
           0,
         ),
@@ -105,6 +108,60 @@ void main() {
       expect(tree.alphaAt(60, onTheWall), 0);
       final bin = await drawBehindWall('i', '.....i.', wallAt: 3);
       expect(bin.bytes, everyElement(0));
+    });
+
+    testWidgets('a tree behind a wall shows in the open, not over a ceiling', (
+      tester,
+    ) async {
+      final art = (await tester.runAsync(GameArt.paint))!;
+      addTearDown(art.dispose);
+      Future<RenderedPixels> drawTreeBehindWall({required String floor}) {
+        final world = GameWorld(
+          LevelDefinition(
+            name: 'Dressed',
+            briefing: '',
+            debriefing: '',
+            exit: 'gate',
+            errands: const [findKeys],
+            theme: LevelTheme.frontYard,
+            rows: ['########', '#P$floor$floor#..#', '########'],
+            dressing: const LevelDressing(
+              rows: ['........', '......T.', '........'],
+            ),
+          ),
+        )..player.angle = 0;
+        final camera = CameraView()
+          ..update(size: _size, fovDegrees: 70, player: world.player);
+        final scene = SceneRenderer(art);
+        addTearDown(scene.dispose);
+        scene.render(
+          Canvas(PictureRecorder()),
+          _size,
+          world.grid,
+          camera,
+          RenderDetail.low,
+          world.level.theme,
+        );
+        return drawn(
+          tester,
+          _size,
+          (canvas) => SpriteRenderer(art).render(
+            canvas,
+            _size,
+            world,
+            camera,
+            scene.depth,
+            scene.wallsUnderRoof,
+            RenderDetail.low.rayCount,
+            0,
+          ),
+        );
+      }
+
+      final outdoors = await drawTreeBehindWall(floor: '.');
+      expect(outdoors.bytes, contains(isPositive));
+      final indoors = await drawTreeBehindWall(floor: ',');
+      expect(indoors.bytes, everyElement(0));
     });
 
     /// Draws a hunter [ahead] of the player.

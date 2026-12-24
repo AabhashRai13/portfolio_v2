@@ -50,6 +50,7 @@ class SpriteRenderer {
     GameWorld world,
     CameraView camera,
     Float32List depth,
+    List<bool> wallsUnderRoof,
     int columns,
     double time,
   ) {
@@ -75,6 +76,7 @@ class SpriteRenderer {
             sprite,
             camera,
             depth,
+            wallsUnderRoof,
             first: first,
             last: last,
             columnWidth: columnWidth,
@@ -100,12 +102,13 @@ class SpriteRenderer {
       sprite.height < sprite.frame.height;
 
   /// A wall hides only what is no taller than itself, so a tree behind one
-  /// still shows above it.
+  /// still shows above it, unless a ceiling meets the wall there.
   static void _addTopsOverWalls(
     QuadBatch batch,
     Billboard sprite,
     CameraView camera,
-    Float32List depth, {
+    Float32List depth,
+    List<bool> wallsUnderRoof, {
     required int first,
     required int last,
     required double columnWidth,
@@ -116,7 +119,7 @@ class SpriteRenderer {
     final texelsPerRow = frame.height / sprite.height;
     for (var column = first; column < last && !batch.isFull; column++) {
       final isHidden = depth[column] <= sprite.depth - sprite.depthSlack;
-      if (!isHidden) continue;
+      if (!isHidden || wallsUnderRoof[column]) continue;
       final wallTop = camera.horizon - camera.focalLength / depth[column] / 2;
       final bottom = math.min(wallTop, sprite.bottom);
       if (bottom <= sprite.top) continue;

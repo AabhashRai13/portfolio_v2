@@ -159,6 +159,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       world,
       _view,
       scene.depth,
+      scene.wallsUnderRoof,
       detail.rayCount,
       _time,
     );
