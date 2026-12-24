@@ -526,7 +526,7 @@ class _NoiseMeter extends StatelessWidget {
 }
 
 /// Whether anybody has noticed the player. Nothing shows while nobody has,
-/// unless the player is hiding.
+/// unless the player is hiding or in cover.
 class _Detection extends StatelessWidget {
   const _Detection({required this.hud});
 
@@ -539,6 +539,7 @@ class _Detection extends StatelessWidget {
       awareness: hud.awareness,
       suspicion: hud.suspicion,
       isHiding: hud.isHiding,
+      isInCover: hud.isInCover,
     ),
     builder: (seen) => switch (seen.awareness) {
       Awareness.chased => const _DetectionPlate(
@@ -559,6 +560,11 @@ class _Detection extends StatelessWidget {
       ),
       Awareness.unnoticed when seen.isHiding => const _DetectionPlate(
         'Hidden',
+        color: GamePalette.chalkDim,
+        eye: PixelArt.eyeShut,
+      ),
+      Awareness.unnoticed when seen.isInCover => const _DetectionPlate(
+        'In cover',
         color: GamePalette.chalkDim,
         eye: PixelArt.eyeShut,
       ),

@@ -9,6 +9,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
@@ -222,6 +223,34 @@ void main() {
     expect(puffs(), greaterThan(4));
     world.haze.update(60);
     expect(puffs(), 0);
+  });
+
+  testWidgets('a crouching player shows from the head down, on the floor', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    world.player.position.setValues(5.5, 5.5);
+    Billboard followed() => sprites
+        .inSight(
+          world,
+          CameraView()..follow(
+            size: const Size(120, 80),
+            fovDegrees: 70,
+            player: world.player,
+            eye: world.eye..settle(world.player, world.grid),
+          ),
+          0,
+        )
+        .singleWhere((sprite) => !sprite.isFlat);
+    final upright = followed();
+    final (height, top, frame) = (upright.height, upright.top, upright.frame);
+
+    world.player.pace = Pace.creep;
+    final crouched = followed();
+    expect(crouched.height, lessThan(height * 0.8));
+    expect(crouched.top, greaterThan(top));
+    expect(crouched.frame.top, frame.top);
+    expect(crouched.frame.height, lessThan(frame.height));
   });
 
   testWidgets('a ball in flight leaves its shadow on the ground', (

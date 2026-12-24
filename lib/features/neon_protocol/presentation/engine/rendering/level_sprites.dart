@@ -51,6 +51,8 @@ class LevelSprites {
   static const double _burstSeconds = 0.22;
   static const double _starsSize = 0.3;
   static const double _slump = 0.9;
+  static const double _shownCrouching = 0.66;
+  static const double _leanOnAWall = 0.1;
 
   static const int _puffsInACloud = 9;
   static const double _puffSize = 0.95;
@@ -82,7 +84,7 @@ class LevelSprites {
     if (!identical(world.grid, _grid)) _enter(world);
     _camera = camera;
     _inSight.clear();
-    if (!world.player.isHiding) _addPlayer(world.player, time);
+    if (!world.player.isHiding) _addPlayer(world, time);
     for (final hunter in world.hunters) {
       _addHunter(hunter, time);
     }
@@ -123,21 +125,28 @@ class LevelSprites {
     return null;
   }
 
-  /// Only an eye that follows the player has him in front of it.
-  void _addPlayer(Player player, double time) {
+  /// Only an eye that follows the player has him in front of it. Pressed to
+  /// a wall, he stands right up against it.
+  void _addPlayer(GameWorld world, double time) {
+    final player = world.player;
     final look = WalkerLook.ofPlayer(
       player,
       eyeX: _camera.x,
       eyeY: _camera.y,
       time: time,
     );
-    _addShadow(player.position.x, player.position.y, Player.radius * 2.6);
+    final awayFromWall = world.cover.wallBehind(player);
+    final lean = awayFromWall == null ? 0.0 : _leanOnAWall;
+    final x = player.position.x - (awayFromWall?.x ?? 0) * lean;
+    final y = player.position.y - (awayFromWall?.y ?? 0) * lean;
+    _addShadow(x, y, Player.radius * 2.6);
     _addWalker(
       look,
-      player.position.x,
-      player.position.y,
+      x,
+      y,
       sheet: _art.player(look.view),
       stretch: _stretchOfThrow(player.secondsSinceThrow),
+      shown: player.isCrouching ? _shownCrouching : 1,
     );
     if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
   }
@@ -217,23 +226,29 @@ class LevelSprites {
     );
   }
 
-  /// Taller is thinner, as if he were made of rubber.
+  /// Taller is thinner, as if he were made of rubber. No picture of anybody
+  /// crouches, so only so much of him is [shown] from the head down, which
+  /// sits him on the floor.
   void _addWalker(
     WalkerLook look,
     double x,
     double y, {
     required Paint sheet,
     double stretch = 1,
-  }) => _addStanding(
-    look.frame,
-    x,
-    y,
-    width: _hunterFrameWidth / stretch,
-    height: _hunterFrameHeight * stretch,
-    foot: -hunterFootRoom * _hunterFrameHeight * stretch,
-    isMirrored: look.isMirrored,
-    sheet: sheet,
-  );
+    double shown = 1,
+  }) {
+    final frame = look.frame;
+    _addStanding(
+      Rect.fromLTWH(frame.left, frame.top, frame.width, frame.height * shown),
+      x,
+      y,
+      width: _hunterFrameWidth / stretch,
+      height: _hunterFrameHeight * stretch * shown,
+      foot: shown < 1 ? 0 : -hunterFootRoom * _hunterFrameHeight * stretch,
+      isMirrored: look.isMirrored,
+      sheet: sheet,
+    );
+  }
 
   void _addAlarm(double x, double y) => _addStanding(
     _items[ItemSprite.alarm.index],

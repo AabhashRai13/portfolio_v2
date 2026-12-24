@@ -137,6 +137,15 @@ void main() {
       expect(player.heading, 0);
     });
 
+    test('is bent double for as long as he creeps, moving or not', () {
+      final player = playerAt(5.5, 5.5);
+      expect(player.isCrouching, isFalse);
+      player.move(PlayerIntent()..creep = true, field, 1 / 60);
+      expect(player.isCrouching, isTrue);
+      player.move(PlayerIntent(), field, 1 / 60);
+      expect(player.isCrouching, isFalse);
+    });
+
     test('turns the way he looks for a throw, which costs him a ball', () {
       final player = playerAt(5.5, 5.5)
         ..balls = 2

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/collision.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
@@ -12,7 +13,7 @@ typedef Noise = ({Vector2 position, double loudness});
 
 /// Moves the hunters around the school and decides what they notice.
 class HunterBrain {
-  HunterBrain(this._grid, this._random, this._haze);
+  HunterBrain(this._grid, this._random, this._haze, this._cover);
 
   static const double _touchRange = 0.6;
 
@@ -31,6 +32,7 @@ class HunterBrain {
   final LevelGrid _grid;
   final math.Random _random;
   final Haze _haze;
+  final Cover _cover;
 
   /// Whether he sees the player and has made up his mind to come over.
   static bool hasSpottedPlayer(Hunter hunter) =>
@@ -90,7 +92,11 @@ class HunterBrain {
     hunter.suspicion = math.min(
       1,
       hunter.suspicion +
-          dt * hunter.profile.watchfulness * player.pace.visibility / seconds,
+          dt *
+              hunter.profile.watchfulness *
+              player.pace.visibility *
+              _cover.visibilityShare(player) /
+              seconds,
     );
     if (hunter.suspicion >= 1) return _chase(hunter, player.position);
     if (hunter.suspicion >= curiosity) _search(hunter, player.position);
@@ -103,7 +109,8 @@ class HunterBrain {
     final cosHalfSightCone = math.cos(hunter.profile.sightHalfAngle);
     return ahead.dot(toPlayer) >= distance * cosHalfSightCone &&
         hasLineOfSight(_grid, hunter.position, player.position) &&
-        !_haze.hides(hunter.position, player.position);
+        !_haze.hides(hunter.position, player.position) &&
+        !_cover.hides(player, hunter.position);
   }
 
   double _sightRangeOf(Hunter hunter) =>

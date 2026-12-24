@@ -7,7 +7,9 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/checkpoint.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/furniture.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
@@ -86,6 +88,7 @@ class GameWorld {
   /// Where the player is watched from while he is not hiding.
   final ShoulderEye eye = ShoulderEye();
   final Haze haze = Haze();
+  late final Cover cover = Cover(grid, propsOf(level, grid));
   double elapsed = 0;
   int timesCaught = 0;
   WorldStatus status = WorldStatus.running;
@@ -98,7 +101,7 @@ class GameWorld {
 
   final math.Random _random;
   late final Fixtures _fixtures = Fixtures(grid);
-  late final HunterBrain _brain = HunterBrain(grid, _random, haze);
+  late final HunterBrain _brain = HunterBrain(grid, _random, haze, cover);
   Vector2? _ringingAlarm;
   double _nextRing = 0;
   final List<Noise> _noises = [];
@@ -188,6 +191,14 @@ class GameWorld {
     player.move(intent, grid, dt);
     final muffling = haze.loudnessShare(underRoof: _isUnderRoof(player));
     _makeNoise(player.position, player.loudness * muffling);
+    _pressToTheWall(dt);
+  }
+
+  /// A player who holds still against a wall turns his back to it.
+  void _pressToTheWall(double dt) {
+    if (player.isMoving) return;
+    final away = cover.wallBehind(player);
+    if (away != null) player.turnBodyTowards(math.atan2(away.y, away.x), dt);
   }
 
   bool _isUnderRoof(Player player) =>

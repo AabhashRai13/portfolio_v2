@@ -408,26 +408,35 @@ void main() {
           ),
         ),
       );
-      for (final (awareness, isHiding, shown) in [
-        (Awareness.unnoticed, false, null),
-        (Awareness.unnoticed, true, 'Hidden'),
-        (Awareness.suspicious, false, 'Noticed?'),
-        (Awareness.suspicious, true, 'Noticed?'),
-        (Awareness.spotted, false, 'Spotted!'),
-        (Awareness.chased, false, 'Run!'),
+      for (final (awareness, isHiding, isInCover, shown) in [
+        (Awareness.unnoticed, false, false, null),
+        (Awareness.unnoticed, true, false, 'Hidden'),
+        (Awareness.unnoticed, false, true, 'In cover'),
+        (Awareness.suspicious, false, false, 'Noticed?'),
+        (Awareness.suspicious, true, false, 'Noticed?'),
+        (Awareness.suspicious, false, true, 'Noticed?'),
+        (Awareness.spotted, false, false, 'Spotted!'),
+        (Awareness.chased, false, false, 'Run!'),
       ]) {
         hud.value = HudState(
           objective: 'Reach the back door',
           location: 'Main corridor',
           noise: Noise.walking,
           isHiding: isHiding,
+          isInCover: isInCover,
           balls: 0,
           awareness: awareness,
           suspicion: 3,
           interaction: null,
         );
         await tester.pump();
-        for (final words in ['Hidden', 'Noticed?', 'Spotted!', 'Run!']) {
+        for (final words in const [
+          'Hidden',
+          'In cover',
+          'Noticed?',
+          'Spotted!',
+          'Run!',
+        ]) {
           expect(
             find.text(words),
             words == shown ? findsOneWidget : findsNothing,

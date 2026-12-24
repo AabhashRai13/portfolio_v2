@@ -1,4 +1,5 @@
-/// How a level is furnished. None of it changes how the level plays.
+/// How a level is furnished. Only the props that a crouching player can get
+/// down behind change how the level plays.
 class LevelDressing {
   const LevelDressing({
     this.rows = const [],
@@ -71,23 +72,30 @@ enum WallDecor {
 
 /// What stands on the floor, by its letter in the dressing.
 enum PropKind {
-  bench('B'),
-  bin('i'),
+  bench('B', givesCover: true),
+  bin('i', givesCover: true),
   backpack('k'),
   books('x'),
   wetFloorSign('w'),
-  mopBucket('M'),
-  swivelChair('C'),
-  readingTable('R'),
-  pupilDesk('D'),
-  plant('P'),
+  mopBucket('M', givesCover: true),
+  swivelChair('C', givesCover: true),
+  readingTable('R', givesCover: true),
+  pupilDesk('D', givesCover: true),
+  plant('P', givesCover: true),
   tree('T', growsFromWall: true);
 
-  const PropKind(this.letter, {this.growsFromWall = false});
+  const PropKind(
+    this.letter, {
+    this.growsFromWall = false,
+    this.givesCover = false,
+  });
 
   final String letter;
 
   /// Marked on a hedge or a fence, which it rises out of, where the others
   /// are marked on the floor that they stand on.
   final bool growsFromWall;
+
+  /// Whether it is large enough to crouch out of sight behind.
+  final bool givesCover;
 }

@@ -34,6 +34,7 @@ class HudState extends Equatable {
     required this.balls,
     required this.interaction,
     this.location,
+    this.isInCover = false,
     this.time = '0:00',
     this.items = const [],
     this.awareness = Awareness.unnoticed,
@@ -47,6 +48,7 @@ class HudState extends Equatable {
     time: stopwatchTime(world.elapsed),
     noise: Noise.of(world.player),
     isHiding: world.player.isHiding,
+    isInCover: world.cover.isUsedBy(world.player),
     balls: world.player.balls,
     items: [
       for (final errand in world.level.errands)
@@ -72,6 +74,9 @@ class HudState extends Equatable {
   final String time;
   final Noise noise;
   final bool isHiding;
+
+  /// Crouched behind something, or against a wall.
+  final bool isInCover;
   final int balls;
   final List<ErrandItem> items;
   final Awareness awareness;
@@ -88,6 +93,7 @@ class HudState extends Equatable {
     time,
     noise,
     isHiding,
+    isInCover,
     balls,
     items,
     awareness,

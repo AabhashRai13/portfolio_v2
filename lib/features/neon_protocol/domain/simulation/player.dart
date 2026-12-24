@@ -59,6 +59,9 @@ class Player {
 
   bool get isHiding => _hidingPlace != null;
 
+  /// Creeping is done bent double, whether he moves or holds still.
+  bool get isCrouching => pace == Pace.creep && !isHiding;
+
   /// Where the player stood before hiding.
   Vector2? get hidingEntrance => _hidingPlace?.entrance;
 
@@ -86,7 +89,7 @@ class Player {
     position = end;
     bobPhase += step.length;
     _isMoving = step.length > 0;
-    if (_isMoving) _turnBodyTowards(math.atan2(step.y, step.x), dt);
+    if (_isMoving) turnBodyTowards(math.atan2(step.y, step.x), dt);
   }
 
   /// Steps into the wall cell at ([x], [y]) and looks [outwards] from it.
@@ -132,7 +135,7 @@ class Player {
     );
   }
 
-  void _turnBodyTowards(double direction, double dt) {
+  void turnBodyTowards(double direction, double dt) {
     final turn = (direction - heading + math.pi) % (2 * math.pi) - math.pi;
     final atMost = _bodyTurnPerSecond * dt;
     heading += turn.clamp(-atMost, atMost);
