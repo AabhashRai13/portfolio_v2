@@ -1,37 +1,78 @@
 import 'dart:math' as math;
 
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:vector_math/vector_math.dart';
 
 class ThrownBall {
-  ThrownBall.from(Player player)
-    : position = player.position.clone(),
-      _velocity =
-          Vector2(math.cos(player.angle), math.sin(player.angle)) *
-          (_throwSpeed * math.cos(player.pitch)),
-      _climb = _throwSpeed * math.sin(player.pitch) + _loft;
+  /// Leaves the hand at [from] and comes down through [target].
+  ThrownBall({
+    required Vector2 from,
+    required Vector2 target,
+    required double targetHeight,
+    required double facing,
+  }) : position = from.clone(),
+       _start = from.clone(),
+       _velocity = Vector2.zero() {
+    final across = target - from;
+    final distance = across.length;
+    final seconds = math.max(distance, _shortestThrow) / throwSpeed;
+    _velocity = distance == 0
+        ? Vector2(math.cos(facing), math.sin(facing)) * throwSpeed
+        : across * (throwSpeed / distance);
+    _climb = (targetHeight - handHeight) / seconds + _gravity * seconds / 2;
+  }
 
-  static const double _throwSpeed = 8;
-  static const double _loft = 1.4;
+  /// In cells per second, along the floor.
+  static const double throwSpeed = 14;
+  static const double handHeight = 0.45;
+  static const double radius = 0.1;
+  static const double _shortestThrow = 0.5;
   static const double _gravity = 6;
   static const double _bounce = 0.45;
   static const double _slowestRoll = 0.6;
+  static const double _slowestBlow = 2.5;
+  static const double _speedKeptOffABody = 0.2;
 
   final Vector2 position;
+
+  /// Where it was a step ago.
+  final Vector2 _start;
   Vector2 _velocity;
-  double _climb;
+  double _climb = 0;
 
   /// Above the floor, in cells.
-  double height = 0.45;
+  double height = handHeight;
 
   bool get isAtRest => height <= 0 && _velocity.length < _slowestRoll;
 
   /// Whether the ball struck anything hard enough to be heard.
   bool update(double dt, LevelGrid grid) {
+    _start.setFrom(position);
     final hitsWall = _flyAcross(dt, grid);
     final hitsFloor = _fall(dt, grid);
     return hitsWall || hitsFloor;
+  }
+
+  /// Whether its last step took it, still fast enough to hurt, into somebody
+  /// who stands at [centre] and is [tall].
+  bool strikes(Vector2 centre, {required double within, required double tall}) {
+    if (_velocity.length < _slowestBlow || height > tall) return false;
+    final step = position - _start;
+    final toCentre = centre - _start;
+    final share = step.length2 == 0
+        ? 0.0
+        : (toCentre.dot(step) / step.length2).clamp(0.0, 1.0);
+    return (_start + step * share).distanceTo(centre) < within + radius;
+  }
+
+  /// Drops off whoever stands at [centre], with most of its speed gone.
+  void glanceOff(Vector2 centre) {
+    final away = position - centre;
+    final direction = away.length2 == 0
+        ? -_velocity.normalized()
+        : away.normalized();
+    _velocity = direction * (_velocity.length * _speedKeptOffABody);
+    _climb = 1;
   }
 
   bool _flyAcross(double dt, LevelGrid grid) {

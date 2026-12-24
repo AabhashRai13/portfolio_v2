@@ -248,6 +248,60 @@ void main() {
       expect(controller.screen, GameScreen.playing);
     });
 
+    testWidgets('being caught after an errand goes on from there, or not', (
+      tester,
+    ) async {
+      await show(tester, levels: [twoErrands]);
+      controller.startNewGame();
+      loseLevel(controller);
+      await tester.pump();
+      expect(find.text('Start over'), findsNothing);
+
+      controller.restartLevel();
+      takeKeys(controller);
+      loseLevel(controller);
+      await tester.pump();
+      expect(find.textContaining('You still have what you took'), findsOne);
+      await tester.pump(_resultGuard);
+      await choose(tester, 'Try again');
+      expect(controller.world!.objective, 'Take a phone');
+
+      loseLevel(controller);
+      await tester.pump();
+      await tester.pump(_resultGuard);
+      await choose(tester, 'Start over');
+      expect(controller.screen, GameScreen.playing);
+      expect(controller.world!.objective, findKeys.objective);
+    });
+
+    testWidgets('a finished level is marked, and the best mark is kept', (
+      tester,
+    ) async {
+      await show(tester, levels: [quickLevel]);
+      expect(find.textContaining('Your best'), findsNothing);
+      controller
+        ..startNewGame()
+        ..world!.elapsed = 65;
+      winLevel(controller);
+      await tester.pump();
+      expect(find.text('Time'), findsOneWidget);
+      expect(find.text('1:05'), findsOneWidget);
+      expect(find.text('Grade'), findsOneWidget);
+      expect(find.text('A+'), findsOneWidget);
+      expect(find.text('Your first time out.'), findsOneWidget);
+
+      controller
+        ..startNewGame()
+        ..world!.elapsed = 500;
+      winLevel(controller);
+      await tester.pump();
+      expect(find.text('Your best is still A+ in 1:05.'), findsOneWidget);
+
+      await tester.pump(_resultGuard);
+      await choose(tester, 'Quit to menu');
+      expect(find.text('Your best: A+ in 1:05'), findsOneWidget);
+    });
+
     testWidgets('the staff and the rivals end it in their own ways', (
       tester,
     ) async {
@@ -360,6 +414,7 @@ void main() {
         (Awareness.suspicious, false, 'Noticed?'),
         (Awareness.suspicious, true, 'Noticed?'),
         (Awareness.spotted, false, 'Spotted!'),
+        (Awareness.chased, false, 'Run!'),
       ]) {
         hud.value = HudState(
           objective: 'Reach the back door',
@@ -372,7 +427,7 @@ void main() {
           interaction: null,
         );
         await tester.pump();
-        for (final words in ['Hidden', 'Noticed?', 'Spotted!']) {
+        for (final words in ['Hidden', 'Noticed?', 'Spotted!', 'Run!']) {
           expect(
             find.text(words),
             words == shown ? findsOneWidget : findsNothing,
@@ -848,6 +903,11 @@ void main() {
       ..pause(),
     'being caught': (controller) {
       controller.startNewGame();
+      loseLevel(controller);
+    },
+    'being caught after an errand': (controller) {
+      controller.startNewGame();
+      takeKeys(controller);
       loseLevel(controller);
     },
     'the end of a level': (controller) {

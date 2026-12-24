@@ -50,6 +50,9 @@ class Player {
   double pitch = 0;
   double bobPhase = 0;
   int balls = 0;
+
+  /// Long enough ago at first that no throw shows.
+  double secondsSinceThrow = double.infinity;
   Pace pace = Pace.walk;
   bool _isMoving = false;
   _HidingPlace? _hidingPlace;
@@ -65,6 +68,7 @@ class Player {
   double get loudness => _isMoving ? pace.loudness : 0;
 
   void move(PlayerIntent intent, LevelGrid grid, double dt) {
+    secondsSinceThrow += dt;
     pitch = (pitch + intent.lift).clamp(-maxPitch, maxPitch);
     _turn(intent.turn);
     if (isHiding) {
@@ -104,7 +108,11 @@ class Player {
   }
 
   /// A throw goes the way he looks, so his body has to turn there.
-  void faceAhead() => heading = angle;
+  void throwBall() {
+    balls -= 1;
+    heading = angle;
+    secondsSinceThrow = 0;
+  }
 
   /// Radians clockwise from the view, from -π to π.
   double bearingOf(Vector2 direction) =>

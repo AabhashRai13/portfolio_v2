@@ -21,7 +21,6 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/walker_look.dart';
-import 'package:vector_math/vector_math.dart';
 
 /// Decides which pictures stand for the people and things in a level. The
 /// pictures are reused from frame to frame.
@@ -40,6 +39,17 @@ class LevelSprites {
 
   static const double _alarmSize = 0.17;
   static const double _alarmFoot = 0.72;
+
+  static const double _throwSeconds = 0.3;
+  static const double _throwReach = 0.14;
+  static const double _swooshSeconds = 0.16;
+  static const double _swooshSize = 0.36;
+  static const double _swooshFoot = 0.32;
+  static const double _swooshAside = 0.12;
+  static const double _nearestSwoosh = 1;
+  static const double _burstSeconds = 0.22;
+  static const double _starsSize = 0.3;
+  static const double _slump = 0.9;
 
   /// A frame leaves room above the head of all but the tallest hunter.
   static const double _hunterFrameHeight = 0.84;
@@ -111,7 +121,37 @@ class LevelSprites {
       time: time,
     );
     _addShadow(player.position.x, player.position.y, Player.radius * 2.6);
-    _addWalker(look, player.position, sheet: _art.player(look.view));
+    _addWalker(
+      look,
+      player.position.x,
+      player.position.y,
+      sheet: _art.player(look.view),
+      stretch: _stretchOfThrow(player.secondsSinceThrow),
+    );
+    if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
+  }
+
+  /// No picture of him throws, so he reaches up and comes back down.
+  static double _stretchOfThrow(double secondsSince) {
+    if (secondsSince >= _throwSeconds) return 1;
+    return 1 + _throwReach * math.sin(secondsSince / _throwSeconds * math.pi);
+  }
+
+  /// By his throwing arm. From right behind him it would fill the view.
+  void _addSwoosh(Player player) {
+    final (aheadX, aheadY) = (math.cos(player.angle), math.sin(player.angle));
+    final x = player.position.x + aheadX * 0.2 - aheadY * _swooshAside;
+    final y = player.position.y + aheadY * 0.2 + aheadX * _swooshAside;
+    if (_camera.depthOf(x, y) < _nearestSwoosh) return;
+    _addStanding(
+      _items[ItemSprite.swoosh.index],
+      x,
+      y,
+      width: _swooshSize,
+      height: _swooshSize,
+      foot: _swooshFoot,
+      isLit: true,
+    );
   }
 
   void _addHunter(Hunter hunter, double time) {
@@ -122,26 +162,67 @@ class LevelSprites {
       time: time,
     );
     final (x, y) = (hunter.position.x, hunter.position.y);
+    final sheet = _art.hunter(hunter.profile, look.view);
     _addShadow(x, y, Hunter.radius * 2.6);
-    _addWalker(
-      look,
-      hunter.position,
-      sheet: _art.hunter(hunter.profile, look.view),
-    );
+    if (hunter.isStunned) {
+      _addStunned(hunter, look, sheet, time);
+    } else {
+      _addWalker(look, x, y, sheet: sheet);
+    }
     if (hunter.isAlert) _addAlarm(x, y);
   }
 
-  void _addWalker(WalkerLook look, Vector2 at, {required Paint sheet}) =>
-      _addStanding(
-        look.frame,
-        at.x,
-        at.y,
-        width: _hunterFrameWidth,
-        height: _hunterFrameHeight,
-        foot: -hunterFootRoom * _hunterFrameHeight,
-        isMirrored: look.isMirrored,
-        sheet: sheet,
-      );
+  /// No picture of him falls over, so he slumps and sways under his stars.
+  void _addStunned(Hunter hunter, WalkerLook look, Paint sheet, double time) {
+    final sway = math.sin(time * 7) * 0.035;
+    final x = hunter.position.x + _camera.rightX * sway;
+    final y = hunter.position.y + _camera.rightY * sway;
+    _addWalker(look, x, y, sheet: sheet, stretch: _slump);
+    _addStanding(
+      _items[ItemSprite.stars.index],
+      x,
+      y,
+      width: _starsSize,
+      height: _starsSize,
+      foot: _alarmFoot * _slump - 0.06 + 0.02 * math.sin(time * 5),
+      isMirrored: (time * 6).floor().isOdd,
+      glow: 0.6,
+      isLit: true,
+    );
+    if (hunter.stateTime < _burstSeconds) _addBurst(x, y, hunter.stateTime);
+  }
+
+  void _addBurst(double x, double y, double secondsSince) {
+    final size = 0.35 + 0.5 * secondsSince / _burstSeconds;
+    _addStanding(
+      _items[ItemSprite.burst.index],
+      x - _camera.forwardX * 0.05,
+      y - _camera.forwardY * 0.05,
+      width: size,
+      height: size,
+      foot: 0.45 - size / 2,
+      glow: 1,
+      isLit: true,
+    );
+  }
+
+  /// Taller is thinner, as if he were made of rubber.
+  void _addWalker(
+    WalkerLook look,
+    double x,
+    double y, {
+    required Paint sheet,
+    double stretch = 1,
+  }) => _addStanding(
+    look.frame,
+    x,
+    y,
+    width: _hunterFrameWidth / stretch,
+    height: _hunterFrameHeight * stretch,
+    foot: -hunterFootRoom * _hunterFrameHeight * stretch,
+    isMirrored: look.isMirrored,
+    sheet: sheet,
+  );
 
   void _addAlarm(double x, double y) => _addStanding(
     _items[ItemSprite.alarm.index],

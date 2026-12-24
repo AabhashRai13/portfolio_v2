@@ -5,6 +5,7 @@ enum GameSound {
   footstep('footstep.wav'),
   ballThrow('ball_throw.wav'),
   ballBounce('ball_bounce.wav'),
+  ballHit('ball_hit.wav'),
   ballTaken('ball_taken.wav'),
   itemTaken('item_taken.wav'),
   door('door.wav'),
@@ -26,12 +27,13 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.footstep => GameSound.footstep,
   GameEventType.ballThrown => GameSound.ballThrow,
   GameEventType.ballBounced => GameSound.ballBounce,
+  GameEventType.ballHit => GameSound.ballHit,
   GameEventType.ballTaken => GameSound.ballTaken,
   GameEventType.itemTaken => GameSound.itemTaken,
   GameEventType.doorOpened => GameSound.door,
   GameEventType.hidden || GameEventType.leftHiding => GameSound.hide,
   GameEventType.whistleBlown => GameSound.whistle,
-  GameEventType.shouted => GameSound.shout,
+  GameEventType.shouted || GameEventType.chaseBegan => GameSound.shout,
   GameEventType.exitOpened ||
   GameEventType.suspicionRaised ||
   GameEventType.caught => null,

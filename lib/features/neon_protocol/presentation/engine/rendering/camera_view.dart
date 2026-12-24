@@ -1,24 +1,14 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/shoulder_eye.dart';
 
 /// The eye that the level is seen through, projected onto the screen. Walls
 /// are one unit tall.
 class CameraView {
   static const double _minFocalLengthPerHeight = 0.6;
   static const double _playersEyeHeight = 0.5;
-
-  /// Where the eye goes to follow the player, in cells.
-  static const double _behind = 2.3;
-  static const double _toTheRight = 0.4;
-  static const double _heightBehind = 0.74;
-
-  /// Radians.
-  static const double _lookDown = 0.17;
-  static const double _roomFromWalls = 0.3;
 
   double x = 0;
   double y = 0;
@@ -31,7 +21,6 @@ class CameraView {
   /// How high the eye is, from 0 on the floor to 1 at the top of the walls.
   double eyeHeight = _playersEyeHeight;
 
-  final RayHit _wallBehind = RayHit();
   double _screenCentreX = 0;
 
   double get rightX => -forwardY;
@@ -54,52 +43,23 @@ class CameraView {
     horizonShift: horizonShift,
   );
 
-  /// Looks over the player's right shoulder from behind and above, and comes
-  /// in closer wherever a wall of [grid] is in the way.
+  /// Looks from where the player is watched from, the way he looks.
   void follow({
     required Size size,
     required double fovDegrees,
     required Player player,
-    required LevelGrid grid,
+    required ShoulderEye eye,
     double horizonShift = 0,
-  }) {
-    final (aheadX, aheadY) = (math.cos(player.angle), math.sin(player.angle));
-    final awayX = -aheadX * _behind - aheadY * _toTheRight;
-    final awayY = -aheadY * _behind + aheadX * _toTheRight;
-    final share = _clearShareOf(awayX, awayY, player, grid);
-    _look(
-      size,
-      fovDegrees,
-      x: player.position.x + awayX * share,
-      y: player.position.y + awayY * share,
-      along: player.angle,
-      pitch: player.pitch - _lookDown * share,
-      height: lerpDouble(_playersEyeHeight, _heightBehind, share)!,
-      horizonShift: horizonShift,
-    );
-  }
-
-  /// How much of the way to its place behind the player the eye can go, from
-  /// 0 to 1, before it comes too near a wall.
-  double _clearShareOf(
-    double awayX,
-    double awayY,
-    Player player,
-    LevelGrid grid,
-  ) {
-    final length = math.sqrt(awayX * awayX + awayY * awayY);
-    final isBlocked = castRay(
-      grid,
-      player.position.x,
-      player.position.y,
-      awayX / length,
-      awayY / length,
-      _wallBehind,
-      maxDistance: length + _roomFromWalls,
-    );
-    if (!isBlocked) return 1;
-    return math.max(0, _wallBehind.distance - _roomFromWalls) / length;
-  }
+  }) => _look(
+    size,
+    fovDegrees,
+    x: eye.x,
+    y: eye.y,
+    along: player.angle,
+    pitch: eye.pitch,
+    height: eye.height,
+    horizonShift: horizonShift,
+  );
 
   void _look(
     Size size,

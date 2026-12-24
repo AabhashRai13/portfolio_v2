@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 
@@ -33,6 +34,7 @@ class HudState extends Equatable {
     required this.balls,
     required this.interaction,
     this.location,
+    this.time = '0:00',
     this.items = const [],
     this.awareness = Awareness.unnoticed,
     this.suspicion = 0,
@@ -42,6 +44,7 @@ class HudState extends Equatable {
   factory HudState.of(GameWorld world) => HudState(
     objective: world.objectiveTitle,
     location: world.location,
+    time: stopwatchTime(world.elapsed),
     noise: Noise.of(world.player),
     isHiding: world.player.isHiding,
     balls: world.player.balls,
@@ -64,6 +67,9 @@ class HudState extends Equatable {
 
   final String objective;
   final String? location;
+
+  /// How long the level has taken so far, as on a stopwatch.
+  final String time;
   final Noise noise;
   final bool isHiding;
   final int balls;
@@ -79,6 +85,7 @@ class HudState extends Equatable {
   List<Object?> get props => [
     objective,
     location,
+    time,
     noise,
     isHiding,
     balls,

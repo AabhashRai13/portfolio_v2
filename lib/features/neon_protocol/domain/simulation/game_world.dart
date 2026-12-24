@@ -4,7 +4,9 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profi
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/checkpoint.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
@@ -15,6 +17,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dar
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/shoulder_eye.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -24,7 +27,7 @@ export 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.d
 enum WorldStatus { running, caught, escaped }
 
 /// How much the hunters know of the player.
-enum Awareness { unnoticed, suspicious, spotted }
+enum Awareness { unnoticed, suspicious, spotted, chased }
 
 class GameWorld {
   GameWorld(this.level, {math.Random? random})
@@ -38,6 +41,20 @@ class GameWorld {
     hunters = population.hunters;
     pickups = population.pickups;
     remainingErrands = [...level.errands];
+    eye.settle(player, grid);
+  }
+
+  /// The level again for a player who was [caught] in it. He goes on from
+  /// his last checkpoint, and the clock and the count of catches run on.
+  /// Without a checkpoint he starts afresh.
+  factory GameWorld.retrying(GameWorld caught, {math.Random? random}) {
+    final world = GameWorld(caught.level, random: random);
+    final checkpoint = caught.checkpoint;
+    if (checkpoint == null) return world;
+    return world
+      .._goOnFrom(checkpoint)
+      ..elapsed = caught.elapsed
+      ..timesCaught = caught.timesCaught;
   }
 
   static const double _longestStep = 0.05;
@@ -47,6 +64,10 @@ class GameWorld {
   static const double _callLoudness = 16;
   static const double _hearingRange = 7;
   static const double _secondsOnAir = 8;
+  static const double _secondsOfARemark = 3;
+
+  /// A little more than his body, so that a near miss still counts.
+  static const double _ballReach = Hunter.radius + 0.1;
 
   final LevelDefinition level;
   final LevelGrid grid;
@@ -55,8 +76,15 @@ class GameWorld {
   late final List<Pickup> pickups;
   late final List<Errand> remainingErrands;
   final List<ThrownBall> balls = [];
+
+  /// Where the player is watched from while he is not hiding.
+  final ShoulderEye eye = ShoulderEye();
   double elapsed = 0;
+  int timesCaught = 0;
   WorldStatus status = WorldStatus.running;
+
+  /// Set whenever an errand is done.
+  Checkpoint? checkpoint;
 
   /// Whoever ended it, once the player is caught.
   HunterProfile? caughtBy;
@@ -94,7 +122,14 @@ class GameWorld {
   double get danger =>
       hunters.fold(0, (most, hunter) => math.max(most, hunter.suspicion));
 
+  ReportCard get report => ReportCard.of(
+    seconds: elapsed,
+    timesCaught: timesCaught,
+    parSeconds: level.parSeconds,
+  );
+
   Awareness get awareness {
+    if (hunters.any((hunter) => hunter.isChasing)) return Awareness.chased;
     if (hunters.any(HunterBrain.hasSpottedPlayer)) return Awareness.spotted;
     final isSuspected = hunters.any(
       (hunter) => hunter.suspicion > 0 || hunter.isAlert,
@@ -127,6 +162,7 @@ class GameWorld {
       ..addAll(_calls);
     _calls.clear();
     _movePlayer(intent, time);
+    eye.follow(player, grid, time);
     if (intent.throwBall) _throwBall();
     if (intent.interact) _interact();
     _updateBalls(time);
@@ -144,10 +180,16 @@ class GameWorld {
 
   void _throwBall() {
     if (player.balls == 0 || player.isHiding) return;
-    player
-      ..balls -= 1
-      ..faceAhead();
-    balls.add(ThrownBall.from(player));
+    final target = eye.targetOf(player, grid, hunters);
+    player.throwBall();
+    balls.add(
+      ThrownBall(
+        from: player.position,
+        target: target.position,
+        targetHeight: target.height,
+        facing: player.angle,
+      ),
+    );
     _emit(GameEventType.ballThrown, player.position);
   }
 
@@ -162,6 +204,7 @@ class GameWorld {
         for (final hunter in hunters) {
           hunter.sawPlayerHide = false;
         }
+        eye.settle(player, grid);
         _emit(GameEventType.leftHiding, player.position);
       case Interaction.openDoor:
         if (player.pace != Pace.creep) {
@@ -174,9 +217,12 @@ class GameWorld {
 
   void _updateBalls(double dt) {
     for (final ball in balls) {
-      if (!ball.update(dt, grid)) continue;
-      _makeNoise(ball.position, _ballLoudness);
-      _emit(GameEventType.ballBounced, ball.position);
+      final hasBounced = ball.update(dt, grid);
+      if (hasBounced) {
+        _makeNoise(ball.position, _ballLoudness);
+        _emit(GameEventType.ballBounced, ball.position);
+      }
+      _strikeWhoeverIsInTheWay(ball);
     }
     balls.removeWhere((ball) {
       if (!ball.isAtRest) return false;
@@ -184,6 +230,32 @@ class GameWorld {
       return true;
     });
   }
+
+  /// A hit puts a hunter out of action for a while, and is heard like any
+  /// other bounce. One who is out already only stops the ball.
+  void _strikeWhoeverIsInTheWay(ThrownBall ball) {
+    final struck = hunters
+        .where(
+          (hunter) => ball.strikes(
+            hunter.position,
+            within: _ballReach,
+            tall: Hunter.height,
+          ),
+        )
+        .firstOrNull;
+    if (struck == null) return;
+    ball.glanceOff(struck.position);
+    if (struck.isStunned) return;
+    _brain.stun(struck);
+    _makeNoise(struck.position, _ballLoudness);
+    _emit(GameEventType.ballHit, struck.position);
+    _say(_remarkOnHitting(struck.profile), seconds: _secondsOfARemark);
+  }
+
+  static Message _remarkOnHitting(HunterProfile hunter) => Message(
+    'Rice',
+    hunter.isStaff ? 'Sorry, sir!' : 'Have that, ${hunter.fullName}.',
+  );
 
   void _updateDoors(double dt) {
     for (final position in _fixtures.updateDoors(dt, player, hunters)) {
@@ -197,6 +269,7 @@ class GameWorld {
     final nearest = _nearestHunter();
     for (final hunter in hunters) {
       final wasAlert = hunter.isAlert;
+      final wasChasing = hunter.isChasing;
       final steps = hunter.walked ~/ Hunter.stride;
       _brain.update(
         hunter,
@@ -211,6 +284,9 @@ class GameWorld {
       }
       if (hunter.isAlert && !wasAlert) {
         _emit(GameEventType.suspicionRaised, hunter.position);
+      }
+      if (hunter.isChasing && !wasChasing) {
+        _emit(GameEventType.chaseBegan, hunter.position);
       }
       if (hunter.profile.callsTheOthers) _callOnFirstSight(hunter);
     }
@@ -265,9 +341,40 @@ class GameWorld {
     _emit(GameEventType.itemTaken, item.position);
     final errand = remainingErrands.indexWhere((e) => e.item == item.type);
     if (errand < 0) return;
-    _lastMessage = remainingErrands.removeAt(errand).reply;
-    _messageEnds = elapsed + _secondsOnAir;
+    _say(remainingErrands.removeAt(errand).reply, seconds: _secondsOnAir);
+    checkpoint = Checkpoint(
+      position: player.position.clone(),
+      angle: player.angle,
+      itemsHeld: _itemsHeld,
+      balls: player.balls,
+    );
     if (isExitOpen) _emit(GameEventType.exitOpened, item.position);
+  }
+
+  Set<PickupType> get _itemsHeld => {
+    for (final errand in level.errands)
+      if (!remainingErrands.contains(errand)) errand.item,
+  };
+
+  void _goOnFrom(Checkpoint from) {
+    checkpoint = from;
+    player
+      ..position = from.position.clone()
+      ..angle = from.angle
+      ..heading = from.angle
+      ..balls = from.balls;
+    remainingErrands.removeWhere(
+      (errand) => from.itemsHeld.contains(errand.item),
+    );
+    for (final pickup in pickups) {
+      if (from.itemsHeld.contains(pickup.type)) pickup.collected = true;
+    }
+    eye.settle(player, grid);
+  }
+
+  void _say(Message message, {required double seconds}) {
+    _lastMessage = message;
+    _messageEnds = elapsed + seconds;
   }
 
   void _endIfDecided() {
@@ -277,6 +384,7 @@ class GameWorld {
         .firstOrNull;
     if (catcher != null) {
       status = WorldStatus.caught;
+      timesCaught++;
       caughtBy = catcher.profile;
       _emit(GameEventType.caught, player.position);
     } else if (isExitOpen && grid.tileAt(x, y) == TileType.exit) {

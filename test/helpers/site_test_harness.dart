@@ -9,7 +9,9 @@ import 'package:my_portfolio/core/services/theme_preference_store.dart';
 import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
 import 'package:my_portfolio/features/contact/domain/repositories/contact_repository.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/projects/data/repositories/static_projects_repository.dart';
 import 'package:my_portfolio/features/projects/domain/repositories/projects_repository.dart';
@@ -63,6 +65,9 @@ Future<FakeLaunchService> registerSiteFakes() async {
     )
     ..registerSingleton<GameSettingsRepository>(
       LocalGameSettingsRepository(storage: () => gameStorage),
+    )
+    ..registerSingleton<GameRecordsRepository>(
+      LocalGameRecordsRepository(storage: () => gameStorage),
     );
   return launch;
 }

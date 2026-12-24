@@ -219,7 +219,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
         size: size,
         fovDegrees: fovDegrees,
         player: world.player,
-        grid: world.grid,
+        eye: world.eye,
         horizonShift: sway,
       );
     }

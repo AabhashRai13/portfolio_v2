@@ -1,6 +1,9 @@
+import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 
@@ -16,6 +19,7 @@ NeonProtocolController sessionOf(
   final stored = storage ?? {};
   return NeonProtocolController(
     settingsRepository: LocalGameSettingsRepository(storage: () => stored),
+    recordsRepository: LocalGameRecordsRepository(storage: () => stored),
     levels: levels,
     systemReducesMotion: () => systemReducesMotion,
   );
@@ -23,6 +27,29 @@ NeonProtocolController sessionOf(
 
 /// The player starts beside the only keys, with the way out behind them.
 final LevelDefinition quickLevel = levelOf(['#####', '#PkX#', '#####']);
+
+/// The keys are on the way to the phone, and both are wanted.
+final LevelDefinition twoErrands = levelOf(
+  ['#########', '#Pk...pX#', '#########'],
+  errands: [
+    findKeys,
+    const Errand(
+      item: PickupType.phone,
+      objective: 'Take a phone',
+      reply: Message('Rice', 'Got it.'),
+    ),
+  ],
+);
+
+/// Walks east in [twoErrands] until the keys are taken.
+void takeKeys(NeonProtocolController controller) {
+  controller.world!.player.angle = 0;
+  controller.intent.forward = 1;
+  while (controller.world!.checkpoint == null) {
+    controller.tick(frame);
+  }
+  controller.intent.forward = 0;
+}
 
 /// Walks through [quickLevel] until it ends.
 void winLevel(NeonProtocolController controller) {

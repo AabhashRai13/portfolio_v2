@@ -10,6 +10,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:vector_math/vector_math.dart';
@@ -312,7 +313,9 @@ void main() {
       while (world.hunters.single.suspicion < 0.45) {
         run(world);
       }
-      world.player.angle = math.pi;
+      world.player
+        ..angle = math.pi
+        ..pitch = -0.3;
       run(world, intent: PlayerIntent()..throwBall = true);
       world.player.angle = -math.pi / 2;
       run(world, intent: interacting());
@@ -429,6 +432,159 @@ void main() {
       walkTo(world, x: 2.5);
       expect(world.player.balls, Player.mostBalls);
       expect(world.pickups.single.collected, isFalse);
+    });
+  });
+
+  group('a ball that hits a hunter', () {
+    const corridor = ['############', '#P........1#', '############'];
+
+    /// Dr Grimsby has his back to the player, who throws at him.
+    ({GameWorld world, List<GameEventType> events}) afterAThrow({
+      double pitch = 0,
+    }) {
+      final world = GameWorld(levelOf(corridor));
+      world.player
+        ..balls = 1
+        ..angle = 0
+        ..pitch = pitch;
+      final events = run(world, intent: PlayerIntent()..throwBall = true)
+        ..addAll(run(world, seconds: 1.5));
+      return (world: world, events: events);
+    }
+
+    test('flies to whoever the player faces and knocks him silly', () {
+      final (:world, :events) = afterAThrow();
+      expect(events, contains(GameEventType.ballHit));
+      expect(world.hunters.single.isStunned, isTrue);
+      expect(world.message?.words, 'Sorry, sir!');
+    });
+
+    test('goes to the floor instead when the player looks down at it', () {
+      final (:world, :events) = afterAThrow(pitch: -0.4);
+      expect(events, isNot(contains(GameEventType.ballHit)));
+      expect(events, contains(GameEventType.ballBounced));
+      expect(world.hunters.single.isStunned, isFalse);
+    });
+
+    test('leaves him unable to notice or catch anyone for a while', () {
+      final world = afterAThrow().world;
+      final hunter = world.hunters.single;
+      world.player.position = hunter.position + Vector2(-0.3, 0);
+      run(world, seconds: 1);
+      expect(world.status, WorldStatus.running);
+      expect(hunter.suspicion, 0);
+      expect(world.awareness, Awareness.unnoticed);
+    });
+
+    test('wears off, and then he looks around', () {
+      final world = afterAThrow().world;
+      final hunter = world.hunters.single;
+      run(world, seconds: HunterBrain.stunSeconds);
+      expect(hunter.state, HunterState.lookingAround);
+    });
+
+    test('stops a hunter who was running after the player', () {
+      final world = GameWorld(levelOf(corridor));
+      final hunter = world.hunters.single..facing = math.pi;
+      while (!hunter.isChasing) {
+        run(world);
+      }
+      world.player
+        ..balls = 1
+        ..angle = 0;
+      final events = run(world, intent: PlayerIntent()..throwBall = true)
+        ..addAll(run(world, seconds: 1));
+      expect(events, contains(GameEventType.ballHit));
+      expect(hunter.isChasing, isFalse);
+      expect(world.status, WorldStatus.running);
+    });
+
+    test('is heard by the others', () {
+      final world = GameWorld(
+        levelOf([
+          '############',
+          '#P........1#',
+          '#####.######',
+          '#####2######',
+          '############',
+        ]),
+      );
+      final other = world.hunters.last..facing = 0;
+      world.player
+        ..balls = 1
+        ..angle = 0;
+      run(world, intent: PlayerIntent()..throwBall = true);
+      run(world, seconds: 1.5);
+      expect(world.hunters.first.isStunned, isTrue);
+      expect(other.isAlert, isTrue);
+    });
+  });
+
+  group('a checkpoint', () {
+    const rows = ['###########', '#P.k..p..X#', '###########'];
+    const call = Errand(
+      item: PickupType.phone,
+      objective: 'Take a phone',
+      reply: Message('Rice', 'Got it.'),
+    );
+
+    GameWorld caughtAfterTheKeys() {
+      final world = GameWorld(levelOf(rows, errands: [findKeys, call]));
+      expect(world.checkpoint, isNull);
+      world.player.balls = 2;
+      walkTo(world, x: 4.5);
+      world.hunters.add(
+        Hunter(
+          profile: HunterProfile.moose,
+          position: world.player.position.clone(),
+          grid: world.grid,
+        ),
+      );
+      run(world);
+      expect(world.status, WorldStatus.caught);
+      return world;
+    }
+
+    test('is where an errand was done, with what the player had', () {
+      final caught = caughtAfterTheKeys();
+      final again = GameWorld.retrying(caught);
+      expect(again.status, WorldStatus.running);
+      expect(again.player.position, caught.checkpoint!.position);
+      expect(again.player.position.x, inInclusiveRange(2.8, 3.6));
+      expect(again.player.balls, 2);
+      expect(again.objective, call.objective);
+      expect(again.hunters, isEmpty);
+      expect(
+        again.pickups.singleWhere((item) => item.type == PickupType.keys),
+        isA<Pickup>().having((item) => item.collected, 'collected', isTrue),
+      );
+    });
+
+    test('keeps the clock running and counts the catch', () {
+      final caught = caughtAfterTheKeys();
+      final again = GameWorld.retrying(caught);
+      expect(again.elapsed, caught.elapsed);
+      expect(again.timesCaught, 1);
+      expect(again.report.timesCaught, 1);
+      walkTo(again, x: 6.5);
+      walkTo(again, x: 9.5);
+      expect(again.status, WorldStatus.escaped);
+    });
+
+    test('is the start of the level until an errand is done', () {
+      final world = GameWorld(levelOf(rows));
+      world.hunters.add(
+        Hunter(
+          profile: HunterProfile.moose,
+          position: world.player.position.clone(),
+          grid: world.grid,
+        ),
+      );
+      run(world, seconds: 1);
+      final again = GameWorld.retrying(world);
+      expect(again.elapsed, 0);
+      expect(again.timesCaught, 0);
+      expect(again.player.position, GameWorld(levelOf(rows)).player.position);
     });
   });
 

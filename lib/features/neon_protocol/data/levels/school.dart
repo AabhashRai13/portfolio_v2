@@ -43,6 +43,7 @@ const school = LevelDefinition(
       'You will be back tomorrow. So will they.',
   exit: 'front gate',
   theme: LevelTheme.frontYard,
+  parSeconds: 180,
   rows: [
     '###GG#G####GG#GG###GG#GG##FFFFFFFFFFFF',
     '#,,,,,,,,W,,,,,,,W,,,,,,,#........SSSF',
@@ -57,7 +58,7 @@ const school = LevelDefinition(
     '#,,,,,,,,W,,,,,b,W,,,,,,,#.H.........F',
     '#,,,,,,,,W,,,,,,,W,,,,,,,#......CC...F',
     '#WLLWDWLWWLLWDWLLWWLWDWLW#......CC...F',
-    'G,,,,,,,,,,,,,,,2,,,,,,,,D...........F',
+    'G,,,,,,,,,,,,,,,,,,,,,2,,D...........F',
     'G,,,,,,,,,,,,,,,,,,,,,,,,G.........H.F',
     '#WLWDWLLW,,WWLLWLWWLWDWLL#.T.......H.F',
     '#,,,,,,,W,,W,KK,,,W,,,,,,#....HHH....F',

@@ -216,6 +216,44 @@ void main() {
       expect(controller.world!.player.balls, 0);
     });
 
+    test('trying again goes on from the last errand that was done', () {
+      final session = sessionOf([twoErrands]);
+      addTearDown(session.dispose);
+      session.startNewGame();
+      expect(session.hasCheckpoint, isFalse);
+      takeKeys(session);
+      expect(session.hasCheckpoint, isTrue);
+      final lost = session.world!;
+      loseLevel(session);
+      session.retry();
+      expect(session.screen, GameScreen.playing);
+      expect(session.world, isNot(same(lost)));
+      expect(session.world!.player.position, lost.checkpoint!.position);
+      expect(session.world!.objective, 'Take a phone');
+      expect(session.world!.timesCaught, 1);
+      expect(session.hud.value!.objective, 'Take a phone');
+    });
+
+    test('starting over forgets the errands, the clock and the catches', () {
+      final session = sessionOf([twoErrands]);
+      addTearDown(session.dispose);
+      session.startNewGame();
+      takeKeys(session);
+      loseLevel(session);
+      session.restartLevel();
+      expect(session.hasCheckpoint, isFalse);
+      expect(session.world!.elapsed, 0);
+      expect(session.world!.timesCaught, 0);
+      expect(session.world!.objective, findKeys.objective);
+    });
+
+    test('there is nothing to try again while a level is being played', () {
+      controller.startNewGame();
+      final world = controller.world;
+      controller.retry();
+      expect(controller.world, same(world));
+    });
+
     test('a new game starts from the first level', () {
       controller.startNewGame();
       winLevel(controller);
@@ -223,6 +261,38 @@ void main() {
         ..nextLevel()
         ..startNewGame();
       expect(controller.levelIndex, 0);
+    });
+  });
+
+  group('the best report card', () {
+    void finishIn(double seconds) {
+      controller
+        ..startNewGame()
+        ..world!.elapsed = seconds;
+      winLevel(controller);
+    }
+
+    test('is kept from the first time a level is finished', () {
+      expect(controller.bestOfFirstLevel, isNull);
+      finishIn(200);
+      expect(controller.bestBefore, isNull);
+      expect(controller.bestOfFirstLevel!.seconds, closeTo(200, 2));
+    });
+
+    test('gives way only to a better one', () {
+      finishIn(200);
+      finishIn(400);
+      expect(controller.bestBefore!.seconds, closeTo(200, 2));
+      expect(controller.bestOfFirstLevel!.seconds, closeTo(200, 2));
+      finishIn(100);
+      expect(controller.bestBefore!.seconds, closeTo(200, 2));
+      expect(controller.bestOfFirstLevel!.seconds, closeTo(100, 2));
+    });
+
+    test('is still there on the next visit', () {
+      finishIn(200);
+      final nextVisit = createController();
+      expect(nextVisit.bestOfFirstLevel!.seconds, closeTo(200, 2));
     });
   });
 

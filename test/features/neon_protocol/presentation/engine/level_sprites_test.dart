@@ -90,7 +90,7 @@ void main() {
         size: const Size(120, 80),
         fovDegrees: 70,
         player: world.player,
-        grid: world.grid,
+        eye: world.eye..settle(world.player, world.grid),
       ),
       time,
     );
@@ -139,13 +139,89 @@ void main() {
     expect(mark.bottom, lessThan(head + calm.height / 2));
   });
 
+  testWidgets('a hunter whom a ball has hit slumps under his stars', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    final hunter = addMan(2);
+    final upright = onlyStanding();
+    final (top, width) = (upright.top, upright.width);
+
+    hunter
+      ..enter(HunterState.stunned)
+      ..stateTime = 1;
+    final standing = inSight().where((sprite) => !sprite.isFlat).toList();
+    final slumped = standing.singleWhere((sprite) => sprite.sheet != null);
+    final stars = standing.singleWhere((sprite) => sprite.sheet == null);
+    expect(slumped.top, greaterThan(top));
+    expect(slumped.width, greaterThan(width));
+    expect(stars.frame, art.item(ItemSprite.stars));
+    expect(stars.bottom, lessThan(slumped.top + slumped.height / 2));
+  });
+
+  testWidgets('a hit shows as a burst for a moment', (tester) async {
+    await openLevel(tester);
+    final hunter = addMan(2)..enter(HunterState.stunned);
+    bool hasBurst() =>
+        inSight().any((sprite) => sprite.frame == art.item(ItemSprite.burst));
+    expect(hasBurst(), isTrue);
+    hunter.stateTime = 1;
+    expect(hasBurst(), isFalse);
+  });
+
+  testWidgets('the player reaches up as he throws, with a swoosh', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    world.player.position.setValues(5.5, 5.5);
+    List<Billboard> followed() => sprites
+        .inSight(
+          world,
+          CameraView()..follow(
+            size: const Size(120, 80),
+            fovDegrees: 70,
+            player: world.player,
+            eye: world.eye..settle(world.player, world.grid),
+          ),
+          0,
+        )
+        .where((sprite) => !sprite.isFlat)
+        .toList();
+    final (height, bottom) = (
+      followed().single.height,
+      followed().single.bottom,
+    );
+
+    world.player
+      ..balls = 1
+      ..throwBall()
+      ..secondsSinceThrow = 0.1;
+    final throwing = followed();
+    final body = throwing.singleWhere((sprite) => sprite.sheet != null);
+    expect(body.height, greaterThan(height));
+    expect(body.bottom, closeTo(bottom, 0.5));
+    expect(
+      throwing.map((sprite) => sprite.frame),
+      contains(art.item(ItemSprite.swoosh)),
+    );
+
+    world.player.secondsSinceThrow = 1;
+    expect(followed().single.height, closeTo(height, 1e-9));
+  });
+
   testWidgets('a ball in flight leaves its shadow on the ground', (
     tester,
   ) async {
     await openLevel(tester);
-    final ball = ThrownBall.from(world.player)
-      ..position.setFrom(ahead(3))
-      ..height = 0;
+    final ball =
+        ThrownBall(
+            from: world.player.position,
+            target: ahead(3),
+            targetHeight: 0,
+            facing: world.player.angle,
+          )
+          ..position.setFrom(ahead(3))
+          ..height = 0;
     world.balls.add(ball);
     final onGround = onlyStanding().bottom;
 

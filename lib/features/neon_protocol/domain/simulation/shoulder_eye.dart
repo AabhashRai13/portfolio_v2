@@ -1,0 +1,229 @@
+import 'dart:math' as math;
+
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// Where a throw is meant to come down.
+typedef ThrowTarget = ({Vector2 position, double height});
+
+/// The place the player is watched from: behind him, above him and off his
+/// right shoulder. Where walls leave it no room it comes in close and climbs,
+/// to look over his head instead of through the back of it.
+class ShoulderEye {
+  static const double furthestBack = 2.3;
+  static const double _toTheRight = 0.4;
+  static const double _heightBehind = 0.74;
+  static const double _heightUpClose = 0.93;
+
+  /// Radians.
+  static const double _lookDown = 0.17;
+  static const double _roomFromWalls = 0.3;
+  static const double _roomBeside = 0.35;
+
+  /// A wall this near the line from the eye to the player fills that side
+  /// of the picture. Just wider than half a doorway, so that the eye never
+  /// looks through one from the room behind it.
+  static const double _halfWidthOfView = 0.55;
+
+  /// How far back into an opening that narrow the eye may still go: nearly
+  /// the length of a doorway, whose far end then frames the view.
+  static const double _intoAnOpening = 0.85;
+  static const double _outPerSecond = 2.5;
+  static const double _inPerSecond = 14;
+  static const double _sidewaysPerSecond = 2.5;
+  static const double _nextToNothing = 0.05;
+  static const double _furthestWallThatMatters = furthestBack + 1;
+
+  static const double _furthestThrow = 12;
+  static const double _shortestThrow = 0.6;
+  static const double _chestHeight = 0.5;
+
+  /// How far off a hunter the middle of the view may be and still count as
+  /// on him: in cells to either side, or that share of the way to him, and
+  /// in height for each cell of the way.
+  static const double _aimAssistBeside = 0.4;
+  static const double _aimAssistBesidePerCell = 0.06;
+  static const double _aimAssistBelow = 0.15;
+  static const double _aimAssistAbove = 0.08;
+  static const double _highestIndoors = 0.9;
+  static const double _highestOutdoors = 4;
+
+  double x = 0;
+  double y = 0;
+
+  /// From 0 on the floor to 1 at the top of the walls.
+  double height = _heightBehind;
+
+  /// Radians above level that the middle of the view looks.
+  double pitch = -_lookDown;
+
+  double _back = 0;
+  double _aside = 0;
+  final RayHit _hit = RayHit();
+
+  /// How far behind the player the eye is, along the way he looks.
+  double get back => _back;
+
+  /// Goes straight to where it belongs, as at the start or after a jump.
+  void settle(Player player, LevelGrid grid) =>
+      follow(player, grid, double.infinity);
+
+  void follow(Player player, LevelGrid grid, double dt) {
+    final ahead = Vector2(math.cos(player.angle), math.sin(player.angle));
+    final right = Vector2(-ahead.y, ahead.x);
+    _stepBack(grid, player.position, -ahead, right, dt);
+    final behindHim = player.position - ahead * _back;
+    _stepAside(grid, behindHim, right, dt);
+    final place = behindHim + right * _aside;
+    x = place.x;
+    y = place.y;
+    final closeness = 1 - _back / furthestBack;
+    height = _heightBehind + (_heightUpClose - _heightBehind) * closeness;
+    pitch = player.pitch - _lookDown;
+  }
+
+  /// Comes in fast and goes back out slowly, and is never left beyond the
+  /// wall straight behind him.
+  void _stepBack(
+    LevelGrid grid,
+    Vector2 from,
+    Vector2 backwards,
+    Vector2 right,
+    double dt,
+  ) {
+    final clear = _clearAlong(grid, from, backwards);
+    final room = math
+        .min(
+          clear - _roomFromWalls,
+          _roomBeforeAnOpening(grid, from, backwards, right),
+        )
+        .clamp(0.0, furthestBack);
+    final pace = room < _back ? _inPerSecond : _outPerSecond;
+    _back = math.min(
+      _approach(_back, room, pace * dt),
+      math.max(0, clear - _nextToNothing),
+    );
+  }
+
+  /// How far back the eye can go before a wall to either side of its line
+  /// to the player gets in the way.
+  double _roomBeforeAnOpening(
+    LevelGrid grid,
+    Vector2 from,
+    Vector2 backwards,
+    Vector2 right,
+  ) {
+    var room = double.infinity;
+    for (final side in const [-_halfWidthOfView, _halfWidthOfView]) {
+      final beside = right * side;
+      if (_clearAlong(grid, from, beside) < 1) continue;
+      final clear = _clearAlong(grid, from + beside, backwards);
+      room = math.min(room, clear + _intoAnOpening);
+    }
+    return room;
+  }
+
+  /// Keeps off the walls to both sides, which may be nearer for a moment
+  /// while it moves over.
+  void _stepAside(LevelGrid grid, Vector2 from, Vector2 right, double dt) {
+    final toRight = _clearAlong(grid, from, right);
+    final toLeft = _clearAlong(grid, from, -right);
+    final wanted = _between(
+      _toTheRight * _back / furthestBack,
+      least: _roomBeside - toLeft,
+      most: toRight - _roomBeside,
+    );
+    _aside = _between(
+      _approach(_aside, wanted, _sidewaysPerSecond * dt),
+      least: _nextToNothing - toLeft,
+      most: toRight - _nextToNothing,
+    );
+  }
+
+  /// What the middle of the view rests on: a hunter near it, or else the
+  /// floor or the wall behind it.
+  ThrowTarget targetOf(Player player, LevelGrid grid, List<Hunter> hunters) {
+    final (aheadX, aheadY) = (math.cos(player.angle), math.sin(player.angle));
+    final climb = math.tan(pitch);
+    var reach = _furthestThrow;
+    if (castRay(grid, x, y, aheadX, aheadY, _hit, maxDistance: reach)) {
+      reach = _hit.distance;
+    }
+    final hunter = _hunterInSight(player, grid, hunters, reach, climb);
+    if (hunter != null) {
+      return (position: hunter.position.clone(), height: _chestHeight);
+    }
+    if (climb < 0) reach = math.min(reach, height / -climb);
+    reach = math.max(reach, _back + _shortestThrow);
+    final isRoofed = grid.isRoofed(
+      (x + aheadX * reach).floor(),
+      (y + aheadY * reach).floor(),
+    );
+    return (
+      position: Vector2(x + aheadX * reach, y + aheadY * reach),
+      height: (height + climb * reach).clamp(
+        _nextToNothing,
+        isRoofed ? _highestIndoors : _highestOutdoors,
+      ),
+    );
+  }
+
+  /// The nearest one that the middle of the view is on or just beside.
+  Hunter? _hunterInSight(
+    Player player,
+    LevelGrid grid,
+    List<Hunter> hunters,
+    double reach,
+    double climb,
+  ) {
+    final (aheadX, aheadY) = (math.cos(player.angle), math.sin(player.angle));
+    Hunter? nearest;
+    var nearestAlong = reach + _aimAssistBeside;
+    for (final hunter in hunters) {
+      final (awayX, awayY) = (hunter.position.x - x, hunter.position.y - y);
+      final along = awayX * aheadX + awayY * aheadY;
+      final isInReach =
+          along > _back + _shortestThrow / 2 && along < nearestAlong;
+      if (!isInReach) continue;
+      final beside = (awayY * aheadX - awayX * aheadY).abs();
+      final isBesideHim =
+          beside > math.max(_aimAssistBeside, along * _aimAssistBesidePerCell);
+      final isUnderHim = climb < -height / along - _aimAssistBelow;
+      final isOverHim =
+          climb > (Hunter.height - height) / along + _aimAssistAbove;
+      if (isBesideHim || isUnderHim || isOverHim) continue;
+      if (!hasLineOfSight(grid, player.position, hunter.position)) continue;
+      nearest = hunter;
+      nearestAlong = along;
+    }
+    return nearest;
+  }
+
+  /// In lengths of [direction], and endless where no wall is near enough
+  /// to matter.
+  double _clearAlong(LevelGrid grid, Vector2 from, Vector2 direction) {
+    final isBlocked = castRay(
+      grid,
+      from.x,
+      from.y,
+      direction.x,
+      direction.y,
+      _hit,
+      maxDistance: _furthestWallThatMatters / direction.length,
+    );
+    return isBlocked ? _hit.distance : double.infinity;
+  }
+
+  static double _approach(double from, double to, double atMost) =>
+      from + (to - from).clamp(-atMost, atMost);
+
+  /// In a gap too narrow for both limits, the middle of it.
+  static double _between(
+    double value, {
+    required double least,
+    required double most,
+  }) => least > most ? (least + most) / 2 : value.clamp(least, most);
+}

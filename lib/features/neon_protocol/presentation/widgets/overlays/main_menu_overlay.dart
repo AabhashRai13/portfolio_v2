@@ -20,6 +20,10 @@ class MainMenuOverlay extends StatelessWidget {
         'Three boys with a score to settle and two teachers with a list. '
         'Get out of school before any of them sees you.',
       ),
+      if (controller.bestOfFirstLevel case final best?) ...[
+        const SizedBox(height: 12),
+        StoryText('Your best: ${best.grade.mark} in ${best.time}'),
+      ],
       const SizedBox(height: 24),
       MenuButtons({
         'Play': controller.startNewGame,

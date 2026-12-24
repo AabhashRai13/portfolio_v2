@@ -9,8 +9,11 @@ class CaughtOverlay extends StatelessWidget {
   const CaughtOverlay({required this.controller, super.key});
 
   static const String _advice =
-      'Stay behind things and watch which way they face. Running is loud. '
-      'A thrown ball makes them look the other way.';
+      'Stay behind things and watch which way they face. Running is loud, '
+      'but nobody keeps up with you for long. A ball in the face stops '
+      'anyone for a few seconds.';
+  static const String _secondChance =
+      'You still have what you took, and you go on from where you took it.';
 
   final NeonProtocolController controller;
 
@@ -23,10 +26,17 @@ class CaughtOverlay extends StatelessWidget {
       width: 380,
       ignoresFirstPresses: true,
       children: [
-        StoryText('${_endingFor(catcher)}\n\n$_advice'),
+        StoryText(
+          [
+            _endingFor(catcher),
+            if (controller.hasCheckpoint) _secondChance,
+            _advice,
+          ].join('\n\n'),
+        ),
         const SizedBox(height: 24),
         MenuButtons({
-          'Try again': controller.restartLevel,
+          'Try again': controller.retry,
+          if (controller.hasCheckpoint) 'Start over': controller.restartLevel,
           'Quit to menu': controller.quitToMenu,
         }),
       ],

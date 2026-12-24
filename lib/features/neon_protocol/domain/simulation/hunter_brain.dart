@@ -24,6 +24,7 @@ class HunterBrain {
   static const double _shortestRest = 1.2;
   static const double _longestRest = 3;
   static const double _lookAroundSeconds = 4;
+  static const double stunSeconds = 4;
   static const double _arrivalDistance = 0.3;
 
   final LevelGrid _grid;
@@ -41,6 +42,7 @@ class HunterBrain {
     required double dt,
   }) {
     hunter.stateTime += dt;
+    if (hunter.isStunned) return _comeRound(hunter);
     _look(hunter, player, dt);
     if (!hunter.seesPlayer) _listen(hunter, noises);
     _act(hunter, player, dt);
@@ -52,13 +54,26 @@ class HunterBrain {
     if (hunter.sawPlayerHide) _search(hunter, player.hidingEntrance!);
   }
 
+  /// Being sure of the player is not enough: he has to get hold of him.
   bool catches(Hunter hunter, Player player) {
+    if (hunter.isStunned) return false;
     if (player.hidingEntrance case final entrance?) {
       return hunter.sawPlayerHide && _hasReached(hunter, entrance);
     }
-    return hunter.suspicion >= 1 ||
-        hunter.position.distanceTo(player.position) < _touchRange &&
-            hasLineOfSight(_grid, hunter.position, player.position);
+    return hunter.position.distanceTo(player.position) < _touchRange &&
+        hasLineOfSight(_grid, hunter.position, player.position);
+  }
+
+  /// Knocks everything he knew out of his head for a while.
+  void stun(Hunter hunter) => hunter
+    ..suspicion = 0
+    ..seesPlayer = false
+    ..sawPlayerHide = false
+    ..enter(HunterState.stunned);
+
+  void _comeRound(Hunter hunter) {
+    if (hunter.stateTime < stunSeconds) return;
+    hunter.enter(HunterState.lookingAround);
   }
 
   void _look(Hunter hunter, Player player, double dt) {
@@ -75,6 +90,7 @@ class HunterBrain {
       hunter.suspicion +
           dt * hunter.profile.watchfulness * player.pace.visibility / seconds,
     );
+    if (hunter.suspicion >= 1) return _chase(hunter, player.position);
     if (hunter.suspicion >= curiosity) _search(hunter, player.position);
   }
 
@@ -96,11 +112,21 @@ class HunterBrain {
       hunter.position.distanceTo(noise.position) <=
       noise.loudness * hunter.profile.hearing;
 
+  /// A hunter who is already running after the player keeps running.
   void _search(Hunter hunter, Vector2 position) {
+    _headFor(hunter, position);
+    if (hunter.state == HunterState.searching || hunter.isChasing) return;
+    hunter.enter(HunterState.searching);
+  }
+
+  void _chase(Hunter hunter, Vector2 position) {
+    _headFor(hunter, position);
+    if (!hunter.isChasing) hunter.enter(HunterState.chasing);
+  }
+
+  void _headFor(Hunter hunter, Vector2 position) {
     final (x, y) = (position.x.floor(), position.y.floor());
     if (!hunter.route.leadsTo(x, y)) hunter.route.rebuild(x, y);
-    if (hunter.state == HunterState.searching) return;
-    hunter.enter(HunterState.searching);
   }
 
   void _act(Hunter hunter, Player player, double dt) {
@@ -117,6 +143,13 @@ class HunterBrain {
       case HunterState.searching:
         _follow(hunter, hunter.profile.searchSpeed, dt);
         if (_hasReachedGoal(hunter)) hunter.enter(HunterState.lookingAround);
+      case HunterState.chasing when hunter.seesPlayer:
+        _runAt(hunter, player, dt);
+      case HunterState.chasing:
+        _follow(hunter, hunter.profile.chaseSpeed, dt);
+        if (_hasReachedGoal(hunter)) hunter.enter(HunterState.lookingAround);
+      case HunterState.stunned:
+        break;
       case HunterState.lookingAround:
         hunter.sawPlayerHide = false;
         hunter.facing += math.sin(hunter.stateTime * 1.6) * 1.9 * dt;
@@ -148,6 +181,14 @@ class HunterBrain {
     );
   }
 
+  /// Straight at the player, whom he can see, instead of from cell to cell.
+  void _runAt(Hunter hunter, Player player, double dt) {
+    final toPlayer = player.position - hunter.position;
+    if (toPlayer.length2 == 0) return;
+    _facePlayer(hunter, player, dt);
+    _walk(hunter, toPlayer.normalized(), hunter.profile.chaseSpeed, dt);
+  }
+
   void _follow(Hunter hunter, double speed, double dt, {bool turns = true}) {
     final direction = hunter.route.directionFrom(hunter.position);
     if (direction == null || _hasReachedGoal(hunter)) return;
@@ -157,6 +198,10 @@ class HunterBrain {
         atMost: _turnPerSecond * dt,
       );
     }
+    _walk(hunter, direction, speed, dt);
+  }
+
+  void _walk(Hunter hunter, Vector2 direction, double speed, double dt) {
     _openDoorAhead(hunter, direction);
     final start = hunter.position;
     _move(hunter, direction * (speed * dt));

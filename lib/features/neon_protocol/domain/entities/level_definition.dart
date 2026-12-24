@@ -41,6 +41,7 @@ class LevelDefinition {
     required this.rows,
     this.areas = const [],
     this.dressing = LevelDressing.none,
+    this.parSeconds = 240,
   });
 
   final String name;
@@ -56,6 +57,9 @@ class LevelDefinition {
   /// Where they overlap, the first one counts.
   final List<LevelArea> areas;
   final LevelDressing dressing;
+
+  /// The slowest time that still earns an A.
+  final double parSeconds;
 
   LevelArea? areaAt(int x, int y) {
     for (final area in areas) {

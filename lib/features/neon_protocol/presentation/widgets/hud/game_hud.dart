@@ -265,19 +265,36 @@ class _Objective extends StatelessWidget {
             select: (hud) => hud.objective,
             builder: _Label.new,
           ),
-          _HudValue(
-            hud: hud,
-            select: (hud) => hud.location,
-            builder: (location) => Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                const PixelIcon(PixelArt.pin, scale: 2),
-                Flexible(
-                  child: _Label(location, color: GamePalette.chalkDim),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              Flexible(
+                child: _HudValue(
+                  hud: hud,
+                  select: (hud) => hud.location,
+                  builder: (location) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      const PixelIcon(PixelArt.pin, scale: 2),
+                      Flexible(
+                        child: _Label(location, color: GamePalette.chalkDim),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+              _HudValue(
+                hud: hud,
+                select: (hud) => hud.time,
+                builder: (time) => Semantics(
+                  label: 'Time $time',
+                  excludeSemantics: true,
+                  child: _Label(time, color: GamePalette.chalkDim),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -524,6 +541,11 @@ class _Detection extends StatelessWidget {
       isHiding: hud.isHiding,
     ),
     builder: (seen) => switch (seen.awareness) {
+      Awareness.chased => const _DetectionPlate(
+        'Run!',
+        color: GamePalette.alarm,
+        eye: PixelArt.eyeOpen,
+      ),
       Awareness.spotted => const _DetectionPlate(
         'Spotted!',
         color: GamePalette.alarm,

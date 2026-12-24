@@ -137,11 +137,14 @@ void main() {
       expect(player.heading, 0);
     });
 
-    test('turns the way he looks for a throw', () {
+    test('turns the way he looks for a throw, which costs him a ball', () {
       final player = playerAt(5.5, 5.5)
+        ..balls = 2
         ..angle = 2
-        ..faceAhead();
+        ..throwBall();
       expect(player.heading, 2);
+      expect(player.balls, 1);
+      expect(player.secondsSinceThrow, 0);
     });
   });
 }

@@ -13,6 +13,7 @@ no credit. Thanks all the same to the people who made them.
 | `ball_taken.wav` | handleSmallLeather | Kenney | [RPG Audio](https://opengameart.org/content/50-rpg-sound-effects) |
 | `item_taken.wav` | handleCoins | Kenney | [RPG Audio](https://opengameart.org/content/50-rpg-sound-effects) |
 | `ball_bounce.wav` | Ball Single Bounce Concrete #1 | freesoundMozardes | [Freesound 514640](https://freesound.org/s/514640/) |
+| `ball_hit.wav` | Ball Single Bounce Concrete #1, slowed down | freesoundMozardes | [Freesound 514640](https://freesound.org/s/514640/) |
 | `hide.wav` | Close_door_locker | Albaaa3 | [Freesound 153092](https://freesound.org/s/153092/) |
 | `whistle.wav` | Referee whistle blow, gymnasium | SpliceSound | [Freesound 218318](https://freesound.org/s/218318/) |
 | `shout.wav` | Male_Heyyy_01 | Artmasterrich | [Freesound 345431](https://freesound.org/s/345431/) |

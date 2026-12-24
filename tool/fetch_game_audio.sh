@@ -26,6 +26,15 @@ trim() {
   write "$1" "$work/trimmed.wav" "$4"
 }
 
+# A trimmed sound played slower, which makes it deeper: name, sound, speed,
+# seconds to keep, peak in dB
+deepen() {
+  ffmpeg -v error -y -i "$made/$2.wav" \
+    -af "asetrate=22050*$3,aresample=22050,atrim=0:$4,afade=t=in:d=0.004,areverse,afade=t=in:d=0.06,areverse" \
+    -ac 1 -ar 22050 "$work/deepened.wav"
+  write "$1" "$work/deepened.wav" "$5"
+}
+
 # Brings the loudest moment of a sound to the given peak.
 write() {
   loudest=$(ffmpeg -v info -i "$2" -af volumedetect -f null - 2>&1 |
@@ -64,6 +73,7 @@ trim door kenney/OGG/doorOpen_1.ogg 1.0 -4
 trim hide locker/locker.mp3 1.0 -4
 trim ball_throw kenney/OGG/cloth1.ogg 0.4 -8
 trim ball_bounce bounce/bounce.mp3 0.6 -4
+deepen ball_hit ball_bounce 0.55 0.5 -4
 trim ball_taken kenney/OGG/handleSmallLeather.ogg 0.4 -6
 trim item_taken kenney/OGG/handleCoins.ogg 0.6 -5
 trim whistle whistle/whistle.mp3 1.2 -4

@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/app/di/service_locator.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
@@ -114,6 +115,7 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
 
   static NeonProtocolController _createController() => NeonProtocolController(
     settingsRepository: getIt<GameSettingsRepository>(),
+    recordsRepository: getIt<GameRecordsRepository>(),
   );
 
   Widget _menu(GameScreen screen) => switch (screen) {

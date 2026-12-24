@@ -4,6 +4,7 @@ enum GameEventType {
   footstep,
   ballThrown,
   ballBounced,
+  ballHit,
   ballTaken,
   itemTaken,
   exitOpened,
@@ -13,6 +14,7 @@ enum GameEventType {
   suspicionRaised,
   whistleBlown,
   shouted,
+  chaseBegan,
   caught,
 }
 

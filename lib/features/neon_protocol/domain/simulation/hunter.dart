@@ -5,7 +5,14 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:vector_math/vector_math.dart';
 
-enum HunterState { waiting, patrolling, searching, lookingAround }
+enum HunterState {
+  waiting,
+  patrolling,
+  searching,
+  lookingAround,
+  chasing,
+  stunned,
+}
 
 class Hunter {
   Hunter({
@@ -13,14 +20,14 @@ class Hunter {
     required this.position,
     required LevelGrid grid,
   }) : route = FlowField(grid, passesDoors: true),
-       beat = _cellsAround(position, grid);
+       beat = _cellsAround(position, grid, profile.patrolRange);
 
   static const double radius = 0.2;
+  static const double height = 0.8;
 
   /// Cells walked per step.
   static const double stride = 0.6;
   static const int _shortestWalk = 3;
-  static const int _longestWalk = 11;
 
   final HunterProfile profile;
 
@@ -44,10 +51,18 @@ class Hunter {
   bool hasCalledTheOthers = false;
 
   bool get isAlert =>
-      state == HunterState.searching || state == HunterState.lookingAround;
+      state == HunterState.searching ||
+      state == HunterState.lookingAround ||
+      isChasing;
+
+  bool get isChasing => state == HunterState.chasing;
+
+  bool get isStunned => state == HunterState.stunned;
 
   bool get isWalking =>
-      state == HunterState.patrolling || state == HunterState.searching;
+      state == HunterState.patrolling ||
+      state == HunterState.searching ||
+      isChasing;
 
   void enter(HunterState next) {
     state = next;
@@ -59,14 +74,18 @@ class Hunter {
     facing += turn.clamp(-atMost, atMost);
   }
 
-  static List<(int, int)> _cellsAround(Vector2 home, LevelGrid grid) {
+  static List<(int, int)> _cellsAround(
+    Vector2 home,
+    LevelGrid grid,
+    int longestWalk,
+  ) {
     final fromHome = FlowField(grid, passesDoors: true)
       ..rebuild(home.x.floor(), home.y.floor());
     return [
       for (var y = 0; y < grid.height; y++)
         for (var x = 0; x < grid.width; x++)
-          if (fromHome.distanceAt(x, y)
-              case >= _shortestWalk && <= _longestWalk)
+          if (fromHome.distanceAt(x, y) case final walk
+              when walk >= _shortestWalk && walk <= longestWalk)
             if (grid.doorAt(x, y) == null) (x, y),
     ];
   }
