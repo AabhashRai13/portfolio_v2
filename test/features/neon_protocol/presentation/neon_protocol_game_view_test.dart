@@ -149,9 +149,14 @@ void main() {
     testWidgets('a still screen is drawn again only when something changes', (
       tester,
     ) async {
-      await openOnMenu(tester);
+      final game = await openOnMenu(tester);
       final canvas = canvasOf(tester);
       await tester.pump(const Duration(seconds: 1));
+      expect(canvas.debugNeedsPaint, isFalse);
+
+      game.input.toggleMinimap();
+      expect(canvas.debugNeedsPaint, isTrue);
+      await tester.pump();
       expect(canvas.debugNeedsPaint, isFalse);
 
       controller

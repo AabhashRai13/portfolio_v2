@@ -49,6 +49,10 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final ScreenEffects _effects = ScreenEffects();
   final HidingView _hidingView = HidingView();
   final AutoDetail _autoDetail = AutoDetail();
+  late final Listenable _whatIsDrawn = Listenable.merge([
+    controller,
+    input.minimapVisible,
+  ]);
   GameWorld? _world;
   _Renderers? _renderers;
   double _time = 0;
@@ -87,12 +91,12 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   void onMount() {
     super.onMount();
-    controller.addListener(_runOnlyDuringPlay);
+    _whatIsDrawn.addListener(_runOnlyDuringPlay);
     _runOnlyDuringPlay();
   }
 
   /// Nothing moves on the other screens, so each is drawn once and then
-  /// again whenever the controller tells of a change.
+  /// again whenever what is drawn changes.
   void _runOnlyDuringPlay() {
     if (controller.screen == GameScreen.playing) return resumeEngine();
     pauseEngine();
@@ -101,7 +105,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   @override
   void onRemove() {
-    controller.removeListener(_runOnlyDuringPlay);
+    _whatIsDrawn.removeListener(_runOnlyDuringPlay);
     _minimap.dispose();
     _effects.dispose();
     _art.then((art) => art.dispose()).ignore();
