@@ -74,7 +74,8 @@ jobs:
         deployed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
         EOF
         
-        # Force cache revalidation on Hostinger (LiteSpeed/Apache)
+        # Hostinger's rewrite and cache rules (LiteSpeed/Apache). The build
+        # copies them too, but the deploy must not depend on that.
         cp web/.htaccess build/web/.htaccess
 
     # 🚫 Remove service worker to avoid aggressive caching
