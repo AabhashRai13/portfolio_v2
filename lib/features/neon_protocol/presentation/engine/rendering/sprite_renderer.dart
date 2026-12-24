@@ -11,27 +11,45 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 
-/// The stretches of columns from [first] up to [last] where no wall stands in
-/// front of a sprite.
-List<({int start, int end})> visibleRuns({
-  required Float32List depth,
-  required int first,
-  required int last,
-  required double spriteDepth,
-}) {
-  final runs = <({int start, int end})>[];
-  int? start;
-  for (var column = first; column < last; column++) {
-    final isVisible = depth[column] > spriteDepth;
-    if (isVisible) {
-      start ??= column;
-    } else if (start != null) {
-      runs.add((start: start, end: column));
-      start = null;
+/// The stretches of columns where no wall stands in front of a sprite. One
+/// instance serves every sprite of a frame.
+class VisibleRuns {
+  static const int _none = -1;
+
+  /// Two edges for each run, and at most every other column starts one.
+  final Int32List _edges = Int32List(RenderDetail.high.rayCount + 2);
+  int _count = 0;
+
+  int get count => _count;
+
+  int startOf(int run) => _edges[run * 2];
+
+  int endOf(int run) => _edges[run * 2 + 1];
+
+  /// Looks at the columns from [first] up to [last].
+  void find({
+    required Float32List depth,
+    required int first,
+    required int last,
+    required double spriteDepth,
+  }) {
+    _count = 0;
+    var start = _none;
+    for (var column = first; column < last; column++) {
+      final isVisible = depth[column] > spriteDepth;
+      if (isVisible && start == _none) start = column;
+      if (isVisible || start == _none) continue;
+      _add(start, column);
+      start = _none;
     }
+    if (start != _none) _add(start, last);
   }
-  if (start != null) runs.add((start: start, end: last));
-  return runs;
+
+  void _add(int start, int end) {
+    _edges[_count * 2] = start;
+    _edges[_count * 2 + 1] = end;
+    _count++;
+  }
 }
 
 /// Draws the hunters, the items and the exit sign, cut off where walls hide
@@ -43,6 +61,7 @@ class SpriteRenderer {
   final LevelSprites _sprites;
   final QuadBatch _bodies = QuadBatch(RenderDetail.high.rayCount);
   final QuadBatch _glows = QuadBatch(RenderDetail.high.rayCount);
+  final VisibleRuns _runs = VisibleRuns();
 
   void render(
     Canvas canvas,
@@ -59,19 +78,19 @@ class SpriteRenderer {
       final first = math.max(0, (sprite.left / columnWidth).floor());
       final last = math.min(columns, (sprite.right / columnWidth).ceil());
       if (first >= last) continue;
-      final runs = visibleRuns(
+      _runs.find(
         depth: depth,
         first: first,
         last: last,
         spriteDepth: sprite.depth,
       );
-      if (runs.isEmpty) continue;
+      if (_runs.count == 0) continue;
       if (sprite.hasBody) {
-        _addRuns(_bodies, sprite, runs, columnWidth, sprite.bodyTint(fog));
+        _addRuns(_bodies, sprite, _runs, columnWidth, sprite.bodyTint(fog));
         _bodies.draw(canvas, _artOf(sprite), colorBlend: BlendMode.dstATop);
       }
       if (sprite.glow > 0) {
-        _addRuns(_glows, sprite, runs, columnWidth, sprite.glowTint(fog));
+        _addRuns(_glows, sprite, _runs, columnWidth, sprite.glowTint(fog));
         _glows.draw(canvas, _art.spriteLight);
       }
     }
@@ -86,7 +105,7 @@ class SpriteRenderer {
   static void _addRuns(
     QuadBatch batch,
     Billboard sprite,
-    List<({int start, int end})> runs,
+    VisibleRuns runs,
     double columnWidth,
     int color,
   ) {
@@ -95,9 +114,9 @@ class SpriteRenderer {
     final textureStart = isMirrored ? frame.right : frame.left;
     final texelsPerPixel =
         (isMirrored ? -frame.width : frame.width) / sprite.width;
-    for (final run in runs) {
-      final left = math.max(sprite.left, run.start * columnWidth);
-      final right = math.min(sprite.right, run.end * columnWidth);
+    for (var run = 0; run < runs.count; run++) {
+      final left = math.max(sprite.left, runs.startOf(run) * columnWidth);
+      final right = math.min(sprite.right, runs.endOf(run) * columnWidth);
       batch.add(
         left,
         sprite.top,

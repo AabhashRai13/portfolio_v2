@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -19,28 +20,52 @@ const _columns = 60;
 double _noWalls(int column) => double.infinity;
 
 void main() {
-  group('visibleRuns', () {
-    test('a sprite is cut where a wall is nearer', () {
-      final depth = Float32List.fromList([5, 5, 2, 2, 5]);
-      expect(
-        visibleRuns(depth: depth, first: 0, last: 5, spriteDepth: 3),
-        [(start: 0, end: 2), (start: 4, end: 5)],
+  group('VisibleRuns', () {
+    final runs = VisibleRuns();
+
+    List<(int, int)> runsBefore(
+      List<double> walls, {
+      required int first,
+      required int last,
+    }) {
+      runs.find(
+        depth: Float32List.fromList(walls),
+        first: first,
+        last: last,
+        spriteDepth: 3,
       );
+      return [
+        for (var run = 0; run < runs.count; run++)
+          (runs.startOf(run), runs.endOf(run)),
+      ];
+    }
+
+    test('a sprite is cut where a wall is nearer', () {
+      expect(runsBefore([5, 5, 2, 2, 5], first: 0, last: 5), [(0, 2), (4, 5)]);
     });
 
     test('a sprite wholly behind a wall has no runs', () {
-      final depth = Float32List.fromList([2, 2, 2]);
-      expect(
-        visibleRuns(depth: depth, first: 0, last: 3, spriteDepth: 3),
-        isEmpty,
-      );
+      expect(runsBefore([2, 2, 2], first: 0, last: 3), isEmpty);
     });
 
     test('only the columns the sprite covers count', () {
-      final depth = Float32List.fromList([9, 9, 9, 9]);
+      expect(runsBefore([9, 9, 9, 9], first: 1, last: 3), [(1, 3)]);
+    });
+
+    test('the runs of one sprite are forgotten for the next', () {
+      runsBefore([5, 2, 5, 2, 5], first: 0, last: 5);
+      expect(runsBefore([2, 5, 2], first: 0, last: 3), [(1, 2)]);
+    });
+
+    test('every other column of the widest screen fits', () {
+      final columns = RenderDetail.high.rayCount;
+      final striped = [
+        for (var column = 0; column < columns; column++)
+          if (column.isEven) 5.0 else 2.0,
+      ];
       expect(
-        visibleRuns(depth: depth, first: 1, last: 3, spriteDepth: 3),
-        [(start: 1, end: 3)],
+        runsBefore(striped, first: 0, last: columns),
+        hasLength(columns ~/ 2),
       );
     });
   });

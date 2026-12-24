@@ -39,6 +39,8 @@ class SceneRenderer {
   final _Rows _openGround = _Rows();
   final Paint _hazePaint = Paint();
   final RayHit _hit = RayHit();
+  final _WallFace _face = _WallFace();
+  final _Row _row = _Row();
 
   LevelGrid? _grid;
   late LevelTheme _theme;
@@ -96,17 +98,16 @@ class SceneRenderer {
       final fromEye = rowHeight < 0 ? 1 - camera.eyeHeight : camera.eyeHeight;
       final distance = fromEye * camera.focalLength / fromHorizon;
       if (distance > _fog.viewDistance) continue;
-      _addRow(
-        _Row(
-          camera,
-          width: width,
-          farEdge: camera.horizon + rowHeight * row,
-          nearEdge: camera.horizon + rowHeight * (row + 1),
-          distance: distance,
-          depthSpan: distance / (row + 0.5),
-          visibility: _fog.visibilityAt(distance),
-        ),
+      _row.place(
+        camera,
+        width: width,
+        farEdge: camera.horizon + rowHeight * row,
+        nearEdge: camera.horizon + rowHeight * (row + 1),
+        distance: distance,
+        depthSpan: distance / (row + 0.5),
+        visibility: _fog.visibilityAt(distance),
       );
+      _addRow(_row);
     }
   }
 
@@ -221,16 +222,14 @@ class SceneRenderer {
   ) {
     final distance = _hit.distance;
     final isShrunk = camera.focalLength / distance < textureSize;
-    final face = _WallFace.of(_hit, dirX, dirY, _grid!);
-    final haze = face.isUnderRoof ? GamePalette.indoorHaze : _haze;
+    _face.lookAt(_hit, dirX, dirY, _grid!);
+    final haze = _face.isUnderRoof ? GamePalette.indoorHaze : _haze;
     (isShrunk ? _farWalls : _nearWalls).add(
-      Rect.fromLTRB(
-        left,
-        camera.wallTopAt(distance),
-        right,
-        camera.floorAt(distance),
-      ),
-      u: _textureOf(face).atlasU(_alongAsSeen(dirX, dirY)),
+      left,
+      camera.wallTopAt(distance),
+      right,
+      camera.floorAt(distance),
+      u: _textureOf(_face).atlasU(_alongAsSeen(dirX, dirY)),
       light: _daylight.colorAt(
         camera.x + dirX * distance,
         camera.y + dirY * distance,
@@ -260,71 +259,77 @@ class SceneRenderer {
 }
 
 /// The side of a wall that a ray struck, told by the cell in front of it.
+/// Mutable so that one instance serves every column of a frame.
 class _WallFace {
-  const _WallFace({required this.isUnderRoof, required this.isWayOut});
+  bool isUnderRoof = false;
 
-  factory _WallFace.of(RayHit hit, double dirX, double dirY, LevelGrid grid) {
+  /// Whether the wall stands between an exit and the edge of the map.
+  bool isWayOut = false;
+
+  void lookAt(RayHit hit, double dirX, double dirY, LevelGrid grid) {
     final stepX = hit.crossedVertical ? dirX.sign.toInt() : 0;
     final stepY = hit.crossedVertical ? 0 : dirY.sign.toInt();
-    final (frontX, frontY) = (hit.cellX - stepX, hit.cellY - stepY);
-    final (beyondX, beyondY) = (hit.cellX + stepX, hit.cellY + stepY);
+    final frontX = hit.cellX - stepX;
+    final frontY = hit.cellY - stepY;
+    final beyondX = hit.cellX + stepX;
+    final beyondY = hit.cellY + stepY;
     final isAtEdge =
         beyondX < 0 ||
         beyondX >= grid.width ||
         beyondY < 0 ||
         beyondY >= grid.height;
-    return _WallFace(
-      isUnderRoof: grid.isRoofed(frontX, frontY),
-      isWayOut: isAtEdge && grid.tileAt(frontX, frontY) == TileType.exit,
-    );
+    isUnderRoof = grid.isRoofed(frontX, frontY);
+    isWayOut = isAtEdge && grid.tileAt(frontX, frontY) == TileType.exit;
   }
-
-  final bool isUnderRoof;
-
-  /// Whether the wall stands between an exit and the edge of the map.
-  final bool isWayOut;
 }
 
 /// One line of the floor or ceiling across the screen, which lies at one
-/// distance in front of the eye.
+/// distance in front of the eye. Mutable so that one instance serves every
+/// row of a frame.
 class _Row {
-  _Row(
-    CameraView camera, {
-    required this.width,
-    required this.farEdge,
-    required this.nearEdge,
-    required double distance,
-    required double depthSpan,
-    required this.visibility,
-  }) : isShrunk = depthSpan * textureSize > (nearEdge - farEdge).abs(),
-       towardsEyeX = -camera.forwardX * depthSpan,
-       towardsEyeY = -camera.forwardY * depthSpan,
-       _acrossX = camera.rightX * distance * camera.planeHalfWidth * 2,
-       _acrossY = camera.rightY * distance * camera.planeHalfWidth * 2,
-       _leftX =
-           camera.x +
-           (camera.forwardX - camera.rightX * camera.planeHalfWidth) * distance,
-       _leftY =
-           camera.y +
-           (camera.forwardY - camera.rightY * camera.planeHalfWidth) * distance;
-
-  final double width;
-  final double farEdge;
-  final double nearEdge;
-  final double visibility;
+  double width = 0;
+  double farEdge = 0;
+  double nearEdge = 0;
+  double visibility = 0;
 
   /// Whether several texels share a pixel here.
-  final bool isShrunk;
+  bool isShrunk = false;
 
   /// Shifting the texture by this much from the far edge to the near one
   /// tells the GPU how much floor each pixel covers, so far rows are
   /// smoothed instead of shimmering.
-  final double towardsEyeX;
-  final double towardsEyeY;
-  final double _acrossX;
-  final double _acrossY;
-  final double _leftX;
-  final double _leftY;
+  double towardsEyeX = 0;
+  double towardsEyeY = 0;
+  double _acrossX = 0;
+  double _acrossY = 0;
+  double _leftX = 0;
+  double _leftY = 0;
+
+  void place(
+    CameraView camera, {
+    required double width,
+    required double farEdge,
+    required double nearEdge,
+    required double distance,
+    required double depthSpan,
+    required double visibility,
+  }) {
+    this.width = width;
+    this.farEdge = farEdge;
+    this.nearEdge = nearEdge;
+    this.visibility = visibility;
+    isShrunk = depthSpan * textureSize > (nearEdge - farEdge).abs();
+    towardsEyeX = -camera.forwardX * depthSpan;
+    towardsEyeY = -camera.forwardY * depthSpan;
+    _acrossX = camera.rightX * distance * camera.planeHalfWidth * 2;
+    _acrossY = camera.rightY * distance * camera.planeHalfWidth * 2;
+    _leftX =
+        camera.x +
+        (camera.forwardX - camera.rightX * camera.planeHalfWidth) * distance;
+    _leftY =
+        camera.y +
+        (camera.forwardY - camera.rightY * camera.planeHalfWidth) * distance;
+  }
 
   bool get isOverhead => nearEdge < farEdge;
 
@@ -356,13 +361,16 @@ class _WallColumns {
   final QuadBatch _hazy = QuadBatch(RenderDetail.high.rayCount);
 
   void add(
-    Rect area, {
+    double left,
+    double top,
+    double right,
+    double bottom, {
     required double u,
     required int light,
     required int haze,
   }) {
-    _addTo(_lit, area, u, light);
-    _addTo(_hazy, area, u, haze);
+    _addTo(_lit, left, top, right, bottom, u, light);
+    _addTo(_hazy, left, top, right, bottom, u, haze);
   }
 
   void draw(Canvas canvas, Paint walls) {
@@ -370,16 +378,23 @@ class _WallColumns {
     _hazy.draw(canvas, walls, colorBlend: BlendMode.dstIn);
   }
 
-  static void _addTo(QuadBatch batch, Rect area, double u, int color) =>
-      batch.add(
-        area.left,
-        area.top,
-        area.right,
-        area.bottom,
-        u0: u,
-        v0: 0,
-        u1: u,
-        v1: textureSize,
-        color: color,
-      );
+  static void _addTo(
+    QuadBatch batch,
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double u,
+    int color,
+  ) => batch.add(
+    left,
+    top,
+    right,
+    bottom,
+    u0: u,
+    v0: 0,
+    u1: u,
+    v1: textureSize,
+    color: color,
+  );
 }
