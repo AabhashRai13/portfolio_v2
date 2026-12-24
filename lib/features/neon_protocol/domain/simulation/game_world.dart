@@ -157,8 +157,7 @@ class GameWorld {
     switch (_fixtures.operate(player)) {
       case Interaction.hide:
         for (final hunter in hunters) {
-          hunter.sawPlayerHide =
-              hunter.seesPlayer && hunter.suspicion >= HunterBrain.curiosity;
+          _brain.noticeHiding(hunter, player);
         }
         _emit(GameEventType.hidden, player.position);
       case Interaction.leaveHiding:

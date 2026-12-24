@@ -188,6 +188,58 @@ void main() {
       run(world, seconds: 10);
       expect(world.status, WorldStatus.caught);
     });
+
+    test('works on a hunter whom a noise draws away from it', () {
+      final world = GameWorld(
+        levelOf([
+          '##########',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#4......PL',
+          '##########',
+        ]),
+      );
+      final hunter = world.hunters.single;
+      while (hunter.suspicion < 0.5) {
+        run(world);
+      }
+      world.player
+        ..balls = 1
+        ..angle = -math.pi / 2;
+      run(world, intent: PlayerIntent()..throwBall = true);
+      world.player.angle = 0;
+      run(world, intent: interacting());
+      expect(hunter.sawPlayerHide, isTrue);
+      while (hunter.state != HunterState.lookingAround &&
+          world.status == WorldStatus.running) {
+        run(world);
+      }
+      expect(hunter.position.distanceTo(world.player.position), greaterThan(3));
+      expect(world.status, WorldStatus.running);
+    });
+
+    test('is no use when stepping up to it in plain sight', () {
+      final world = GameWorld(
+        levelOf(['###########', '#1.......P#', '#########L#', '###########']),
+      );
+      while (world.hunters.single.suspicion < 0.5) {
+        run(world);
+      }
+      world.player
+        ..position = Vector2(8.99, 1.6)
+        ..angle = 0.9;
+      final steppingUp = interacting()
+        ..forward = 1
+        ..creep = true;
+      run(world, intent: steppingUp);
+      expect(world.player.isHiding, isTrue);
+      run(world, seconds: 12);
+      expect(world.status, WorldStatus.caught);
+    });
   });
 
   group('the ball', () {
