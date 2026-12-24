@@ -77,6 +77,6 @@ enum HunterProfile {
   final double strollSpeed;
   final double searchSpeed;
 
-  /// With a whistle or a shout, once he is sure of what he sees.
+  /// With a whistle or a shout, when he first comes over to look at Rice.
   final bool callsTheOthers;
 }

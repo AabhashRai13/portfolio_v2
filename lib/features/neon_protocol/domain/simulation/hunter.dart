@@ -42,6 +42,7 @@ class Hunter {
   double suspicion = 0;
   bool seesPlayer = false;
   bool sawPlayerHide = false;
+  bool hasCalledTheOthers = false;
 
   bool get isAlert =>
       state == HunterState.searching || state == HunterState.lookingAround;

@@ -133,7 +133,7 @@ void main() {
       return (events: events, other: world.hunters.last);
     }
 
-    test('Stub shouts for the others once he is sure', () {
+    test('Stub shouts for the others as he comes over to look', () {
       final (:events, :other) = afterBeingSeenBy('5', withAroundTheCorner: '3');
       expect(
         events.where((type) => type == GameEventType.shouted),
@@ -146,6 +146,30 @@ void main() {
       final (:events, :other) = afterBeingSeenBy('2', withAroundTheCorner: '3');
       expect(events, contains(GameEventType.whistleBlown));
       expect(other.isAlert, isTrue);
+    });
+
+    test('Mr Stroud blows it too when he heard the player first', () {
+      final world = worldOf(
+        hall.map((row) => row.replaceAll('4', '2')).toList(),
+      );
+      world.hunters.single.facing = math.pi;
+      world.player.angle = math.pi;
+      final running = PlayerIntent()
+        ..forward = 1
+        ..run = true;
+      final events = <GameEventType>[];
+      var heardFirst = false;
+      while (world.status == WorldStatus.running) {
+        world.step(_step, running);
+        events.addAll(world.takeEvents().map((event) => event.type));
+        final hunter = world.hunters.single;
+        heardFirst |= hunter.isAlert && !hunter.seesPlayer;
+      }
+      expect(heardFirst, isTrue);
+      expect(
+        events.where((type) => type == GameEventType.whistleBlown),
+        hasLength(1),
+      );
     });
 
     test('Moose keeps it to himself', () {

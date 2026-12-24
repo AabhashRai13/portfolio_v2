@@ -136,8 +136,7 @@ class GameWorld {
     switch (_fixtures.operate(player)) {
       case Interaction.hide:
         for (final hunter in hunters) {
-          hunter.sawPlayerHide =
-              hunter.seesPlayer && hunter.suspicion >= HunterBrain.curiosity;
+          hunter.sawPlayerHide = _isWatching(hunter);
         }
         _emit(GameEventType.hidden, player.position);
       case Interaction.leaveHiding:
@@ -188,7 +187,10 @@ class GameWorld {
       if (hasStepped && identical(hunter, nearest)) {
         _emit(GameEventType.footstep, hunter.position);
       }
-      if (hunter.isAlert && !wasAlert) _becomeAlert(hunter);
+      if (hunter.isAlert && !wasAlert) {
+        _emit(GameEventType.suspicionRaised, hunter.position);
+      }
+      if (hunter.profile.callsTheOthers) _callOnFirstSight(hunter);
     }
   }
 
@@ -205,9 +207,11 @@ class GameWorld {
   double _distanceTo(Hunter hunter) =>
       hunter.position.distanceToSquared(player.position);
 
-  void _becomeAlert(Hunter hunter) {
-    _emit(GameEventType.suspicionRaised, hunter.position);
-    if (!hunter.seesPlayer || !hunter.profile.callsTheOthers) return;
+  /// Once for each search, however often he loses sight of the player.
+  void _callOnFirstSight(Hunter hunter) {
+    if (!hunter.isAlert) hunter.hasCalledTheOthers = false;
+    if (hunter.hasCalledTheOthers || !_isWatching(hunter)) return;
+    hunter.hasCalledTheOthers = true;
     _calls.add((position: player.position.clone(), loudness: _callLoudness));
     _emit(
       hunter.profile.isStaff
@@ -220,6 +224,9 @@ class GameWorld {
   void _collectPickups() {
     if (player.isHiding) return;
     for (final pickup in pickups) {
+  bool _isWatching(Hunter hunter) =>
+      hunter.seesPlayer && hunter.suspicion >= HunterBrain.curiosity;
+
       if (pickup.collected) continue;
       if (pickup.position.distanceTo(player.position) > _pickupReach) continue;
       pickup.type == PickupType.ball ? _takeBall(pickup) : _takeItem(pickup);
