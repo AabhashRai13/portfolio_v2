@@ -13,6 +13,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/ga
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/game_hud.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/load_failure.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/briefing_overlay.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/caught_overlay.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/controls_overlay.dart';
@@ -87,6 +88,7 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
       game: _game,
       focusNode: _focusNode,
       overlayBuilderMap: _overlays,
+      errorBuilder: (_, _) => const LoadFailure(),
     );
     _showOverlays();
     _controller.addListener(_onControllerChange);

@@ -26,6 +26,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/load_error.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
   NeonProtocolGame({
@@ -73,7 +74,10 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   @override
   Future<void> onLoad() async {
-    final art = await _art;
+    final art = await reportingErrors(
+      () => _art,
+      during: 'while loading the art',
+    );
     _renderers = (
       scene: SceneRenderer(art),
       sprites: SpriteRenderer(art),
@@ -86,7 +90,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _minimap.dispose();
     _effects.dispose();
     _renderers?.scene.dispose();
-    unawaited(_art.then((art) => art.dispose()));
+    _art.then((art) => art.dispose()).ignore();
     super.onRemove();
   }
 
