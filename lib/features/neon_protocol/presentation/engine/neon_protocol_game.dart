@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:flame/events.dart';
 import 'package:flame/game.dart' hide Matrix4;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
@@ -42,7 +43,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final GameAudio audio;
 
   late final GameWorld _backdrop = GameWorld(controller.firstLevel);
-  late final Future<GameArt> _art = GameArt.paint();
+  late final Future<GameArt> _art = _paintArt();
   final CameraView _view = CameraView();
   final MinimapRenderer _minimap = MinimapRenderer();
   final ScreenEffects _effects = ScreenEffects();
@@ -57,6 +58,22 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   Color backgroundColor() => GamePalette.haze(_worldInView.level.theme);
 
+  Future<GameArt> _paintArt() async {
+    try {
+      return await GameArt.paint();
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'Neon Protocol',
+          context: ErrorDescription('while loading the art'),
+        ),
+      );
+      rethrow;
+    }
+  }
+
   @override
   Future<void> onLoad() async {
     final art = await _art;
@@ -70,7 +87,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   void onRemove() {
     _minimap.dispose();
     _effects.dispose();
-    unawaited(_art.then((art) => art.dispose()));
+    _art.then((art) => art.dispose()).ignore();
     super.onRemove();
   }
 

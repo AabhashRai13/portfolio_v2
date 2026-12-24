@@ -16,6 +16,7 @@ import 'package:vector_math/vector_math.dart';
 import '../../helpers/fake_pointer_lock.dart';
 import '../../helpers/fake_sound_player.dart';
 import '../../helpers/rendered_pixels.dart';
+import '../../helpers/served_assets.dart';
 import '../../helpers/test_input.dart';
 import '../../helpers/test_levels.dart';
 import '../../helpers/test_session.dart';
@@ -38,11 +39,10 @@ final LevelDefinition _corridor = levelOf(theme: LevelTheme.corridors, [
 void main() {
   final levels = [_yard, _corridor];
 
-  Future<NeonProtocolGame> openGame(
-    WidgetTester tester, {
+  NeonProtocolGame createGame({
     bool systemReducesMotion = false,
     FakeSoundPlayer? soundPlayer,
-  }) async {
+  }) {
     final controller = sessionOf(
       levels,
       systemReducesMotion: systemReducesMotion,
@@ -54,11 +54,22 @@ void main() {
     );
     addTearDown(input.dispose);
     final audio = GameAudio(player: soundPlayer ?? FakeSoundPlayer())..unlock();
-    final game = NeonProtocolGame(
+    return NeonProtocolGame(
       controller: controller,
       input: input,
       audio: audio,
     )..onGameResize(Vector2(_size.width, _size.height));
+  }
+
+  Future<NeonProtocolGame> openGame(
+    WidgetTester tester, {
+    bool systemReducesMotion = false,
+    FakeSoundPlayer? soundPlayer,
+  }) async {
+    final game = createGame(
+      systemReducesMotion: systemReducesMotion,
+      soundPlayer: soundPlayer,
+    );
     await tester.runAsync(game.onLoad);
     addTearDown(game.onRemove);
     return game;
@@ -269,6 +280,20 @@ void main() {
       sounds.playedSounds.where((sound) => sound == GameSound.caught),
       hasLength(1),
     );
+  });
+
+  testWidgets('art that cannot load is reported once, and not again when '
+      'the game goes', (tester) async {
+    serveAssets(missing: (asset) => asset.endsWith('rice_side.png'));
+    final game = createGame();
+    await tester.runAsync(
+      () => expectLater(game.onLoad(), throwsFlutterError),
+    );
+    expect(tester.takeException(), isFlutterError);
+
+    game.onRemove();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('it never resumes by itself when the tab returns', (
