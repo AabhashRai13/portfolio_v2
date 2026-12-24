@@ -45,7 +45,10 @@ class GameArt {
        _hunters = hunters,
        _player = player;
 
+  /// The walk sheets come first, because only they can fail, and by then
+  /// nothing else is made that would be left undisposed.
   static Future<GameArt> paint() async {
+    final [...hunters, player] = await _everyWalk();
     final sprites = SpriteSheet();
     paintItems(sprites);
     final spritePictures = sprites.finish();
@@ -84,22 +87,32 @@ class GameArt {
         quality: _smooth,
         blendMode: BlendMode.plus,
       ),
-      hunters: {
-        for (final profile in HunterProfile.values)
-          profile: await _walkSheets(
-            (view) => hunterSheetAsset(profile, view),
-          ),
-      },
-      player: await _walkSheets(playerSheetAsset),
+      hunters: Map.fromIterables(HunterProfile.values, hunters),
+      player: player,
     );
   }
 
+  /// The hunters' sheets and then the player's, all loaded at once.
+  static Future<List<_WalkSheets>> _everyWalk() => Future.wait(
+    [
+      for (final profile in HunterProfile.values)
+        _walkSheets((view) => hunterSheetAsset(profile, view)),
+      _walkSheets(playerSheetAsset),
+    ],
+    cleanUp: (sheets) => sheets.values.forEach(_dispose),
+  );
+
   static Future<_WalkSheets> _walkSheets(
     String Function(WalkerView view) assetOf,
-  ) async => {
-    for (final view in WalkerView.values)
-      view: await _Texture.ofAsset(assetOf(view)),
-  };
+  ) async {
+    final sheets = await Future.wait(
+      WalkerView.values.map((view) => _Texture.ofAsset(assetOf(view))),
+      cleanUp: _dispose,
+    );
+    return Map.fromIterables(WalkerView.values, sheets);
+  }
+
+  static void _dispose(_Texture texture) => texture.dispose();
 
   /// Averages the many texels that share a pixel far away.
   static const FilterQuality _smooth = FilterQuality.medium;
@@ -212,10 +225,14 @@ class _Texture {
   static Future<_Texture> ofAsset(String asset) async {
     final bytes = await rootBundle.load(asset);
     final codec = await instantiateImageCodec(bytes.buffer.asUint8List());
-    final frame = await codec.getNextFrame();
-    codec.dispose();
+    final Image image;
+    try {
+      image = (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
     return _Texture._(
-      frame.image,
+      image,
       quality: FilterQuality.medium,
       tileModeAcross: TileMode.decal,
       tileModeDown: TileMode.decal,
