@@ -67,6 +67,8 @@ class Player {
 
   bool get isMoving => _isMoving;
 
+  bool get isRunning => _isMoving && pace == Pace.run;
+
   /// How many cells away the player can be heard right now.
   double get loudness => _isMoving ? pace.loudness : 0;
 

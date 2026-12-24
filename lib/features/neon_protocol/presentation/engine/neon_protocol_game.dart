@@ -40,6 +40,12 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   /// As a share of the screen's height.
   static const double _bobHeight = 0.007;
+  static const double _bobAtARun = 2;
+
+  /// Degrees that the view widens by while the player is chased, and how
+  /// much of that it gains or loses in a second.
+  static const double _widerWhenChased = 9;
+  static const double _wideningPerSecond = 2.5;
 
   final NeonProtocolController controller;
   final GameInput input;
@@ -60,6 +66,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   SceneDressing _dressing = const SceneDressing.none();
   _Renderers? _renderers;
   double _time = 0;
+
+  /// From 0 to 1.
+  double _widening = 0;
 
   static GameWorld _backdropOf(LevelDefinition level) {
     final world = GameWorld(level);
@@ -123,10 +132,17 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     if (_isInterrupted || dt == 0) return;
     if (_adaptsDetail) _autoDetail.frameTook(dt);
     _time += dt;
+    _widenWhileChased(dt);
     input.beforeStep(dt);
     final wasPlaying = controller.screen == GameScreen.playing;
     controller.tick(dt).forEach(_present);
     if (wasPlaying) _soundEnding();
+  }
+
+  void _widenWhileChased(double dt) {
+    final isChased = controller.world?.awareness == Awareness.chased;
+    final change = _wideningPerSecond * dt * (isChased ? 1 : -1);
+    _widening = (_widening + change).clamp(0, 1);
   }
 
   bool get _isInterrupted => controller.screen != GameScreen.playing;
@@ -145,6 +161,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     final world = _world = _worldInView;
     _dressing = SceneDressing.of(world.level, world.grid);
     _time = 0;
+    _widening = 0;
   }
 
   @override
@@ -201,10 +218,11 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   /// The eye follows the player about. It looks through his own eyes out of
   /// a hiding place, and at the view that was picked for the menu.
   void _lookAt(GameWorld world, Size size) {
-    final fovDegrees = controller.settings.fieldOfView;
-    final sway = controller.reducedMotion
-        ? 0.0
-        : _headMovement(world) * size.height;
+    final isStill = controller.reducedMotion;
+    final fovDegrees =
+        controller.settings.fieldOfView +
+        (isStill ? 0 : _widerWhenChased * _widening);
+    final sway = isStill ? 0.0 : _headMovement(world) * size.height;
     final isThroughHisEyes =
         world.player.isHiding || identical(world, _backdrop);
     if (isThroughHisEyes) {
@@ -228,7 +246,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   /// Once in a walk of two strides, because a dip with every step shakes
   /// the view at a run.
   double _headMovement(GameWorld world) =>
-      math.sin(world.player.bobPhase / Player.stride * math.pi) * _bobHeight;
+      math.sin(world.player.bobPhase / Player.stride * math.pi) *
+      _bobHeight *
+      (world.player.isRunning ? _bobAtARun : 1);
 
   void _soundEnding() {
     switch (controller.screen) {

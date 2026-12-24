@@ -25,6 +25,7 @@ enum ItemSprite {
   burst(_paintBurst),
   swoosh(_paintSwoosh),
   puff(_paintPuff, isOutlined: false),
+  sweat(_paintSweat),
   shadow(_paintShadow, isOutlined: false),
   glow(_paintGlow, isOutlined: false);
 
@@ -116,6 +117,20 @@ void _paintPuff(SpriteBrush brush) => brush
   ..disc(const (14, 27), 11, SchoolColors.enamelLight)
   ..disc(const (33, 27), 11, SchoolColors.enamelLight)
   ..disc(const (20, 19), 8, SchoolColors.white);
+
+/// Flies off whoever runs for his life.
+void _paintSweat(SpriteBrush brush) {
+  for (final (x, y) in const [(13.0, 28.0), (30.0, 14.0), (38.0, 34.0)]) {
+    brush
+      ..plate([
+        (x, y - 9),
+        (x + 5, y),
+        (x - 5, y),
+      ], SchoolColors.glassFromInside)
+      ..disc((x, y + 1), 5, SchoolColors.glassFromInside)
+      ..disc((x - 2, y), 1.5, SchoolColors.white);
+  }
+}
 
 void _paintRadio(SpriteBrush brush) {
   brush

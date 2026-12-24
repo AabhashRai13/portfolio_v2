@@ -253,6 +253,79 @@ void main() {
     expect(crouched.frame.height, lessThan(frame.height));
   });
 
+  group('running', () {
+    List<Billboard> followed() => sprites
+        .inSight(
+          world,
+          CameraView()..follow(
+            size: const Size(120, 80),
+            fovDegrees: 70,
+            player: world.player,
+            eye: world.eye..settle(world.player, world.grid),
+          ),
+          0,
+        )
+        .where((sprite) => !sprite.isFlat)
+        .toList();
+
+    bool shows(ItemSprite item) =>
+        followed().any((sprite) => sprite.frame == art.item(item));
+
+    void run() {
+      final running = PlayerIntent()
+        ..forward = 1
+        ..run = true;
+      for (var i = 0; i < 4; i++) {
+        world.step(1 / 60, running);
+      }
+    }
+
+    testWidgets('kicks up dust, which walking does not', (tester) async {
+      await openLevel(tester);
+      world.player.position.setValues(5.5, 5.5);
+      world.step(1 / 60, PlayerIntent()..forward = 1);
+      expect(shows(ItemSprite.puff), isFalse);
+      run();
+      expect(shows(ItemSprite.puff), isTrue);
+      expect(shows(ItemSprite.sweat), isFalse);
+    });
+
+    testWidgets('lifts the runner off the floor between footfalls', (
+      tester,
+    ) async {
+      await openLevel(tester);
+      world.player.position.setValues(5.5, 5.5);
+      double feet() =>
+          followed().singleWhere((sprite) => sprite.sheet != null).bottom;
+      world.step(1 / 60, PlayerIntent()..forward = 1);
+      final onTheFloor = feet();
+      run();
+      expect(feet(), lessThan(onTheFloor));
+    });
+
+    testWidgets('from a chase has the sweat flying off him', (tester) async {
+      await openLevel(tester);
+      world.player.position.setValues(5.5, 5.5);
+      addMan(-3).enter(HunterState.chasing);
+      run();
+      expect(world.awareness, Awareness.chased);
+      expect(shows(ItemSprite.sweat), isTrue);
+    });
+
+    testWidgets('after somebody has the hunter kicking up dust too', (
+      tester,
+    ) async {
+      await openLevel(tester);
+      final hunter = addMan(3);
+      bool hasDust() => inSight().any(
+        (sprite) => sprite.frame == art.item(ItemSprite.puff),
+      );
+      expect(hasDust(), isFalse);
+      hunter.enter(HunterState.chasing);
+      expect(hasDust(), isTrue);
+    });
+  });
+
   testWidgets('a ball in flight leaves its shadow on the ground', (
     tester,
   ) async {

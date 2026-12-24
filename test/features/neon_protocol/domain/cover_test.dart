@@ -12,7 +12,7 @@ import 'package:vector_math/vector_math.dart';
 
 import '../helpers/test_levels.dart';
 
-const _step = 1 / 60;
+const double _step = 1 / 60;
 
 void main() {
   final yard = LevelGrid.parse([

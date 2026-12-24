@@ -52,6 +52,11 @@ class LevelSprites {
   static const double _starsSize = 0.3;
   static const double _slump = 0.9;
   static const double _shownCrouching = 0.66;
+
+  static const double _hopHeight = 0.05;
+  static const double _dustSize = 0.18;
+  static const double _sweatSize = 0.2;
+  static const double _headHeight = 0.6;
   static const double _leanOnAWall = 0.1;
 
   static const int _puffsInACloud = 9;
@@ -147,8 +152,47 @@ class LevelSprites {
       sheet: _art.player(look.view),
       stretch: _stretchOfThrow(player.secondsSinceThrow),
       shown: player.isCrouching ? _shownCrouching : 1,
+      lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
     );
     if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
+    if (!player.isRunning) return;
+    _addDust(x, y, player.heading, player.bobPhase / Player.stride);
+    if (world.awareness == Awareness.chased) _addSweat(x, y, time);
+  }
+
+  /// No picture of anybody runs, so a runner leaves the ground with every
+  /// stride of the walk he has.
+  static double _hopOf(double walked, double stride) =>
+      _hopHeight * math.sin(walked / stride * math.pi).abs();
+
+  /// A puff from each footfall, which is left behind and thins out.
+  void _addDust(double x, double y, double heading, double strides) {
+    final sinceFootfall = strides % 1;
+    final behind = 0.2 + 0.35 * sinceFootfall;
+    final size = _dustSize * (1 - sinceFootfall);
+    _addStanding(
+      _items[ItemSprite.puff.index],
+      x - math.cos(heading) * behind,
+      y - math.sin(heading) * behind,
+      width: size,
+      height: size,
+      foot: 0.08 * sinceFootfall,
+      isMirrored: strides.floor().isOdd,
+    );
+  }
+
+  /// Off one side of the head and then the other.
+  void _addSweat(double x, double y, double time) {
+    final side = (time * 5).floor().isEven ? 1 : -1;
+    _addStanding(
+      _items[ItemSprite.sweat.index],
+      x + _camera.rightX * 0.16 * side,
+      y + _camera.rightY * 0.16 * side,
+      width: _sweatSize,
+      height: _sweatSize,
+      foot: _headHeight + 0.03 * math.sin(time * 9),
+      isMirrored: side < 0,
+    );
   }
 
   /// No picture of him throws, so he reaches up and comes back down.
@@ -187,7 +231,16 @@ class LevelSprites {
     if (hunter.isStunned) {
       _addStunned(hunter, look, sheet, time);
     } else {
-      _addWalker(look, x, y, sheet: sheet);
+      _addWalker(
+        look,
+        x,
+        y,
+        sheet: sheet,
+        lift: hunter.isChasing ? _hopOf(hunter.walked, Hunter.stride) : 0,
+      );
+    }
+    if (hunter.isChasing) {
+      _addDust(x, y, hunter.facing, hunter.walked / Hunter.stride);
     }
     if (hunter.isAlert) _addAlarm(x, y);
   }
@@ -236,6 +289,7 @@ class LevelSprites {
     required Paint sheet,
     double stretch = 1,
     double shown = 1,
+    double lift = 0,
   }) {
     final frame = look.frame;
     _addStanding(
@@ -244,7 +298,9 @@ class LevelSprites {
       y,
       width: _hunterFrameWidth / stretch,
       height: _hunterFrameHeight * stretch * shown,
-      foot: shown < 1 ? 0 : -hunterFootRoom * _hunterFrameHeight * stretch,
+      foot:
+          lift +
+          (shown < 1 ? 0 : -hunterFootRoom * _hunterFrameHeight * stretch),
       isMirrored: look.isMirrored,
       sheet: sheet,
     );
