@@ -11,6 +11,9 @@ import 'package:vector_math/vector_math.dart';
 
 enum Interaction { openDoor, hide, leaveHiding }
 
+/// A shut door that began to open, by its centre.
+typedef DoorOpening = ({Vector2 position, bool isByPlayer});
+
 /// The doors and hiding places that the player can use.
 class Fixtures {
   Fixtures(this._grid);
@@ -19,6 +22,7 @@ class Fixtures {
 
   final LevelGrid _grid;
   final RayHit _faced = RayHit();
+  Door? _openedByPlayer;
 
   Interaction? availableTo(Player player) {
     if (player.isHiding) return Interaction.leaveHiding;
@@ -42,7 +46,7 @@ class Fixtures {
     final interaction = availableTo(player);
     switch (interaction) {
       case Interaction.openDoor:
-        _facedDoor.open();
+        _openedByPlayer = _facedDoor..open();
       case Interaction.hide:
         player.hideIn(_faced.cellX, _faced.cellY);
       case Interaction.leaveHiding:
@@ -53,18 +57,25 @@ class Fixtures {
     return interaction;
   }
 
-  /// The centres of the doors that began to open.
-  List<Vector2> updateDoors(double dt, Player player, List<Hunter> hunters) {
-    final opened = <Vector2>[];
+  List<DoorOpening> updateDoors(
+    double dt,
+    Player player,
+    List<Hunter> hunters,
+  ) {
+    final openings = <DoorOpening>[];
     for (final door in _grid.doors) {
       if (door.isOpening && door.openness == 0) {
-        opened.add(Vector2(door.x + 0.5, door.y + 0.5));
+        openings.add((
+          position: Vector2(door.x + 0.5, door.y + 0.5),
+          isByPlayer: identical(door, _openedByPlayer),
+        ));
       }
       final isOccupied =
           door.openness > 0 && _isOccupied(door, player, hunters);
       door.update(dt, occupied: isOccupied);
     }
-    return opened;
+    _openedByPlayer = null;
+    return openings;
   }
 
   Door get _facedDoor => _grid.doorAt(_faced.cellX, _faced.cellY)!;

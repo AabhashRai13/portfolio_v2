@@ -181,10 +181,10 @@ class GameWorld {
   }
 
   void _updateDoors(double dt) {
-    for (final position in _fixtures.updateDoors(dt, player, hunters)) {
+    final openings = _fixtures.updateDoors(dt, player, hunters);
+    for (final (:position, :isByPlayer) in openings) {
       _emit(GameEventType.doorOpened, position);
-      final isPlayers = position.distanceTo(player.position) < 2;
-      if (isPlayers && player.pace != Pace.creep) {
+      if (isByPlayer && player.pace != Pace.creep) {
         _makeNoise(position, _doorLoudness);
       }
     }

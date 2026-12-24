@@ -242,6 +242,37 @@ void main() {
     });
   });
 
+  group('a door', () {
+    const rows = [
+      '#########',
+      '#4..D...#',
+      '#####P###',
+      '#########',
+    ];
+
+    test('that a hunter opens is not blamed on a player close by', () {
+      final world = GameWorld(levelOf(rows));
+      final hunter = world.hunters.single
+        ..route.rebuild(6, 1)
+        ..enter(HunterState.patrolling);
+      while (!run(world).contains(GameEventType.doorOpened)) {}
+      run(world);
+      expect(hunter.seesPlayer, isFalse);
+      expect(hunter.isAlert, isFalse);
+    });
+
+    test('that the player opens is heard, unless they creep', () {
+      for (final creeps in [false, true]) {
+        final world = GameWorld(levelOf(rows))
+          ..player.position = Vector2(5.5, 1.5)
+          ..player.angle = math.pi;
+        final opening = interacting()..creep = creeps;
+        expect(run(world, intent: opening), contains(GameEventType.doorOpened));
+        expect(world.hunters.single.isAlert, !creeps);
+      }
+    });
+  });
+
   group('the ball', () {
     test('is picked up, thrown, heard and left to pick up again', () {
       final world = GameWorld(
