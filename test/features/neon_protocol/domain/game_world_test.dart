@@ -1,0 +1,402 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../helpers/test_levels.dart';
+
+const double _step = 1 / 60;
+
+List<GameEventType> run(
+  GameWorld world, {
+  double seconds = _step,
+  PlayerIntent? intent,
+}) {
+  final held = intent ?? PlayerIntent();
+  final events = <GameEventType>[];
+  for (var i = 0; i < (seconds / _step).round(); i++) {
+    world.step(_step, held);
+    events.addAll(world.takeEvents().map((event) => event.type));
+  }
+  return events;
+}
+
+PlayerIntent interacting() => PlayerIntent()..interact = true;
+
+void main() {
+  group('what the player is told', () {
+    const rows = ['#######', '#P.k.1#', '#######'];
+
+    test('the objective has a short form where the level gives one', () {
+      const phone = Errand(
+        item: PickupType.keys,
+        objective: 'Take your keys back from the staff room',
+        title: 'Get your keys',
+        reply: Message('Rice', 'Got them.'),
+      );
+      final world = GameWorld(levelOf(rows, errands: [phone]));
+      expect(world.objectiveTitle, 'Get your keys');
+      expect(GameWorld(levelOf(rows)).objectiveTitle, 'Find the keys');
+    });
+
+    test('the place is the area that the player stands in', () {
+      final world = GameWorld(
+        const LevelDefinition(
+          name: 'Two halves',
+          briefing: '',
+          debriefing: '',
+          exit: 'door',
+          errands: [findKeys],
+          theme: LevelTheme.playground,
+          rows: rows,
+          areas: [
+            LevelArea(
+              'West end',
+              AreaKind.hallway,
+              left: 0,
+              top: 0,
+              right: 2,
+              bottom: 2,
+            ),
+          ],
+        ),
+      );
+      expect(world.location, 'West end');
+      world.player.position = Vector2(4.5, 1.5);
+      expect(world.location, isNull);
+    });
+
+    test('nobody has noticed until somebody grows suspicious', () {
+      final world = GameWorld(levelOf(rows));
+      final hunter = world.hunters.single;
+      expect(world.awareness, Awareness.unnoticed);
+      hunter.suspicion = 0.1;
+      expect(world.awareness, Awareness.suspicious);
+      hunter
+        ..suspicion = 0
+        ..enter(HunterState.searching);
+      expect(world.awareness, Awareness.suspicious);
+    });
+
+    test('the player is spotted once a hunter who sees them comes over', () {
+      final world = GameWorld(levelOf(rows));
+      world.hunters.single
+        ..seesPlayer = true
+        ..suspicion = HunterBrain.curiosity;
+      expect(world.awareness, Awareness.spotted);
+    });
+  });
+
+  group('errands', () {
+    test('open the way out once they are all done', () {
+      final world = GameWorld(levelOf(['########', '#P..k.X#', '########']));
+      expect(world.objective, 'Find the keys');
+      expect(world.isExitOpen, isFalse);
+      walkTo(world, x: 4.5);
+      expect(
+        world.takeEvents().map((event) => event.type),
+        containsAllInOrder([
+          GameEventType.itemTaken,
+          GameEventType.exitOpened,
+        ]),
+      );
+      expect(world.objective, 'Get to the back door');
+      walkTo(world, x: 6.5);
+      expect(world.status, WorldStatus.escaped);
+    });
+
+    test('keep the way out shut until then', () {
+      final world = GameWorld(levelOf(['########', '#kPX...#', '########']));
+      walkTo(world, x: 3.5);
+      run(world);
+      expect(world.status, WorldStatus.running);
+    });
+
+    test('may be done in any order, each with its own reply', () {
+      const call = Errand(
+        item: PickupType.phone,
+        objective: 'Take a phone',
+        reply: Message('Mrs Kaur', 'Not in there.'),
+      );
+      final world = GameWorld(
+        levelOf(['######', '#P.p.#', '######'], errands: [findKeys, call]),
+      );
+      walkTo(world, x: 3.5);
+      expect(world.message, call.reply);
+      expect(world.objective, findKeys.objective);
+      run(world, seconds: 9);
+      expect(world.message, isNull);
+    });
+  });
+
+  group('hiding', () {
+    const beside = ['#####', '#P.L#', '#####'];
+
+    GameWorld hidden() {
+      final world = GameWorld(levelOf(beside));
+      walkTo(world, x: 2.5);
+      world.player.angle = 0;
+      expect(world.availableInteraction, Interaction.hide);
+      expect(run(world, intent: interacting()), contains(GameEventType.hidden));
+      return world;
+    }
+
+    test('looks out of the locker, and coming out goes back', () {
+      final world = hidden();
+      expect(world.player.isHiding, isTrue);
+      expect(math.cos(world.player.angle), closeTo(-1, 1e-6));
+      expect(world.availableInteraction, Interaction.leaveHiding);
+
+      run(world, seconds: 1, intent: PlayerIntent()..forward = 1);
+      expect(world.player.position.x, greaterThan(3));
+
+      run(world, intent: interacting());
+      expect(world.player.isHiding, isFalse);
+      expect(world.player.position.x, closeTo(2.5, 0.1));
+    });
+
+    test('looks out of the side that the player got in by', () {
+      final world = GameWorld(
+        levelOf(['######', '#P...#', '#.LL.#', '#....#', '######']),
+      );
+      world.player
+        ..position = Vector2(2.3, 1.75)
+        ..angle = math.atan2(0.25, 0.8);
+      run(world, intent: interacting());
+      expect(world.player.position.x, closeTo(3.5, 1e-3));
+      expect(world.player.position.y, closeTo(2.1, 1e-3));
+      expect(world.player.angle, closeTo(-math.pi / 2, 1e-6));
+    });
+
+    test('nobody sees a hidden player', () {
+      final world = GameWorld(levelOf(['########', '#1....PL', '########']))
+        ..hunters.single.facing = math.pi
+        ..player.angle = 0;
+      run(world, intent: interacting());
+      world.hunters.single.facing = 0;
+      run(world, seconds: 20);
+      expect(world.player.isHiding, isTrue);
+      expect(world.status, WorldStatus.running);
+    });
+
+    test('is no use in front of a hunter who is already suspicious', () {
+      final world = GameWorld(levelOf(['########', '#1....PL', '########']))
+        ..player.angle = 0;
+      while (world.hunters.single.suspicion < 0.5) {
+        run(world);
+      }
+      run(world, intent: interacting());
+      expect(world.player.isHiding, isTrue);
+      run(world, seconds: 10);
+      expect(world.status, WorldStatus.caught);
+    });
+
+    test('works on a hunter whom a noise draws away from it', () {
+      final world = GameWorld(
+        levelOf([
+          '##########',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#........#',
+          '#4......PL',
+          '##########',
+        ]),
+      );
+      final hunter = world.hunters.single;
+      while (hunter.suspicion < 0.5) {
+        run(world);
+      }
+      world.player
+        ..balls = 1
+        ..angle = -math.pi / 2;
+      run(world, intent: PlayerIntent()..throwBall = true);
+      world.player.angle = 0;
+      run(world, intent: interacting());
+      expect(hunter.sawPlayerHide, isTrue);
+      while (hunter.state != HunterState.lookingAround &&
+          world.status == WorldStatus.running) {
+        run(world);
+      }
+      expect(hunter.position.distanceTo(world.player.position), greaterThan(3));
+      expect(world.status, WorldStatus.running);
+    });
+
+    test('is no use when stepping up to it in plain sight', () {
+      final world = GameWorld(
+        levelOf(['###########', '#1.......P#', '#########L#', '###########']),
+      );
+      while (world.hunters.single.suspicion < 0.5) {
+        run(world);
+      }
+      world.player
+        ..position = Vector2(8.99, 1.6)
+        ..angle = 0.9;
+      final steppingUp = interacting()
+        ..forward = 1
+        ..creep = true;
+      run(world, intent: steppingUp);
+      expect(world.player.isHiding, isTrue);
+      run(world, seconds: 12);
+      expect(world.status, WorldStatus.caught);
+    });
+  });
+
+  group('a door', () {
+    const rows = [
+      '#########',
+      '#4..D...#',
+      '#####P###',
+      '#########',
+    ];
+
+    test('that a hunter opens is not blamed on a player close by', () {
+      final world = GameWorld(levelOf(rows));
+      final hunter = world.hunters.single
+        ..route.rebuild(6, 1)
+        ..enter(HunterState.patrolling);
+      while (!run(world).contains(GameEventType.doorOpened)) {}
+      run(world);
+      expect(hunter.seesPlayer, isFalse);
+      expect(hunter.isAlert, isFalse);
+    });
+
+    test('that the player opens is heard, unless they creep', () {
+      for (final creeps in [false, true]) {
+        final world = GameWorld(levelOf(rows))
+          ..player.position = Vector2(5.5, 1.5)
+          ..player.angle = math.pi;
+        final opening = interacting()..creep = creeps;
+        expect(run(world, intent: opening), contains(GameEventType.doorOpened));
+        expect(world.hunters.single.isAlert, !creeps);
+      }
+    });
+  });
+
+  group('the ball', () {
+    test('is picked up, thrown, heard and left to pick up again', () {
+      final world = GameWorld(
+        levelOf(['###########', '#Pb.......#', '###########']),
+      );
+      walkTo(world, x: 2.5);
+      expect(world.player.balls, 1);
+      world
+        ..takeEvents()
+        ..player.angle = 0;
+      final events = run(world, intent: PlayerIntent()..throwBall = true);
+      expect(events, contains(GameEventType.ballThrown));
+      expect(world.player.balls, 0);
+      expect(run(world, seconds: 6), contains(GameEventType.ballBounced));
+      expect(world.balls, isEmpty);
+      final ball = world.pickups.last;
+      expect(ball.type, PickupType.ball);
+      expect(ball.position.x, greaterThan(4));
+    });
+
+    test('bounces off walls and never leaves the level', () {
+      for (var degrees = 0; degrees < 360; degrees += 15) {
+        final world = GameWorld(levelOf(room))
+          ..player.balls = 1
+          ..player.angle = degrees * math.pi / 180;
+        run(world, intent: PlayerIntent()..throwBall = true);
+        for (var i = 0; i < 300 && world.balls.isNotEmpty; i++) {
+          final at = world.balls.single.position;
+          expect(world.grid.blocks(at.x.floor(), at.y.floor()), isFalse);
+          run(world);
+        }
+        expect(world.balls, isEmpty);
+      }
+    });
+
+    test('cannot be thrown without one or while hiding', () {
+      final world = GameWorld(levelOf(room));
+      final throwing = PlayerIntent()..throwBall = true;
+      expect(run(world, intent: throwing), isEmpty);
+      world.player
+        ..balls = 1
+        ..hideIn(0, 1, outwards: Vector2(1, 0));
+      run(world, intent: PlayerIntent()..throwBall = true);
+      expect(world.player.balls, 1);
+    });
+
+    test('no more than three fit in the arms', () {
+      final world = GameWorld(levelOf(['#######', '#Pb...#', '#######']))
+        ..player.balls = Player.mostBalls;
+      walkTo(world, x: 2.5);
+      expect(world.player.balls, Player.mostBalls);
+      expect(world.pickups.single.collected, isFalse);
+    });
+  });
+
+  test('a thrown ball comes down off a ceiling and flies free in the open', () {
+    double highestFlight(String floor) {
+      final world = GameWorld(
+        levelOf(['#######', '#P${floor * 4}#', '#######']),
+      );
+      world.player
+        ..balls = 1
+        ..angle = 0
+        ..pitch = Player.maxPitch;
+      world.step(_step, PlayerIntent()..throwBall = true);
+      var highest = 0.0;
+      for (var i = 0; i < 30; i++) {
+        world.step(_step, PlayerIntent());
+        highest = world.balls.fold(
+          highest,
+          (top, ball) => math.max(top, ball.height),
+        );
+      }
+      return highest;
+    }
+
+    expect(highestFlight(','), lessThan(1));
+    expect(highestFlight('.'), greaterThan(1));
+  });
+
+  test('whoever catches the player is remembered', () {
+    final world = GameWorld(levelOf(['#####', '#P3.#', '#####']));
+    expect(world.caughtBy, isNull);
+    world.player.position = Vector2(2.2, 1.5);
+    run(world);
+    expect(world.status, WorldStatus.caught);
+    expect(world.caughtBy, HunterProfile.moose);
+  });
+
+  test('walking into a hunter is being caught', () {
+    final world = GameWorld(levelOf(['######', '#P.1.#', '######']))
+      ..hunters.single.facing = 0;
+    world.player.position = Vector2(3, 1.5);
+    expect(run(world), contains(GameEventType.caught));
+    expect(world.status, WorldStatus.caught);
+  });
+
+  test('danger is how sure the most suspicious hunter is', () {
+    final world = GameWorld(levelOf(openField));
+    expect(world.danger, 0);
+  });
+
+  test('the player knows of hunters in view or within earshot', () {
+    final world = GameWorld(
+      levelOf(['##############', '#1..........P#', '##############']),
+    )..player.angle = math.pi;
+    final hunter = world.hunters.single;
+    expect(world.isAwareOf(hunter), isTrue);
+    world.player.angle = 0;
+    expect(world.isAwareOf(hunter), isFalse);
+    hunter.position = Vector2(8.5, 1.5);
+    expect(world.isAwareOf(hunter), isTrue);
+  });
+}

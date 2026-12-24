@@ -1,0 +1,74 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:vector_math/vector_math.dart';
+
+void main() {
+  CameraView viewFrom(
+    Player player, {
+    Size size = const Size(800, 450),
+    double horizonShift = 0,
+  }) => CameraView()
+    ..update(
+      size: size,
+      fovDegrees: 70,
+      player: player,
+      horizonShift: horizonShift,
+    );
+
+  test('a point straight ahead lands mid-screen at its depth', () {
+    final camera = viewFrom(Player(position: Vector2(1.5, 1.5)));
+    final p = camera.project(4.5, 1.5);
+    expect(p.depth, closeTo(3, 1e-4));
+    expect(p.screenX, closeTo(400, 1e-2));
+    expect(camera.project(4.5, 2.5).screenX, greaterThan(400));
+  });
+
+  test('projection follows the player turning', () {
+    final camera = viewFrom(
+      Player(position: Vector2(1.5, 1.5), angle: math.pi / 2),
+    );
+    final p = camera.project(1.5, 4.5);
+    expect(p.depth, closeTo(3, 1e-4));
+    expect(p.screenX, closeTo(400, 1e-2));
+    expect(camera.project(2.5, 4.5).screenX, lessThan(400));
+  });
+
+  test('the field of view spans the screen on a wide window', () {
+    final camera = viewFrom(Player(position: Vector2(1.5, 1.5)));
+    final edge = math.tan(35 * math.pi / 180);
+    expect(camera.planeHalfWidth, closeTo(edge, 1e-6));
+    expect(camera.project(2.5, 1.5 + edge).screenX, closeTo(800, 1e-2));
+  });
+
+  test('a portrait screen narrows the view instead of shrinking walls', () {
+    final camera = viewFrom(
+      Player(position: Vector2(1.5, 1.5)),
+      size: const Size(375, 812),
+    );
+    expect(camera.focalLength, closeTo(0.6 * 812, 1e-6));
+    expect(camera.planeHalfWidth, closeTo(375 / (2 * 0.6 * 812), 1e-6));
+  });
+
+  test('the horizon sits mid-screen plus its shift', () {
+    final player = Player(position: Vector2(1.5, 1.5));
+    expect(viewFrom(player).horizon, 225);
+    expect(viewFrom(player, horizonShift: 12).horizon, 237);
+  });
+
+  test('looking up lowers the horizon and keeps the aim mid-screen', () {
+    const pitch = 0.3;
+    final camera = viewFrom(
+      Player(position: Vector2(1.5, 1.5))..pitch = pitch,
+    );
+    expect(camera.horizon, greaterThan(225));
+    const distance = 3.0;
+    final heightAimedAt = 0.5 + distance * math.tan(pitch);
+    final screenY =
+        camera.horizon + (0.5 - heightAimedAt) * camera.focalLength / distance;
+    expect(screenY, closeTo(225, 1e-6));
+  });
+}

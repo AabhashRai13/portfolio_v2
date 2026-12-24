@@ -1,0 +1,69 @@
+import 'package:flutter/widgets.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
+
+class ControlsOverlay extends StatelessWidget {
+  const ControlsOverlay({
+    required this.controller,
+    this.isTouched = false,
+    super.key,
+  });
+
+  static const Map<String, List<Widget>> _byKeyboard = {
+    'Move': [KeyCap('W'), KeyCap('A'), KeyCap('S'), KeyCap('D')],
+    'Look': [KeyCap('Mouse'), KeyCap('←'), KeyCap('→')],
+    'Creep silently': [KeyCap('Space')],
+    'Run, loudly': [KeyCap('Shift')],
+    'Open doors and hide': [KeyCap('E')],
+    'Throw a ball': [KeyCap('Left click')],
+    'Show or hide map': [KeyCap('M')],
+    'Pause': [KeyCap('Esc')],
+  };
+
+  static const Map<String, List<Widget>> _byTouch = {
+    'Move': [KeyCap('Left stick')],
+    'Look': [KeyCap('Drag the view')],
+    'Creep silently': [KeyCap.icon(TouchIcons.creep, label: 'Creep')],
+    'Run, loudly': [KeyCap.icon(TouchIcons.run, label: 'Run')],
+    'Open doors and hide': [KeyCap.icon(TouchIcons.use, label: 'Use')],
+    'Throw a ball': [KeyCap.icon(TouchIcons.throwBall, label: 'Throw')],
+    'Pause': [KeyCap.icon(TouchIcons.pause, label: 'Pause')],
+  };
+
+  final NeonProtocolController controller;
+
+  /// Whether to explain the touch controls rather than keyboard and mouse.
+  final bool isTouched;
+
+  @override
+  Widget build(BuildContext context) => OverlayFrame(
+    controller: controller,
+    title: 'Controls',
+    children: [
+      for (final MapEntry(key: action, value: caps)
+          in (isTouched ? _byTouch : _byKeyboard).entries)
+        _line(action, caps),
+    ],
+  );
+
+  static Widget _line(String action, List<Widget> caps) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: MergeSemantics(
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              action,
+              style: GameText.pixel(GamePalette.chalk),
+            ),
+          ),
+          Row(spacing: 4, children: caps),
+        ],
+      ),
+    ),
+  );
+}

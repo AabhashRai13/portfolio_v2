@@ -1,0 +1,49 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
+
+import '../../helpers/rendered_pixels.dart';
+import '../../helpers/test_levels.dart';
+
+const _size = Size(400, 400);
+
+void main() {
+  GameWorld watched({required double suspicion}) => GameWorld(
+    levelOf(['######', '#P..1#', '######']),
+  )..hunters.single.suspicion = suspicion;
+
+  Future<RenderedPixels> view(WidgetTester tester, GameWorld world) => drawn(
+    tester,
+    _size,
+    (canvas) => ScreenEffects().render(canvas, _size, world),
+  );
+
+  testWidgets('an arc points at the hunter who suspects something', (
+    tester,
+  ) async {
+    for (final bearing in [0.0, math.pi / 2, math.pi, -math.pi / 2]) {
+      final world = watched(suspicion: 0.9)..player.angle = -bearing;
+      final pixels = await view(tester, world);
+      int redTowards(double direction) => pixels.redAt(
+        (200 + 92 * math.sin(direction)).round(),
+        (200 - 92 * math.cos(direction)).round(),
+      );
+      expect(redTowards(bearing), greaterThan(180));
+      expect(redTowards(bearing + math.pi), lessThan(100));
+    }
+  });
+
+  testWidgets('the edges darken as he grows sure, and stay clear if nobody '
+      'suspects', (tester) async {
+    Future<int> edgeAt(double suspicion) async =>
+        (await view(tester, watched(suspicion: suspicion))).alphaAt(2, 2);
+
+    expect(await edgeAt(0), 0);
+    final slight = await edgeAt(0.3);
+    expect(slight, greaterThan(0));
+    expect(await edgeAt(0.9), greaterThan(slight));
+  });
+}

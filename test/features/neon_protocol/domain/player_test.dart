@@ -1,0 +1,113 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../helpers/test_levels.dart';
+
+void main() {
+  final field = LevelGrid.parse(openField);
+
+  Player playerAt(double x, double y, {double angle = 0}) =>
+      Player(position: Vector2(x, y), angle: angle);
+
+  double distanceIn(PlayerIntent intent) {
+    final player = playerAt(5.5, 5.5)..move(intent, field, 0.1);
+    return player.position.distanceTo(Vector2(5.5, 5.5));
+  }
+
+  test('diagonal movement is no faster than straight', () {
+    final straight = distanceIn(PlayerIntent()..forward = 1);
+    final diagonal = distanceIn(
+      PlayerIntent()
+        ..forward = 1
+        ..strafe = 1,
+    );
+    expect(diagonal, closeTo(straight, 1e-3));
+  });
+
+  test('a half pushed stick walks at half speed', () {
+    final full = distanceIn(PlayerIntent()..forward = 1);
+    final half = distanceIn(PlayerIntent()..forward = 0.5);
+    expect(half, closeTo(full / 2, 1e-3));
+  });
+
+  test('turning applies before walking, and strafe goes screen right', () {
+    final ahead = playerAt(5.5, 5.5)
+      ..move(
+        PlayerIntent()
+          ..turn = math.pi / 2
+          ..forward = 1,
+        field,
+        0.1,
+      );
+    expect(ahead.position.x, closeTo(5.5, 1e-3));
+    expect(ahead.position.y, greaterThan(5.6));
+    final aside = playerAt(5.5, 5.5)
+      ..move(PlayerIntent()..strafe = 1, field, 0.1);
+    expect(aside.position.x, closeTo(5.5, 1e-3));
+    expect(aside.position.y, greaterThan(5.6));
+  });
+
+  test('looking up and down stops short of straight up or down', () {
+    final player = playerAt(5.5, 5.5)
+      ..move(PlayerIntent()..lift = 9, field, 0.1);
+    expect(player.pitch, Player.maxPitch);
+    player.move(PlayerIntent()..lift = -9, field, 0.1);
+    expect(player.pitch, -Player.maxPitch);
+  });
+
+  test('faster is louder, and standing still is silent', () {
+    double loudnessOf(PlayerIntent intent) =>
+        (playerAt(5.5, 5.5)..move(intent, field, 0.1)).loudness;
+
+    final creeping = loudnessOf(
+      PlayerIntent()
+        ..forward = 1
+        ..creep = true,
+    );
+    final walking = loudnessOf(PlayerIntent()..forward = 1);
+    final running = loudnessOf(
+      PlayerIntent()
+        ..forward = 1
+        ..run = true,
+    );
+    expect(creeping, 0);
+    expect(walking, greaterThan(0));
+    expect(running, greaterThan(walking));
+    expect(loudnessOf(PlayerIntent()..run = true), 0);
+  });
+
+  test('only runs forwards, and creeping wins over running', () {
+    Pace paceOf(PlayerIntent intent) =>
+        (playerAt(5.5, 5.5)..move(intent, field, 0.1)).pace;
+
+    expect(
+      paceOf(
+        PlayerIntent()
+          ..forward = -1
+          ..run = true,
+      ),
+      Pace.walk,
+    );
+    expect(
+      paceOf(
+        PlayerIntent()
+          ..forward = 1
+          ..run = true
+          ..creep = true,
+      ),
+      Pace.creep,
+    );
+  });
+
+  test('bearings run clockwise from the view', () {
+    final player = playerAt(5.5, 5.5);
+    expect(player.bearingOf(Vector2(1, 0)), closeTo(0, 1e-6));
+    expect(player.bearingOf(Vector2(0, 1)), closeTo(math.pi / 2, 1e-6));
+    expect(player.bearingOf(Vector2(0, -1)), closeTo(-math.pi / 2, 1e-6));
+  });
+}

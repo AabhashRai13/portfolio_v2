@@ -1,0 +1,168 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/billboard.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/level_sprites.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../../helpers/test_levels.dart';
+
+void main() {
+  late GameWorld world;
+  late GameArt art;
+  late LevelSprites sprites;
+
+  Future<void> openLevel(
+    WidgetTester tester, {
+    List<String> rows = openField,
+    List<Errand> errands = const [],
+  }) async {
+    art = (await tester.runAsync(GameArt.paint))!;
+    addTearDown(art.dispose);
+    sprites = LevelSprites(art);
+    world = GameWorld(levelOf(rows, errands: errands))..player.angle = 0;
+  }
+
+  Vector2 ahead(double distance) =>
+      world.player.position + Vector2(distance, 0);
+
+  Hunter addMan(double distance) {
+    final hunter = Hunter(
+      profile: HunterProfile.stroud,
+      position: ahead(distance),
+      grid: world.grid,
+    );
+    world.hunters.add(hunter);
+    return hunter;
+  }
+
+  List<Billboard> inSight() => sprites.inSight(
+    world,
+    CameraView()..update(
+      size: const Size(120, 80),
+      fovDegrees: 70,
+      player: world.player,
+    ),
+    0,
+  );
+
+  Billboard onlyStanding() => inSight().singleWhere((sprite) => !sprite.isFlat);
+
+  testWidgets('things behind the player or past the haze add no sprite', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    for (final distance in [-2.0, 40.0]) {
+      addMan(distance);
+      world.pickups.add(
+        Pickup(type: PickupType.keys, position: ahead(distance)),
+      );
+    }
+    expect(inSight(), isEmpty);
+
+    addMan(2);
+    expect(inSight(), isNotEmpty);
+  });
+
+  testWidgets('only an alert hunter has a mark over his head', (tester) async {
+    await openLevel(tester);
+    final hunter = addMan(2);
+    final calm = onlyStanding();
+    expect(calm.hunter, HunterProfile.stroud);
+    final head = calm.top;
+
+    hunter.enter(HunterState.searching);
+    final mark = inSight().singleWhere(
+      (sprite) => !sprite.isFlat && sprite.hunter == null,
+    );
+    expect(mark.glow, greaterThan(0));
+    expect(mark.bottom, lessThan(head + calm.height / 2));
+  });
+
+  testWidgets('a ball in flight leaves its shadow on the ground', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    final ball = ThrownBall.from(world.player)
+      ..position.setFrom(ahead(3))
+      ..height = 0;
+    world.balls.add(ball);
+    final onGround = onlyStanding().bottom;
+
+    ball.height = 0.8;
+    expect(onlyStanding().bottom, lessThan(onGround));
+    expect(inSight().where((sprite) => sprite.isFlat), hasLength(1));
+  });
+
+  testWidgets('the exit sign lights up once the errands are done', (
+    tester,
+  ) async {
+    await openLevel(
+      tester,
+      rows: const ['######', '#P..X#', '######'],
+      errands: const [
+        Errand(
+          item: PickupType.keys,
+          objective: 'Find the keys',
+          reply: Message('Mrs Kaur', 'Good.'),
+        ),
+      ],
+    );
+    expect(onlyStanding().frame, art.item(ItemSprite.closedExit));
+
+    world.remainingErrands.clear();
+    expect(onlyStanding().frame, art.item(ItemSprite.openExit));
+  });
+
+  testWidgets('what the level is dressed with stands where it was put', (
+    tester,
+  ) async {
+    art = (await tester.runAsync(GameArt.paint))!;
+    addTearDown(art.dispose);
+    sprites = LevelSprites(art);
+    world = GameWorld(
+      const LevelDefinition(
+        name: 'Dressed',
+        briefing: '',
+        debriefing: '',
+        exit: 'door',
+        errands: [],
+        theme: LevelTheme.frontYard,
+        rows: ['######', '#P...#', '######'],
+        dressing: LevelDressing(rows: ['......', '...i..', '......']),
+      ),
+    )..player.angle = 0;
+    final props = inSight().where((sprite) => sprite.isProp).toList();
+    expect(props, hasLength(1));
+    expect(props.single.depth, closeTo(2, 1e-9));
+    expect(props.single.depthSlack, greaterThan(0));
+  });
+
+  testWidgets('sprites are reused from one frame to the next', (tester) async {
+    await openLevel(tester);
+    addMan(2);
+    addMan(5);
+    final before = inSight().toSet();
+    expect(inSight().toSet(), before);
+  });
+
+  testWidgets('far sprites come first, under nearer ones', (tester) async {
+    await openLevel(tester);
+    addMan(2);
+    addMan(5);
+    final standing = inSight().where((sprite) => !sprite.isFlat);
+    expect([for (final sprite in standing) sprite.depth], [5, 2]);
+  });
+}

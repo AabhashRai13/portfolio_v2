@@ -7,6 +7,7 @@ import 'package:my_portfolio/app/router/app_router.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
 import 'package:my_portfolio/features/projects/presentation/views/all_projects_page.dart';
 import 'package:my_portfolio/features/projects/presentation/views/work_page.dart';
 import 'package:my_portfolio/features/projects/presentation/widgets/project_carousel.dart';
@@ -52,6 +53,11 @@ void main() {
     // rotate a PageView that does not exist yet.
     await tester.pump(ProjectCarousel.autoplayInterval * 2);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('/work/neon-protocol shows the game page', (tester) async {
+    await pumpAt(tester, '/work/neon-protocol');
+    expect(find.byType(NeonProtocolPage), findsOneWidget);
   });
 
   testWidgets('/about shows the about page', (tester) async {

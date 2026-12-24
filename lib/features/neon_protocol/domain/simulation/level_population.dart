@@ -1,0 +1,56 @@
+import 'dart:math' as math;
+
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
+import 'package:vector_math/vector_math.dart';
+
+/// Everyone and everything a map's spawns put into the world.
+class LevelPopulation {
+  LevelPopulation(LevelGrid grid) {
+    for (final spawn in grid.spawns) {
+      final position = spawn.centre;
+      switch (spawn) {
+        case PlayerSpawn():
+          player = Player(
+            position: position,
+            angle: _mostOpenAngle(grid, position),
+          );
+        case HunterSpawn(:final profile):
+          hunters.add(
+            Hunter(profile: profile, position: position, grid: grid),
+          );
+        case PickupSpawn(:final type):
+          pickups.add(Pickup(type: type, position: position));
+      }
+    }
+  }
+
+  late final Player player;
+  final List<Hunter> hunters = [];
+  final List<Pickup> pickups = [];
+}
+
+double _mostOpenAngle(LevelGrid grid, Vector2 from) {
+  final hit = RayHit();
+  var openAngle = 0.0;
+  var openDistance = 0.0;
+  for (var quarter = 0; quarter < 4; quarter++) {
+    final angle = quarter * math.pi / 2;
+    castRay(
+      grid,
+      from.x,
+      from.y,
+      math.cos(angle),
+      math.sin(angle),
+      hit,
+      maxDistance: double.maxFinite,
+    );
+    if (hit.distance <= openDistance) continue;
+    openAngle = angle;
+    openDistance = hit.distance;
+  }
+  return openAngle;
+}

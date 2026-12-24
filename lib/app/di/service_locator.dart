@@ -24,6 +24,8 @@ import 'package:my_portfolio/features/blog_list/presentation/controllers/blog_li
 import 'package:my_portfolio/features/contact/data/repositories/email_js_contact_repository.dart';
 import 'package:my_portfolio/features/contact/domain/repositories/contact_repository.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/newsletter/data/datasources/newsletter_remote_data_source.dart';
 import 'package:my_portfolio/features/newsletter/data/repositories/buttondown_newsletter_repository.dart';
 import 'package:my_portfolio/features/newsletter/domain/repositories/newsletter_repository.dart';
@@ -163,5 +165,8 @@ void setupDependencies() {
         blogDetailRepository: getIt.get<BlogDetailRepository>(),
         launchService: getIt.get<AppLaunchService>(),
       ),
+    )
+    ..registerLazySingleton<GameSettingsRepository>(
+      LocalGameSettingsRepository.new,
     );
 }
