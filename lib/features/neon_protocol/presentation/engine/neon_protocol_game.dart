@@ -86,7 +86,23 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   }
 
   @override
+  void onMount() {
+    super.onMount();
+    controller.addListener(_runOnlyDuringPlay);
+    _runOnlyDuringPlay();
+  }
+
+  /// Nothing moves on the other screens, so each is drawn once and then
+  /// again whenever the controller tells of a change.
+  void _runOnlyDuringPlay() {
+    if (controller.screen == GameScreen.playing) return resumeEngine();
+    pauseEngine();
+    stepEngine();
+  }
+
+  @override
   void onRemove() {
+    controller.removeListener(_runOnlyDuringPlay);
     _minimap.dispose();
     _effects.dispose();
     _art.then((art) => art.dispose()).ignore();
@@ -96,7 +112,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   void update(double dt) {
     super.update(dt);
-    if (!identical(_worldInView, _world)) _enterWorld();
+    _enterWorldInView();
     // Flame also calls this while laying out, with no time passed. Listeners
     // could not rebuild then, so nothing may change.
     if (_isInterrupted || dt == 0) return;
@@ -119,13 +135,16 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     GraphicsQuality.auto => _autoDetail.detail,
   };
 
-  void _enterWorld() {
+  void _enterWorldInView() {
+    if (identical(_worldInView, _world)) return;
     _world = _worldInView;
     _time = 0;
   }
 
   @override
   void render(Canvas canvas) {
+    // The menu is first drawn before any update, with the loop at rest.
+    _enterWorldInView();
     if ((_world, _renderers) case (final world?, final renderers?)) {
       _renderWorld(world, renderers, canvas, canvasSize.toSize());
     }

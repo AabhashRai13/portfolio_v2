@@ -1,4 +1,5 @@
 import 'package:flame/game.dart' hide Matrix4;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,6 +88,77 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     expect(tester.takeException(), isNull);
+  });
+
+  group('off the playing screen', () {
+    late NeonProtocolController controller;
+
+    setUp(() => controller = sessionOf([levelOf(openField)]));
+
+    tearDown(() => controller.dispose());
+
+    Future<NeonProtocolGame> openOnMenu(WidgetTester tester) async {
+      await show(tester, controller: controller);
+      await letGameLoad(tester);
+      return tester
+          .widget<GameWidget<NeonProtocolGame>>(
+            find.byType(GameWidget<NeonProtocolGame>),
+          )
+          .game!;
+    }
+
+    RenderBox canvasOf(WidgetTester tester) => tester.renderObject(
+      find.descendant(
+        of: find.byType(GameWidget<NeonProtocolGame>),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is LeafRenderObjectWidget,
+        ),
+      ),
+    );
+
+    testWidgets('the loop rests, and runs again for play', (tester) async {
+      final game = await openOnMenu(tester);
+      expect(game.paused, isTrue);
+
+      controller.startNewGame();
+      expect(game.paused, isFalse);
+      controller.pause();
+      expect(game.paused, isTrue);
+      controller.resume();
+      expect(game.paused, isFalse);
+      loseLevel(controller);
+      expect(game.paused, isTrue);
+    });
+
+    testWidgets('the level behind the menu is drawn all the same', (
+      tester,
+    ) async {
+      await openOnMenu(tester);
+      final canvas = canvasOf(tester);
+      final colours = await tester.runAsync(() async {
+        final image = await (canvas.debugLayer! as OffsetLayer).toImage(
+          canvas.paintBounds,
+        );
+        final bytes = await image.toByteData();
+        image.dispose();
+        return bytes!.buffer.asUint32List().toSet();
+      });
+      expect(colours!.length, greaterThan(10));
+    });
+
+    testWidgets('a still screen is drawn again only when something changes', (
+      tester,
+    ) async {
+      await openOnMenu(tester);
+      final canvas = canvasOf(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(canvas.debugNeedsPaint, isFalse);
+
+      controller
+        ..open(GameScreen.settings)
+        ..updateSettings(const GameSettings(fieldOfView: 90));
+      expect(canvas.debugNeedsPaint, isTrue);
+    });
   });
 
   testWidgets('a controller from outside is left for its owner', (
