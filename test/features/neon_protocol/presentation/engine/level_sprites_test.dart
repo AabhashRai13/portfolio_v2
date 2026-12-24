@@ -209,6 +209,21 @@ void main() {
     expect(followed().single.height, closeTo(height, 1e-9));
   });
 
+  testWidgets('powder from an extinguisher billows where it was let off', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    int puffs() => inSight()
+        .where((sprite) => sprite.frame == art.item(ItemSprite.puff))
+        .length;
+    expect(puffs(), 0);
+    world.haze.burst(ahead(3));
+    world.haze.update(1);
+    expect(puffs(), greaterThan(4));
+    world.haze.update(60);
+    expect(puffs(), 0);
+  });
+
   testWidgets('a ball in flight leaves its shadow on the ground', (
     tester,
   ) async {

@@ -6,8 +6,10 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.d
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
@@ -517,6 +519,137 @@ void main() {
       run(world, seconds: 1.5);
       expect(world.hunters.first.isStunned, isTrue);
       expect(other.isAlert, isTrue);
+    });
+  });
+
+  group('the fire alarm', () {
+    const corridor = [
+      '#A############',
+      '#P,,,,,,,,,,3#',
+      '##############',
+    ];
+
+    GameWorld facingTheAlarm() => GameWorld(levelOf(corridor))
+      ..player.angle = -math.pi / 2
+      ..hunters.single.facing = 0;
+
+    test('is offered to a player who faces it, once', () {
+      final world = facingTheAlarm();
+      expect(world.availableInteraction, Interaction.soundAlarm);
+      run(world, intent: interacting());
+      expect(world.availableInteraction, isNull);
+      expect(world.grid.tileAt(1, 0), TileType.soundedFireAlarm);
+    });
+
+    test('rings, turns the sprinklers on and brings everybody over', () {
+      final world = facingTheAlarm();
+      final hunter = world.hunters.single;
+      expect(world.haze.sprinklersAreOn, isFalse);
+      final events = run(world, intent: interacting());
+      expect(events, contains(GameEventType.alarmRang));
+      expect(world.haze.sprinklersAreOn, isTrue);
+      expect(hunter.isAlert, isTrue);
+      expect(hunter.route.leadsTo(1, 1), isTrue);
+      expect(world.message?.words, contains('Fire drill'));
+    });
+
+    test('goes on ringing until the water stops', () {
+      final world = facingTheAlarm()..hunters.clear();
+      final rings = run(world, intent: interacting())
+        ..addAll(run(world, seconds: Haze.sprinklerSeconds + 3));
+      expect(world.haze.sprinklersAreOn, isFalse);
+      expect(
+        rings.where((event) => event == GameEventType.alarmRang).length,
+        inInclusiveRange(10, 14),
+      );
+    });
+
+    test('has the water in the eyes of whoever is indoors', () {
+      bool seesAcrossTheCorridor({required bool inTheWet}) {
+        final world = GameWorld(levelOf(corridor))
+          ..hunters.single.facing = math.pi;
+        if (inTheWet) world.haze.startSprinklers();
+        run(world);
+        return world.hunters.single.seesPlayer;
+      }
+
+      expect(seesAcrossTheCorridor(inTheWet: false), isFalse);
+      final near = GameWorld(levelOf(corridor))
+        ..hunters.single.facing = math.pi
+        ..player.position = Vector2(7.5, 1.5);
+      run(near);
+      expect(near.hunters.single.seesPlayer, isTrue);
+      near.haze.startSprinklers();
+      run(near);
+      expect(near.hunters.single.seesPlayer, isFalse);
+      expect(seesAcrossTheCorridor(inTheWet: true), isFalse);
+    });
+
+    test('drowns half the noise of running under it', () {
+      bool isHeardRunning({required bool inTheWet}) {
+        final world = GameWorld(levelOf(corridor))..player.angle = 0;
+        world.hunters.single
+          ..position = Vector2(6, 1.5)
+          ..facing = 0;
+        if (inTheWet) world.haze.startSprinklers();
+        run(
+          world,
+          intent: PlayerIntent()
+            ..forward = 1
+            ..run = true,
+        );
+        return world.hunters.single.isAlert;
+      }
+
+      expect(isHeardRunning(inTheWet: false), isTrue);
+      expect(isHeardRunning(inTheWet: true), isFalse);
+    });
+  });
+
+  group('a fire extinguisher', () {
+    const corridor = [
+      '#E############',
+      '#P,,,,,,,,,,4#',
+      '##############',
+    ];
+
+    GameWorld afterLettingItOff() {
+      final world = GameWorld(levelOf(corridor))..player.angle = -math.pi / 2;
+      expect(world.availableInteraction, Interaction.useExtinguisher);
+      final events = run(world, intent: interacting());
+      expect(events, contains(GameEventType.extinguisherBurst));
+      return world;
+    }
+
+    test('is let off once, and leaves its bracket', () {
+      final world = afterLettingItOff();
+      expect(world.availableInteraction, isNull);
+      expect(world.grid.tileAt(1, 0), TileType.emptyBracket);
+    });
+
+    test('hides the player in a cloud until the powder settles', () {
+      final world = afterLettingItOff();
+      final hunter = world.hunters.single;
+      expect(world.haze.clouds, hasLength(1));
+      run(world, seconds: 2);
+      expect(hunter.seesPlayer, isFalse);
+      hunter
+        ..enter(HunterState.waiting)
+        ..facing = math.pi
+        ..restSeconds = 60;
+      run(world, seconds: PowderCloud.seconds);
+      expect(world.haze.clouds, isEmpty);
+      expect(hunter.seesPlayer, isTrue);
+    });
+
+    test('blinds a hunter who is right upon the player', () {
+      final world = GameWorld(levelOf(corridor))..player.angle = -math.pi / 2;
+      final hunter = world.hunters.single
+        ..position = Vector2(2.4, 1.5)
+        ..facing = 0;
+      run(world, intent: interacting());
+      expect(hunter.isStunned, isTrue);
+      expect(world.status, WorldStatus.running);
     });
   });
 

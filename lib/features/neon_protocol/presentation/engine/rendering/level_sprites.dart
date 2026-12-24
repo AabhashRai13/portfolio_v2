@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
@@ -51,6 +52,13 @@ class LevelSprites {
   static const double _starsSize = 0.3;
   static const double _slump = 0.9;
 
+  static const int _puffsInACloud = 9;
+  static const double _puffSize = 0.95;
+  static const double _nearestPuff = 1.6;
+  static const double _secondsToBillow = 0.35;
+  static const double _secondsToThin = 1.5;
+  static const double _goldenAngle = 2.4;
+
   /// A frame leaves room above the head of all but the tallest hunter.
   static const double _hunterFrameHeight = 0.84;
   static final double _hunterFrameWidth =
@@ -83,6 +91,9 @@ class LevelSprites {
     }
     for (final ball in world.balls) {
       _addThrownBall(ball);
+    }
+    for (final cloud in world.haze.clouds) {
+      _addCloud(cloud, time);
     }
     _props.forEach(_addProp);
     _addExit(isOpen: world.isExitOpen);
@@ -270,6 +281,31 @@ class LevelSprites {
       height: _ballSize,
       foot: height,
     );
+  }
+
+  /// Billows out fast, churns, and thins away at the end. The puffs nearest
+  /// the eye are left out, or the player would see nothing but white.
+  void _addCloud(PowderCloud cloud, double time) {
+    final swollen = math.min(1, cloud.age / _secondsToBillow);
+    final left = (PowderCloud.seconds - cloud.age) / _secondsToThin;
+    final size = _puffSize * swollen * math.min(1, left);
+    for (var puff = 0; puff < _puffsInACloud; puff++) {
+      final turn = puff * _goldenAngle + math.sin(time * 0.7 + puff) * 0.3;
+      final reach = PowderCloud.radius * 0.75 * swollen * (puff % 3) / 2;
+      final x = cloud.centre.x + math.cos(turn) * reach;
+      final y = cloud.centre.y + math.sin(turn) * reach;
+      if (_camera.depthOf(x, y) < _nearestPuff) continue;
+      _addStanding(
+        _items[ItemSprite.puff.index],
+        x,
+        y,
+        width: size,
+        height: size,
+        foot: (puff % 4) * 0.12 + 0.03 * math.sin(time * 2 + puff),
+        isMirrored: puff.isOdd,
+        isLit: true,
+      );
+    }
   }
 
   void _addProp(PlacedProp prop) {

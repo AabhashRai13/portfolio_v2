@@ -15,6 +15,8 @@ enum GameEventType {
   whistleBlown,
   shouted,
   chaseBegan,
+  alarmRang,
+  extinguisherBurst,
   caught,
 }
 

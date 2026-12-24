@@ -438,6 +438,34 @@ void main() {
       }
     });
 
+    testWidgets('offers the fire points by what they do', (tester) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      for (final (interaction, offer) in const [
+        (Interaction.soundAlarm, 'Set off the alarm'),
+        (Interaction.useExtinguisher, 'Let off the extinguisher'),
+      ]) {
+        hud.value = HudState(
+          objective: 'Reach the back door',
+          noise: Noise.still,
+          isHiding: false,
+          balls: 0,
+          interaction: interaction,
+        );
+        await tester.pump();
+        expect(find.text(offer), findsOneWidget);
+      }
+    });
+
     testWidgets('rebuilds only what has changed', (tester) async {
       await show(tester);
       await choose(tester, 'Play');

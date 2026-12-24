@@ -9,9 +9,15 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dar
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:vector_math/vector_math.dart';
 
-enum Interaction { openDoor, hide, leaveHiding }
+enum Interaction {
+  openDoor,
+  hide,
+  leaveHiding,
+  soundAlarm,
+  useExtinguisher,
+}
 
-/// The doors and hiding places that the player can use.
+/// The doors, hiding places and fire points that the player can use.
 class Fixtures {
   Fixtures(this._grid);
 
@@ -33,9 +39,13 @@ class Fixtures {
       movingDoorsAreShut: true,
     );
     if (!reachesFixture) return null;
-    if (_faced.tile.isHidingPlace) return Interaction.hide;
-    final isShutDoor = _faced.tile == TileType.door && !_facedDoor.isOpening;
-    return isShutDoor ? Interaction.openDoor : null;
+    return switch (_faced.tile) {
+      TileType(isHidingPlace: true) => Interaction.hide,
+      TileType.fireAlarm => Interaction.soundAlarm,
+      TileType.fireExtinguisher => Interaction.useExtinguisher,
+      TileType.door when !_facedDoor.isOpening => Interaction.openDoor,
+      _ => null,
+    };
   }
 
   /// The middle of the door or hiding place that was last looked at.
@@ -54,6 +64,10 @@ class Fixtures {
         );
       case Interaction.leaveHiding:
         player.leaveHiding();
+      case Interaction.soundAlarm:
+        _replaceFaced(TileType.soundedFireAlarm);
+      case Interaction.useExtinguisher:
+        _replaceFaced(TileType.emptyBracket);
       case null:
         break;
     }
@@ -73,6 +87,9 @@ class Fixtures {
     }
     return opened;
   }
+
+  void _replaceFaced(TileType tile) =>
+      _grid.replace(_faced.cellX, _faced.cellY, tile);
 
   Door get _facedDoor => _grid.doorAt(_faced.cellX, _faced.cellY)!;
 

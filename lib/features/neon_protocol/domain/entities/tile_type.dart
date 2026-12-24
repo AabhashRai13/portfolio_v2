@@ -13,6 +13,12 @@ enum TileType {
   locker,
   playhouse,
   plinth,
+  vendingMachine,
+  waterFountain,
+  fireAlarm,
+  soundedFireAlarm,
+  fireExtinguisher,
+  emptyBracket,
   door,
   exit;
 

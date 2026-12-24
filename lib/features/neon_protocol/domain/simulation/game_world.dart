@@ -9,6 +9,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.da
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/checkpoint.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
@@ -66,6 +67,11 @@ class GameWorld {
   static const double _secondsOnAir = 8;
   static const double _secondsOfARemark = 3;
 
+  /// Heard all over the school.
+  static const double _alarmLoudness = 60;
+  static const double _secondsBetweenRings = 1.6;
+  static const double _extinguisherLoudness = 5;
+
   /// A little more than his body, so that a near miss still counts.
   static const double _ballReach = Hunter.radius + 0.1;
 
@@ -79,6 +85,7 @@ class GameWorld {
 
   /// Where the player is watched from while he is not hiding.
   final ShoulderEye eye = ShoulderEye();
+  final Haze haze = Haze();
   double elapsed = 0;
   int timesCaught = 0;
   WorldStatus status = WorldStatus.running;
@@ -91,7 +98,9 @@ class GameWorld {
 
   final math.Random _random;
   late final Fixtures _fixtures = Fixtures(grid);
-  late final HunterBrain _brain = HunterBrain(grid, _random);
+  late final HunterBrain _brain = HunterBrain(grid, _random, haze);
+  Vector2? _ringingAlarm;
+  double _nextRing = 0;
   final List<Noise> _noises = [];
 
   /// Made while the hunters were listening, so heard on the next step.
@@ -161,10 +170,12 @@ class GameWorld {
       ..clear()
       ..addAll(_calls);
     _calls.clear();
+    haze.update(time);
     _movePlayer(intent, time);
     eye.follow(player, grid, time);
     if (intent.throwBall) _throwBall();
     if (intent.interact) _interact();
+    _ringAlarm();
     _updateBalls(time);
     _updateDoors(time);
     _updateHunters(time);
@@ -175,8 +186,12 @@ class GameWorld {
 
   void _movePlayer(PlayerIntent intent, double dt) {
     player.move(intent, grid, dt);
-    _makeNoise(player.position, player.loudness);
+    final muffling = haze.loudnessShare(underRoof: _isUnderRoof(player));
+    _makeNoise(player.position, player.loudness * muffling);
   }
+
+  bool _isUnderRoof(Player player) =>
+      grid.isRoofed(player.position.x.floor(), player.position.y.floor());
 
   void _throwBall() {
     if (player.balls == 0 || player.isHiding) return;
@@ -210,9 +225,50 @@ class GameWorld {
         if (player.pace != Pace.creep) {
           _makeNoise(_fixtures.facedCentre, _doorLoudness);
         }
+      case Interaction.soundAlarm:
+        _soundAlarm();
+      case Interaction.useExtinguisher:
+        _burstExtinguisher();
       case null:
         break;
     }
+  }
+
+  /// Brings everybody to where the player stood, and the water down on all
+  /// of them.
+  void _soundAlarm() {
+    haze.startSprinklers();
+    _ringingAlarm = _fixtures.facedCentre;
+    _nextRing = elapsed;
+    _makeNoise(player.position.clone(), _alarmLoudness);
+    _say(
+      const Message('Rice', 'Fire drill. Everybody out.'),
+      seconds: _secondsOfARemark,
+    );
+  }
+
+  void _ringAlarm() {
+    final alarm = _ringingAlarm;
+    if (alarm == null || elapsed < _nextRing) return;
+    if (!haze.sprinklersAreOn) {
+      _ringingAlarm = null;
+      return;
+    }
+    _nextRing = elapsed + _secondsBetweenRings;
+    _emit(GameEventType.alarmRang, alarm);
+  }
+
+  /// Hides the player where he stands, and blinds whoever is upon him.
+  void _burstExtinguisher() {
+    haze.burst(player.position);
+    for (final hunter in hunters) {
+      final isInTheBurst =
+          hunter.position.distanceTo(player.position) < PowderCloud.radius &&
+          hasLineOfSight(grid, player.position, hunter.position);
+      if (isInTheBurst && !hunter.isStunned) _brain.stun(hunter);
+    }
+    _makeNoise(player.position.clone(), _extinguisherLoudness);
+    _emit(GameEventType.extinguisherBurst, player.position);
   }
 
   void _updateBalls(double dt) {

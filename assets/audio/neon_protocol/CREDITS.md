@@ -3,7 +3,8 @@
 Every sound here is a recording released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), which asks for
 no credit. Thanks all the same to the people who made them.
-`tool/fetch_game_audio.sh` downloads and cuts them.
+`tool/fetch_game_audio.sh` downloads and cuts them. The alarm bell and the
+spray are not recordings: the same script makes them out of tones and noise.
 
 | File | Recording | By | From |
 | --- | --- | --- | --- |
@@ -20,3 +21,5 @@ no credit. Thanks all the same to the people who made them.
 | `caught.wav` | failure | Leszek_Szary | [Freesound 173958](https://freesound.org/s/173958/) |
 | `escaped.wav` | SFX-Success? | HenryRichard | [Freesound 448275](https://freesound.org/s/448275/) |
 | `ambience.wav` | Birds 3 (city park) | giddster | [Freesound 387964](https://freesound.org/s/387964/) |
+| `alarm_bell.wav` | Two tones that flutter | the script | [FFmpeg's filters](https://ffmpeg.org/ffmpeg-filters.html) |
+| `spray.wav` | White noise that dies away | the script | [FFmpeg's filters](https://ffmpeg.org/ffmpeg-filters.html) |

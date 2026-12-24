@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/data/levels/campaign.dart';
 import 'package:my_portfolio/features/neon_protocol/data/levels/school.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
@@ -115,6 +116,65 @@ void main() {
           inInclusiveRange(2, 14),
           reason: hunter.profile.fullName,
         );
+      }
+    });
+  });
+
+  group('the main corridor', () {
+    final grid = GameWorld(school).grid;
+    final corridor = school.areas.singleWhere(
+      (area) => area.name == 'Main corridor',
+    );
+
+    Iterable<TileType> standingInIt() sync* {
+      for (var y = corridor.top + 1; y < corridor.bottom; y++) {
+        for (var x = corridor.left + 1; x < corridor.right; x++) {
+          if (grid.tileAt(x, y).isWall) yield grid.tileAt(x, y);
+        }
+      }
+    }
+
+    test('is four cells wide, with things in it to wait behind', () {
+      expect(corridor.bottom - corridor.top - 1, 4);
+      expect(
+        standingInIt(),
+        containsAll([
+          TileType.vendingMachine,
+          TileType.waterFountain,
+          TileType.plinth,
+          TileType.brickWall,
+        ]),
+      );
+    });
+
+    test('leaves a way past everything that stands in it', () {
+      for (var y = corridor.top + 1; y < corridor.bottom; y++) {
+        for (var x = corridor.left + 1; x < corridor.right; x++) {
+          if (!grid.tileAt(x, y).isWall) continue;
+          expect(grid.blocks(x, corridor.top + 1), isFalse, reason: '$x, $y');
+          expect(grid.blocks(x, corridor.bottom - 1), isFalse);
+        }
+      }
+    });
+
+    test('has alarms and extinguishers that only the corridor sees', () {
+      final firePoints = _cellsOf(grid).where(
+        (cell) =>
+            grid.tileAt(cell.$1, cell.$2) == TileType.fireAlarm ||
+            grid.tileAt(cell.$1, cell.$2) == TileType.fireExtinguisher,
+      );
+      expect(firePoints, hasLength(4));
+      for (final (x, y) in firePoints) {
+        for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+          final (besideX, besideY) = (x + dx, y + dy);
+          final isInside = besideX >= 0 && besideY >= 0;
+          if (!isInside || grid.blocks(besideX, besideY)) continue;
+          expect(
+            school.areaAt(besideX, besideY)?.kind,
+            AreaKind.hallway,
+            reason: 'beside $x, $y',
+          );
+        }
       }
     });
   });

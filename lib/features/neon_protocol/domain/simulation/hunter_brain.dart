@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/collision.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -11,7 +12,7 @@ typedef Noise = ({Vector2 position, double loudness});
 
 /// Moves the hunters around the school and decides what they notice.
 class HunterBrain {
-  HunterBrain(this._grid, this._random);
+  HunterBrain(this._grid, this._random, this._haze);
 
   static const double _touchRange = 0.6;
 
@@ -29,6 +30,7 @@ class HunterBrain {
 
   final LevelGrid _grid;
   final math.Random _random;
+  final Haze _haze;
 
   /// Whether he sees the player and has made up his mind to come over.
   static bool hasSpottedPlayer(Hunter hunter) =>
@@ -96,12 +98,22 @@ class HunterBrain {
 
   bool _canSee(Hunter hunter, Player player, Vector2 toPlayer) {
     final distance = toPlayer.length;
-    if (distance > hunter.profile.sightRange) return false;
+    if (distance > _sightRangeOf(hunter)) return false;
     final ahead = Vector2(math.cos(hunter.facing), math.sin(hunter.facing));
     final cosHalfSightCone = math.cos(hunter.profile.sightHalfAngle);
     return ahead.dot(toPlayer) >= distance * cosHalfSightCone &&
-        hasLineOfSight(_grid, hunter.position, player.position);
+        hasLineOfSight(_grid, hunter.position, player.position) &&
+        !_haze.hides(hunter.position, player.position);
   }
+
+  double _sightRangeOf(Hunter hunter) =>
+      hunter.profile.sightRange *
+      _haze.sightShare(
+        underRoof: _grid.isRoofed(
+          hunter.position.x.floor(),
+          hunter.position.y.floor(),
+        ),
+      );
 
   void _listen(Hunter hunter, List<Noise> noises) {
     final latest = noises.where((noise) => _reaches(noise, hunter)).lastOrNull;

@@ -514,3 +514,104 @@ void paintDrainpipe(PixelPainter pixels) {
     ..box(40, 58, 9, 6, SchoolColors.plastic)
     ..box(38, 62, 13, 2, SchoolColors.stoneShade);
 }
+
+/// Stands in the corridor, wide enough to wait behind.
+void paintVendingMachine(PixelPainter pixels) {
+  pixels
+    ..box(0, 0, 64, 64, SchoolColors.posterNavy)
+    ..box(0, 0, 3, 64, SchoolColors.white.withValues(alpha: 0.12))
+    ..box(60, 0, 4, 64, SchoolColors.shadow.withValues(alpha: 0.35))
+    ..box(0, 0, 64, 8, SchoolColors.playRed)
+    ..box(0, 7, 64, 1, SchoolColors.playRedShade)
+    ..centredText(32, 2, 'SNACKS', SchoolColors.paper)
+    ..box(4, 11, 39, 37, SchoolColors.metalDark)
+    ..box(5, 12, 37, 35, SchoolColors.ink);
+  _paintSnackShelves(pixels);
+  pixels
+    ..box(5, 12, 37, 35, SchoolColors.glassReflection.withValues(alpha: 0.12))
+    ..line(
+      const Offset(9, 46),
+      const Offset(22, 13),
+      3,
+      SchoolColors.white.withValues(alpha: 0.1),
+    )
+    ..box(46, 11, 14, 24, SchoolColors.metalDark)
+    ..box(48, 13, 10, 5, SchoolColors.screenGreen)
+    ..box(55, 30, 3, 1, SchoolColors.ink)
+    ..box(4, 51, 39, 9, SchoolColors.metalDark)
+    ..box(6, 53, 35, 5, SchoolColors.ink)
+    ..box(0, 62, 64, 2, SchoolColors.shadow);
+  for (var button = 0; button < 6; button++) {
+    pixels.box(
+      48.0 + button % 2 * 6,
+      20.0 + button ~/ 2 * 3,
+      4,
+      2,
+      SchoolColors.metalLight,
+    );
+  }
+}
+
+void _paintSnackShelves(PixelPainter pixels) {
+  const wrappers = [
+    SchoolColors.playYellow,
+    SchoolColors.playRed,
+    SchoolColors.leafLight,
+    SchoolColors.playBlue,
+    SchoolColors.posterAmber,
+    SchoolColors.paper,
+  ];
+  for (var shelf = 0; shelf < 4; shelf++) {
+    final y = 14.0 + shelf * 8.5;
+    for (var slot = 0; slot < 6; slot++) {
+      final wrapper = wrappers[(shelf * 5 + slot * 2) % wrappers.length];
+      pixels
+        ..box(7.0 + slot * 6, y, 4, 6, wrapper)
+        ..box(
+          7.0 + slot * 6,
+          y,
+          4,
+          1,
+          SchoolColors.white.withValues(alpha: 0.4),
+        );
+    }
+    pixels.box(5, y + 6, 37, 1, SchoolColors.metal);
+  }
+}
+
+/// A tiled block with a basin on each side, and the tap left running.
+void paintWaterFountain(PixelPainter pixels) {
+  pixels.box(0, 0, 64, 64, SchoolColors.enamel);
+  for (var line = 0.0; line < 64; line += 8) {
+    pixels
+      ..box(line, 0, 1, 64, SchoolColors.enamelGap.withValues(alpha: 0.5))
+      ..box(0, line, 64, 1, SchoolColors.enamelGap.withValues(alpha: 0.5));
+  }
+  pixels
+    ..box(60, 0, 4, 64, SchoolColors.shadow.withValues(alpha: 0.2))
+    ..box(18, 5, 28, 9, SchoolColors.playBlue)
+    ..box(18, 5, 28, 1, SchoolColors.white.withValues(alpha: 0.35))
+    ..centredText(32, 7, 'WATER', SchoolColors.paper)
+    ..box(14, 40, 38, 24, SchoolColors.shadow.withValues(alpha: 0.2))
+    ..box(16, 38, 32, 26, SchoolColors.metal)
+    ..box(16, 38, 3, 26, SchoolColors.metalLight)
+    ..box(44, 38, 4, 26, SchoolColors.metalDark)
+    ..box(10, 30, 44, 8, SchoolColors.metalLight)
+    ..box(10, 36, 44, 2, SchoolColors.metalDark)
+    ..oval(15, 31, 34, 5, SchoolColors.metalDark)
+    ..oval(18, 32, 28, 3, SchoolColors.playBlue.withValues(alpha: 0.6))
+    ..box(44, 24, 4, 7, SchoolColors.metalDark)
+    ..box(41, 23, 6, 2, SchoolColors.metalDark)
+    ..disc(27, 46, 3, SchoolColors.metalDark)
+    ..disc(27, 46, 2, SchoolColors.metalLight);
+  for (final (x, y) in const [
+    (39.0, 23.0),
+    (36.0, 22.0),
+    (33.0, 23.0),
+    (31.0, 25.0),
+    (29.0, 28.0),
+    (28.0, 31.0),
+  ]) {
+    pixels.box(x, y, 2, 2, SchoolColors.glassFromInside);
+  }
+}

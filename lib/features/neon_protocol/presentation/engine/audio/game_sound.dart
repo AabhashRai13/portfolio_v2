@@ -1,6 +1,6 @@
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 
-/// Recordings in `assets/audio/neon_protocol/`, credited there.
+/// The sounds in `assets/audio/neon_protocol/`, credited there.
 enum GameSound {
   footstep('footstep.wav'),
   ballThrow('ball_throw.wav'),
@@ -12,6 +12,8 @@ enum GameSound {
   hide('hide.wav'),
   whistle('whistle.wav'),
   shout('shout.wav'),
+  alarmBell('alarm_bell.wav'),
+  spray('spray.wav'),
   caught('caught.wav'),
   escaped('escaped.wav'),
   ambience('ambience.wav');
@@ -34,6 +36,8 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.hidden || GameEventType.leftHiding => GameSound.hide,
   GameEventType.whistleBlown => GameSound.whistle,
   GameEventType.shouted || GameEventType.chaseBegan => GameSound.shout,
+  GameEventType.alarmRang => GameSound.alarmBell,
+  GameEventType.extinguisherBurst => GameSound.spray,
   GameEventType.exitOpened ||
   GameEventType.suspicionRaised ||
   GameEventType.caught => null,

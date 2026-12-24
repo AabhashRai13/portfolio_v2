@@ -650,5 +650,7 @@ class _Prompt extends StatelessWidget {
     Interaction.openDoor => 'Open door',
     Interaction.hide => 'Hide',
     Interaction.leaveHiding => 'Come out',
+    Interaction.soundAlarm => 'Set off the alarm',
+    Interaction.useExtinguisher => 'Let off the extinguisher',
   };
 }

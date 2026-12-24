@@ -95,6 +95,37 @@ void main() {
       decor: decor,
     );
 
+    test('with a fire point shows whether it has been used', () {
+      expect(
+        {
+          for (final tile in const [
+            TileType.fireAlarm,
+            TileType.soundedFireAlarm,
+            TileType.fireExtinguisher,
+            TileType.emptyBracket,
+          ])
+            textureOf(tile, facing: AreaKind.hallway),
+        },
+        {
+          WallTexture.fireAlarm,
+          WallTexture.soundedFireAlarm,
+          WallTexture.fireExtinguisher,
+          WallTexture.emptyBracket,
+        },
+      );
+    });
+
+    test('that stands in a corridor to be waited behind has its own look', () {
+      expect(
+        textureOf(TileType.vendingMachine, facing: AreaKind.hallway),
+        WallTexture.vendingMachine,
+      );
+      expect(
+        textureOf(TileType.waterFountain, facing: AreaKind.hallway),
+        WallTexture.waterFountain,
+      );
+    });
+
     test('that looks onto a corridor is painted as corridors are', () {
       expect(
         textureOf(TileType.paintedWall, facing: AreaKind.hallway),

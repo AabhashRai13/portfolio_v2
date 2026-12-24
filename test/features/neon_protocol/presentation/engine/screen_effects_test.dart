@@ -46,4 +46,26 @@ void main() {
     expect(slight, greaterThan(0));
     expect(await edgeAt(0.9), greaterThan(slight));
   });
+
+  testWidgets('water comes down only under a roof with the sprinklers on', (
+    tester,
+  ) async {
+    Future<int> litPixels(String floor, {required bool sprinklersOn}) async {
+      final world = GameWorld(levelOf(['#####', '#P$floor$floor#', '#####']));
+      if (sprinklersOn) world.haze.startSprinklers();
+      final pixels = await view(tester, world);
+      var lit = 0;
+      for (var y = 0; y < 400; y += 2) {
+        for (var x = 0; x < 400; x += 2) {
+          final isOffTheAim = (x - 200).abs() > 12 || (y - 200).abs() > 12;
+          if (isOffTheAim && pixels.alphaAt(x, y) > 0) lit++;
+        }
+      }
+      return lit;
+    }
+
+    expect(await litPixels(',', sprinklersOn: false), 0);
+    expect(await litPixels('.', sprinklersOn: true), 0);
+    expect(await litPixels(',', sprinklersOn: true), greaterThan(50));
+  });
 }

@@ -24,6 +24,7 @@ enum ItemSprite {
   stars(_paintStars),
   burst(_paintBurst),
   swoosh(_paintSwoosh),
+  puff(_paintPuff, isOutlined: false),
   shadow(_paintShadow, isOutlined: false),
   glow(_paintGlow, isOutlined: false);
 
@@ -105,6 +106,16 @@ void _paintSwoosh(SpriteBrush brush) {
       on(0.3 + step * 0.3, 21 - 6 * math.sin(step * math.pi / 8)),
   ], SchoolColors.paintWhite);
 }
+
+/// One billow of the powder out of a fire extinguisher.
+void _paintPuff(SpriteBrush brush) => brush
+  ..disc(const (24, 27), 19, SchoolColors.enamelShade)
+  ..disc(const (15, 30), 12, SchoolColors.enamelShade)
+  ..disc(const (34, 31), 12, SchoolColors.enamelShade)
+  ..disc(const (23, 24), 18, SchoolColors.enamelLight)
+  ..disc(const (14, 27), 11, SchoolColors.enamelLight)
+  ..disc(const (33, 27), 11, SchoolColors.enamelLight)
+  ..disc(const (20, 19), 8, SchoolColors.white);
 
 void _paintRadio(SpriteBrush brush) {
   brush

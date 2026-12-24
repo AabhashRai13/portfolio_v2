@@ -47,6 +47,10 @@ const Map<String, TileType> _tileLegend = {
   'L': TileType.locker,
   'T': TileType.playhouse,
   'O': TileType.plinth,
+  'V': TileType.vendingMachine,
+  'N': TileType.waterFountain,
+  'A': TileType.fireAlarm,
+  'E': TileType.fireExtinguisher,
   'D': TileType.door,
   'X': TileType.exit,
 };
@@ -153,6 +157,12 @@ class LevelGrid {
 
   TileType tileAt(int x, int y) =>
       _contains(x, y) ? _tiles[y * width + x] : TileType.brickWall;
+
+  /// For what is used up: one kind of wall becomes another.
+  void replace(int x, int y, TileType tile) {
+    assert(tileAt(x, y).isWall && tile.isWall, 'Only walls change their look');
+    _tiles[y * width + x] = tile;
+  }
 
   /// Whether there is a ceiling here instead of the sky.
   bool isRoofed(int x, int y) => _contains(x, y) && _roofed[y * width + x];

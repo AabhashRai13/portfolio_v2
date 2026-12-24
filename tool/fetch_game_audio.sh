@@ -35,6 +35,23 @@ deepen() {
   write "$1" "$work/deepened.wav" "$5"
 }
 
+# Sounds that nobody recorded. A bell is two high notes that flutter, and a
+# fire extinguisher is hiss that dies away: name, peak in dB
+ring() {
+  ffmpeg -v error -y -f lavfi -i "sine=f=2100:d=1.2" \
+    -f lavfi -i "sine=f=2650:d=1.2" -filter_complex \
+    "[0][1]amix=2,tremolo=f=28:d=0.9,afade=t=in:d=0.004,afade=t=out:st=1:d=0.2" \
+    -ac 1 -ar 22050 "$work/ring.wav"
+  write "$1" "$work/ring.wav" "$2"
+}
+
+hiss() {
+  ffmpeg -v error -y -f lavfi -i "anoisesrc=color=white:d=1:seed=7" \
+    -af "highpass=f=2500,afade=t=in:d=0.03,afade=t=out:st=0.4:d=0.6" \
+    -ac 1 -ar 22050 "$work/hiss.wav"
+  write "$1" "$work/hiss.wav" "$2"
+}
+
 # Brings the loudest moment of a sound to the given peak.
 write() {
   loudest=$(ffmpeg -v info -i "$2" -af volumedetect -f null - 2>&1 |
@@ -81,6 +98,8 @@ trim shout shout/shout.mp3 0.9 -4
 trim caught caught/caught.mp3 2.0 -4
 trim escaped escaped/escaped.mp3 2.5 -5
 loop ambience birds/birds.mp3 4 -12
+ring alarm_bell -7
+hiss spray -9
 
 # Only a whole new set takes the place of the old one.
 rm -f "$out"/*.wav

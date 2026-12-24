@@ -1,11 +1,17 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 
-/// Shows how close the hunters are to recognising the player, and from where.
+/// Shows how close the hunters are to recognising the player, and from where,
+/// and the water coming down while the sprinklers are on over his head.
 class ScreenEffects {
+  static const int _drops = 90;
+  static const double _dropLength = 0.05;
+  static const double _fallsPerSecond = 1.6;
+
   static const double _arcRadius = 92;
   static const double _narrowestArc = 0.25;
   static const double _widestArc = 1.1;
@@ -15,10 +21,15 @@ class ScreenEffects {
   final Paint _aimEdgePaint = Paint()
     ..color = GamePalette.ink.withValues(alpha: 0.6);
   final Paint _edgePaint = Paint();
+  final Paint _waterPaint = Paint()
+    ..color = GamePalette.chalk.withValues(alpha: 0.4)
+    ..strokeWidth = 1.5;
+  final Float32List _water = Float32List(_drops * 4);
   Gradient? _edge;
   Size? _edgeSize;
 
   void render(Canvas canvas, Size size, GameWorld world) {
+    if (_isUnderSprinklers(world)) _drawWater(canvas, size, world.elapsed);
     _drawEdge(canvas, size, world.danger);
     canvas
       ..save()
@@ -38,6 +49,27 @@ class ScreenEffects {
     _edge?.dispose();
     _edge = null;
     _edgeSize = null;
+  }
+
+  static bool _isUnderSprinklers(GameWorld world) {
+    final at = world.player.position;
+    return world.haze.sprinklersAreOn &&
+        world.grid.isRoofed(at.x.floor(), at.y.floor());
+  }
+
+  /// Each drop keeps to its own column and falls at its own speed.
+  void _drawWater(Canvas canvas, Size size, double time) {
+    for (var drop = 0; drop < _drops; drop++) {
+      final x = (drop * 0.6180339887 % 1) * size.width;
+      final speed = _fallsPerSecond * (0.7 + 0.6 * (drop * 0.3819 % 1));
+      final y = ((drop * 0.7548 + time * speed) % 1) * size.height;
+      _water
+        ..[drop * 4] = x
+        ..[drop * 4 + 1] = y
+        ..[drop * 4 + 2] = x
+        ..[drop * 4 + 3] = y + _dropLength * size.height;
+    }
+    canvas.drawRawPoints(PointMode.lines, _water, _waterPaint);
   }
 
   void _drawArc(Canvas canvas, double bearing, double suspicion) {
