@@ -38,7 +38,8 @@ class HunterBrain {
   }) {
     hunter.stateTime += dt;
     _look(hunter, player, dt);
-    if (!hunter.seesPlayer) _listen(hunter, noises);
+    final knowsWhereThePlayerIs = hunter.seesPlayer || hunter.sawPlayerHide;
+    if (!knowsWhereThePlayerIs) _listen(hunter, noises);
     _act(hunter, player, dt);
     _keepClearOf(others, hunter);
   }

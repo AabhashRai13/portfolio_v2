@@ -140,6 +140,9 @@ class GameWorld {
         }
         _emit(GameEventType.hidden, player.position);
       case Interaction.leaveHiding:
+        for (final hunter in hunters) {
+          hunter.sawPlayerHide = false;
+        }
         _emit(GameEventType.leftHiding, player.position);
       case Interaction.openDoor || null:
         break;

@@ -137,6 +137,46 @@ void main() {
     });
   });
 
+  group('a hunter who watched the player hide', () {
+    const lockerInTheHall = [
+      '##########L###',
+      '#4........P..#',
+      '##############',
+    ];
+
+    GameWorld hiddenAfterThrowingABall() {
+      final world = GameWorld(levelOf(lockerInTheHall));
+      world.player.balls = 1;
+      while (world.hunters.single.suspicion < 0.45) {
+        run(world);
+      }
+      world.player.angle = math.pi;
+      run(world, intent: PlayerIntent()..throwBall = true);
+      world.player.angle = -math.pi / 2;
+      run(world, intent: interacting());
+      expect(world.player.isHiding, isTrue);
+      return world;
+    }
+
+    test('catches him at the hiding place, not where a ball lands', () {
+      final world = hiddenAfterThrowingABall();
+      final entrance = Vector2(10.5, 1.5);
+      final events = run(world, seconds: 10);
+      expect(events, contains(GameEventType.ballBounced));
+      expect(world.status, WorldStatus.caught);
+      expect(
+        world.hunters.single.position.distanceTo(entrance),
+        lessThan(1),
+      );
+    });
+
+    test('hears again once the player has come out', () {
+      final world = hiddenAfterThrowingABall();
+      run(world, intent: interacting());
+      expect(world.hunters.single.sawPlayerHide, isFalse);
+    });
+  });
+
   group('the ball', () {
     test('is picked up, thrown, heard and left to pick up again', () {
       final world = GameWorld(
