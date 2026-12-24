@@ -173,6 +173,25 @@ void main() {
     }
   });
 
+  testWidgets('auto gives up detail when frames keep coming late', (
+    tester,
+  ) async {
+    Future<Uint8List> viewAfterLateFrames(GraphicsQuality quality) async {
+      final game = await openGame(tester);
+      game.controller
+        ..updateSettings(GameSettings(quality: quality))
+        ..startNewGame();
+      for (var i = 0; i < 100; i++) {
+        game.update(1 / 20);
+      }
+      return view(tester, game);
+    }
+
+    final auto = await viewAfterLateFrames(GraphicsQuality.auto);
+    expect(auto, isNot(await viewAfterLateFrames(GraphicsQuality.high)));
+    expect(auto, await viewAfterLateFrames(GraphicsQuality.medium));
+  });
+
   testWidgets('reduced motion, from the system or the settings, stills the '
       'head', (tester) async {
     Future<Uint8List> midStride(NeonProtocolGame game) async {

@@ -17,6 +17,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/auto_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hiding_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
@@ -48,6 +49,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final MinimapRenderer _minimap = MinimapRenderer();
   final ScreenEffects _effects = ScreenEffects();
   final HidingView _hidingView = HidingView();
+  final AutoDetail _autoDetail = AutoDetail();
   GameWorld? _world;
   _Renderers? _renderers;
   double _time = 0;
@@ -98,6 +100,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     // Flame also calls this while laying out, with no time passed. Listeners
     // could not rebuild then, so nothing may change.
     if (_isInterrupted || dt == 0) return;
+    if (_adaptsDetail) _autoDetail.frameTook(dt);
     _time += dt;
     input.beforeStep(dt);
     final wasPlaying = controller.screen == GameScreen.playing;
@@ -107,10 +110,13 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   bool get _isInterrupted => controller.screen != GameScreen.playing;
 
+  bool get _adaptsDetail => controller.settings.quality == GraphicsQuality.auto;
+
   RenderDetail get _detail => switch (controller.settings.quality) {
     GraphicsQuality.low => RenderDetail.low,
     GraphicsQuality.medium => RenderDetail.medium,
-    GraphicsQuality.high || GraphicsQuality.auto => RenderDetail.high,
+    GraphicsQuality.high => RenderDetail.high,
+    GraphicsQuality.auto => _autoDetail.detail,
   };
 
   void _enterWorld() {
