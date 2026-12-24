@@ -7,10 +7,12 @@ import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neo
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_load_status.dart';
 
 import '../../../helpers/site_test_harness.dart';
 import '../helpers/fake_sound_player.dart';
 import '../helpers/loaded_game.dart';
+import '../helpers/served_assets.dart';
 import '../helpers/test_levels.dart';
 import '../helpers/test_session.dart';
 
@@ -49,6 +51,42 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     expect(() => listenBriefly(controller), throwsFlutterError);
+  });
+
+  testWidgets('shows progress until its art is ready', (tester) async {
+    final controller = sessionOf([quickLevel]);
+    addTearDown(controller.dispose);
+    await show(tester, controller: controller);
+    expect(find.byType(GameLoadProgress), findsOneWidget);
+    expect(find.text('Play'), findsNothing);
+
+    await letGameLoad(tester);
+    expect(find.byType(GameLoadProgress), findsNothing);
+    expect(find.text('Play'), findsOneWidget);
+  });
+
+  testWidgets('art that cannot load offers a reload', (tester) async {
+    serveAssets(missing: (asset) => asset.endsWith('stub_front.png'));
+    final controller = sessionOf([quickLevel]);
+    addTearDown(controller.dispose);
+    await show(tester, controller: controller);
+    for (
+      var i = 0;
+      i < 200 && find.byType(GameLoadFailure).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(tester.takeException(), isFlutterError);
+    expect(find.text('The game could not load.'), findsOneWidget);
+    expect(find.text('Reload page'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a controller from outside is left for its owner', (
