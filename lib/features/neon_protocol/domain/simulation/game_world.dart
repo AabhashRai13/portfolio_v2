@@ -95,11 +95,7 @@ class GameWorld {
       hunters.fold(0, (most, hunter) => math.max(most, hunter.suspicion));
 
   Awareness get awareness {
-    final isSpotted = hunters.any(
-      (hunter) =>
-          hunter.seesPlayer && hunter.suspicion >= HunterBrain.curiosity,
-    );
-    if (isSpotted) return Awareness.spotted;
+    if (hunters.any(HunterBrain.hasSpottedPlayer)) return Awareness.spotted;
     final isSuspected = hunters.any(
       (hunter) => hunter.suspicion > 0 || hunter.isAlert,
     );
@@ -203,6 +199,7 @@ class GameWorld {
       );
       if (hunter.walked ~/ Hunter.stride > steps) _takeStep(hunter);
       if (hunter.isAlert && !wasAlert) _becomeAlert(hunter);
+      if (_wantsToCall(hunter)) _callTheOthers(hunter);
     }
   }
 
@@ -214,8 +211,17 @@ class GameWorld {
   }
 
   void _becomeAlert(Hunter hunter) {
+    hunter.hasCalledTheOthers = false;
     _emit(GameEventType.suspicionRaised, hunter.position);
-    if (!hunter.seesPlayer || !hunter.profile.callsTheOthers) return;
+  }
+
+  bool _wantsToCall(Hunter hunter) =>
+      hunter.profile.callsTheOthers &&
+      !hunter.hasCalledTheOthers &&
+      HunterBrain.hasSpottedPlayer(hunter);
+
+  void _callTheOthers(Hunter hunter) {
+    hunter.hasCalledTheOthers = true;
     _calls.add((position: player.position.clone(), loudness: _callLoudness));
     _emit(
       hunter.profile.isStaff

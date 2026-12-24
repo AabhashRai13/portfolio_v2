@@ -43,8 +43,12 @@ class HunterBrain {
     _keepClearOf(others, hunter);
   }
 
+  /// Whether he sees the player and has made up his mind to come over.
+  static bool hasSpottedPlayer(Hunter hunter) =>
+      hunter.seesPlayer && hunter.suspicion >= curiosity;
+
   void noticeHiding(Hunter hunter, Player player) {
-    hunter.sawPlayerHide = hunter.seesPlayer && hunter.suspicion >= curiosity;
+    hunter.sawPlayerHide = hasSpottedPlayer(hunter);
     if (hunter.sawPlayerHide) _search(hunter, player.hidingEntrance!);
   }
 

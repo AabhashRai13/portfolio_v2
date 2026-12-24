@@ -170,6 +170,52 @@ void main() {
       expect(other.isAlert, isTrue);
     });
 
+    test('Mr Stroud also whistles when a noise had him searching already', () {
+      final world = worldOf(['##########', '#2......P#', '##########']);
+      final stroud = world.hunters.single
+        ..facing = math.pi
+        ..route.rebuild(8, 1)
+        ..enter(HunterState.searching);
+      final events = <GameEventType>[];
+      secondsUntil(world, () {
+        events.addAll(world.takeEvents().map((event) => event.type));
+        return world.status == WorldStatus.caught;
+      });
+      expect(stroud.isAlert, isTrue);
+      expect(
+        events.where((type) => type == GameEventType.whistleBlown),
+        hasLength(1),
+      );
+    });
+
+    test('Mr Stroud whistles once a hunt, and again on the next', () {
+      final world = worldOf(['##########', '#2......P#', '##########']);
+      final stroud = world.hunters.single;
+      int whistlesUntil(bool Function() until) {
+        var whistles = 0;
+        secondsUntil(world, () {
+          whistles += world
+              .takeEvents()
+              .where((event) => event.type == GameEventType.whistleBlown)
+              .length;
+          return until();
+        });
+        return whistles;
+      }
+
+      bool isSpotted() => world.awareness == Awareness.spotted;
+
+      expect(whistlesUntil(isSpotted), 1);
+      stroud.facing = math.pi;
+      expect(whistlesUntil(() => !isSpotted()), 0);
+      expect(whistlesUntil(isSpotted), 0);
+
+      stroud
+        ..suspicion = 0
+        ..enter(HunterState.waiting);
+      expect(whistlesUntil(isSpotted), 1);
+    });
+
     test('Moose keeps it to himself', () {
       final (:events, :other) = afterBeingSeenBy('3', withAroundTheCorner: '5');
       expect(events, isNot(contains(GameEventType.shouted)));
