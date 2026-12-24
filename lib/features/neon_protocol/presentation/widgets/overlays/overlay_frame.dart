@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
 
 /// The panel that every menu is drawn in, worked by mouse, touch or keyboard.
@@ -13,7 +14,6 @@ class OverlayFrame extends StatefulWidget {
     required this.controller,
     required this.title,
     required this.children,
-    this.titleColor = NeonPalette.white,
     this.titleSize = 44,
     this.width = 400,
     this.ignoresFirstPresses = false,
@@ -22,11 +22,10 @@ class OverlayFrame extends StatefulWidget {
 
   final NeonProtocolController controller;
   final String title;
-  final Color titleColor;
   final double titleSize;
   final double width;
 
-  /// Keeps a shot fired as the level ends from pressing a button.
+  /// Keeps what was pressed as the level ended from pressing a button.
   final bool ignoresFirstPresses;
   final List<Widget> children;
 
@@ -167,42 +166,52 @@ class _OverlayFrameState extends State<OverlayFrame> {
     ),
   );
 
+  Widget _overGame() => Material(
+    color: GamePalette.ink.withValues(alpha: _backdropAlpha),
+    child: LayoutBuilder(
+      builder: (context, area) => Padding(
+        padding: _besidePageButton(area.maxWidth),
+        child: _scrollingPanel(),
+      ),
+    ),
+  );
+
+  double get _backdropAlpha => switch (_screen) {
+    GameScreen.caught => 1,
+    _ when _isInLevel => 0.6,
+    _ => 0.15,
+  };
+
+  bool get _isInLevel => widget.controller.world != null;
+
+  static EdgeInsets _besidePageButton(double width) => width < 600
+      ? const EdgeInsets.only(top: GameCornerButton.reach)
+      : const EdgeInsets.symmetric(horizontal: GameCornerButton.reach);
+
   /// Before a level starts, the panel leaves the view of the first one open.
-  Widget _overGame() {
-    final isInLevel = widget.controller.world != null;
-    return Material(
-      color: NeonPalette.recess.withValues(alpha: isInLevel ? 0.6 : 0.3),
-      child: LayoutBuilder(
-        builder: (context, area) => SingleChildScrollView(
-          controller: _scroll,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: area.maxHeight,
-              minWidth: area.maxWidth,
-            ),
-            child: Align(
-              alignment: isInLevel ? Alignment.center : Alignment.centerLeft,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: area.maxWidth < 600 ? 12 : 40,
-                  vertical: 12,
-                ),
-                child: _panelBox(),
-              ),
-            ),
-          ),
+  Widget _scrollingPanel() => LayoutBuilder(
+    builder: (context, area) => SingleChildScrollView(
+      controller: _scroll,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: area.maxHeight,
+          minWidth: area.maxWidth,
+        ),
+        child: Align(
+          alignment: _isInLevel ? Alignment.center : Alignment.centerLeft,
+          child: Padding(padding: const EdgeInsets.all(12), child: _panelBox()),
         ),
       ),
-    );
-  }
+    ),
+  );
 
   Widget _panelBox() => SizedBox(
     width: widget.width,
     child: DecoratedBox(
       decoration: ShapeDecoration(
-        color: NeonPalette.recess,
+        color: GamePalette.ink,
         shape: BeveledRectangleBorder(
-          side: BorderSide(color: NeonPalette.steelEdge.withValues(alpha: 0.4)),
+          side: BorderSide(color: GamePalette.chalkDim.withValues(alpha: 0.4)),
           borderRadius: const BorderRadius.only(
             topRight: Radius.circular(24),
             bottomLeft: Radius.circular(24),
@@ -231,7 +240,7 @@ class _OverlayFrameState extends State<OverlayFrame> {
             child: Text(
               widget.title,
               style: SiteText.display(
-                widget.titleColor,
+                GamePalette.chalk,
                 size: widget.titleSize,
               ),
             ),

@@ -1,0 +1,282 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
+import 'package:vector_math/vector_math.dart';
+
+import '../helpers/test_levels.dart';
+
+const double _step = 1 / 60;
+
+GameWorld worldOf(List<String> rows) =>
+    GameWorld(levelOf(rows), random: math.Random(7));
+
+/// Runs until [until] holds and returns the seconds that took.
+double secondsUntil(
+  GameWorld world,
+  bool Function() until, {
+  PlayerIntent? intent,
+  double limit = 30,
+}) {
+  final start = world.elapsed;
+  while (!until()) {
+    if (world.elapsed - start > limit) fail('It never happened');
+    world.step(_step, intent ?? PlayerIntent());
+  }
+  return world.elapsed - start;
+}
+
+void main() {
+  const hall = [
+    '##############',
+    '#4..........P#',
+    '##############',
+  ];
+
+  test('a hunter in front of the player soon recognises them', () {
+    final world = worldOf(hall);
+    final seconds = secondsUntil(
+      world,
+      () => world.status == WorldStatus.caught,
+    );
+    expect(seconds, inInclusiveRange(1, 4));
+  });
+
+  test('creeping buys time and running costs it', () {
+    double secondsAt(void Function(PlayerIntent intent) choosePace) {
+      final world = worldOf(hall);
+      final intent = PlayerIntent()..forward = 0.001;
+      choosePace(intent);
+      return secondsUntil(
+        world,
+        () => world.hunters.single.suspicion >= 0.4,
+        intent: intent,
+      );
+    }
+
+    final walking = secondsAt((_) {});
+    expect(secondsAt((intent) => intent.creep = true), greaterThan(walking));
+    expect(secondsAt((intent) => intent.run = true), lessThan(walking));
+  });
+
+  test('nobody sees behind himself or through a wall', () {
+    final behind = worldOf(hall);
+    behind.hunters.single.facing = math.pi;
+    behind.step(_step, PlayerIntent());
+    expect(behind.hunters.single.seesPlayer, isFalse);
+
+    final beyondWall = worldOf(['######', '#1#.P#', '#.#..#', '######'])
+      ..step(_step, PlayerIntent());
+    expect(beyondWall.hunters.single.seesPlayer, isFalse);
+  });
+
+  test('suspicion fades once the player is out of sight', () {
+    final world = worldOf(['######', '#1#.P#', '#.#..#', '######']);
+    world.hunters.single.suspicion = 0.3;
+    secondsUntil(world, () => world.hunters.single.suspicion == 0, limit: 3);
+  });
+
+  group('each hunter looks in his own way:', () {
+    bool seesAcrossTheHall(String hunter) {
+      final world = worldOf([
+        '##############',
+        '#$hunter..........P#',
+        '##############',
+      ])..step(_step, PlayerIntent());
+      return world.hunters.single.seesPlayer;
+    }
+
+    test('Slink makes the player out from far further off than Moose', () {
+      expect(seesAcrossTheHall('4'), isTrue);
+      expect(seesAcrossTheHall('3'), isFalse);
+    });
+
+    test('Dr Grimsby notices more to his side than Mr Stroud', () {
+      bool seesToTheSide(String hunter) {
+        final world = worldOf([
+          '#######',
+          '#$hunter....#',
+          '#.....#',
+          '#.....#',
+          '#.....#',
+          '#..P..#',
+          '#######',
+        ])..step(_step, PlayerIntent());
+        return world.hunters.single.seesPlayer;
+      }
+
+      expect(seesToTheSide('1'), isTrue);
+      expect(seesToTheSide('2'), isFalse);
+    });
+
+    /// The first hunter faces the player. The second stands round a corner.
+    ({List<GameEventType> events, Hunter other}) afterBeingSeenBy(
+      String first, {
+      required String withAroundTheCorner,
+    }) {
+      final world = worldOf([
+        '##############',
+        '#$first....P..#...#',
+        '#........#...#',
+        '#........#$withAroundTheCorner..#',
+        '#............#',
+        '##############',
+      ]);
+      final events = <GameEventType>[];
+      for (var i = 0; i < 90; i++) {
+        world.step(_step, PlayerIntent());
+        events.addAll(world.takeEvents().map((event) => event.type));
+      }
+      return (events: events, other: world.hunters.last);
+    }
+
+    test('Stub shouts for the others once he is sure', () {
+      final (:events, :other) = afterBeingSeenBy('5', withAroundTheCorner: '3');
+      expect(
+        events.where((type) => type == GameEventType.shouted),
+        hasLength(1),
+      );
+      expect(other.isAlert, isTrue);
+    });
+
+    test('Mr Stroud blows his whistle', () {
+      final (:events, :other) = afterBeingSeenBy('2', withAroundTheCorner: '3');
+      expect(events, contains(GameEventType.whistleBlown));
+      expect(other.isAlert, isTrue);
+    });
+
+    test('Moose keeps it to himself', () {
+      final (:events, :other) = afterBeingSeenBy('3', withAroundTheCorner: '5');
+      expect(events, isNot(contains(GameEventType.shouted)));
+      expect(events, isNot(contains(GameEventType.whistleBlown)));
+      expect(other.isAlert, isFalse);
+    });
+  });
+
+  test('only the nearest hunter is heard walking', () {
+    final world = worldOf([
+      '##############',
+      '#2...........#',
+      '############.#',
+      '#P#..........#',
+      '#.#.########.#',
+      '#.#..........#',
+      '#.############',
+      '#2...........#',
+      '##############',
+    ]);
+    double distanceTo(Vector2 position) =>
+        position.distanceTo(world.player.position);
+    var footsteps = 0;
+    for (var i = 0; i < 60 * 40; i++) {
+      world.step(_step, PlayerIntent());
+      final nearest = world.hunters
+          .map((hunter) => distanceTo(hunter.position))
+          .reduce(math.min);
+      for (final event in world.takeEvents()) {
+        if (event.type != GameEventType.footstep) continue;
+        footsteps++;
+        expect(distanceTo(event.position), closeTo(nearest, 0.1));
+      }
+    }
+    final strides = world.hunters
+        .map((hunter) => hunter.walked ~/ Hunter.stride)
+        .toList();
+    expect(strides, everyElement(greaterThan(3)));
+    expect(footsteps, inExclusiveRange(0, strides.reduce((a, b) => a + b)));
+  });
+
+  group('hearing', () {
+    const besideWall = [
+      '##########',
+      '#P.......#',
+      '########.#',
+      '#1.......#',
+      '##########',
+    ];
+
+    test('running draws him over, and creeping does not', () {
+      for (final (isRunning, isHeard) in [(true, true), (false, false)]) {
+        final world = worldOf(besideWall);
+        final intent = PlayerIntent()
+          ..forward = 1
+          ..run = isRunning
+          ..creep = !isRunning;
+        for (var i = 0; i < 20; i++) {
+          world.step(_step, intent);
+        }
+        expect(world.hunters.single.isAlert, isHeard);
+      }
+    });
+
+    test('he looks around where he heard it, then goes back', () {
+      final world = worldOf(besideWall);
+      world.player.balls = 1;
+      world.step(_step, PlayerIntent()..throwBall = true);
+      final hunter = world.hunters.single;
+      secondsUntil(world, () => hunter.state == HunterState.searching);
+      secondsUntil(
+        world,
+        () =>
+            world.status == WorldStatus.caught ||
+            hunter.state == HunterState.lookingAround,
+      );
+    });
+  });
+
+  group('patrols', () {
+    test('go through shut doors, which are heard to open', () {
+      final world = worldOf([
+        '###########',
+        '#1..D.....#',
+        '#####.#####',
+        '#P#########'.replaceRange(4, 5, '#'),
+        '###########',
+      ]);
+      final opened = <GameEventType>[];
+      for (var i = 0; i < 60 * 60 && opened.isEmpty; i++) {
+        world.step(_step, PlayerIntent());
+        opened.addAll(
+          world
+              .takeEvents()
+              .map((event) => event.type)
+              .where((type) => type == GameEventType.doorOpened),
+        );
+      }
+      expect(opened, isNotEmpty);
+    });
+
+    test('never walk into walls, with footsteps to be heard', () {
+      final world = worldOf([
+        '############',
+        '#1..H......#',
+        '#.H.H.HHH..#',
+        '#.H...H.H..#',
+        '#...H......#',
+        '########.###',
+        '#P##########',
+        '############',
+      ]);
+      final hunter = world.hunters.single;
+      var footsteps = 0;
+      for (var i = 0; i < 60 * 40; i++) {
+        world.step(_step, PlayerIntent());
+        footsteps += world
+            .takeEvents()
+            .where((event) => event.type == GameEventType.footstep)
+            .length;
+        expect(
+          world.grid.blocks(
+            hunter.position.x.floor(),
+            hunter.position.y.floor(),
+          ),
+          isFalse,
+        );
+      }
+      expect(footsteps, greaterThan(20));
+    });
+  });
+}

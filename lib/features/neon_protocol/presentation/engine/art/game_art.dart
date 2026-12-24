@@ -1,169 +1,237 @@
 import 'dart:ui';
 
-import 'package:my_portfolio/features/neon_protocol/domain/entities/enemy_type.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/ground_textures.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/robot_sprites.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/sky_panorama.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/sprite_brush.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/weapon_sprites.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
-final double _itemRow = EnemyType.values.length * robotFrameSize;
 final Size _spriteAtlasSize = Size(
-  RobotPose.values.length * robotFrameSize,
-  _itemRow + itemFrameSize,
+  ItemSprite.values.length * itemFrameSize,
+  itemFrameSize,
 );
-final Size _weaponAtlasSize = Size(
-  WeaponType.values.length * weaponFrameSize.width,
-  weaponFrameSize.height,
-);
-final Size _wallAtlasSize = Size(wallAtlasWidth.toDouble(), textureSize);
-const Size _tileSize = Size(textureSize, textureSize);
 
-/// Every painted texture, ready to draw with. The sprites and weapons keep
-/// their lights in a second texture, which is added on top.
+/// Every texture, ready to draw with: the hunters as they were designed, and
+/// the rest painted here. The sprites keep the light they give in a second
+/// texture, which is added on top.
 class GameArt {
   GameArt._({
     required _Texture walls,
-    required _Texture wallGlow,
-    required Map<LevelTheme, _Texture> floors,
-    required Map<LevelTheme, _Texture> ceilings,
-    required _LitTexture sprites,
-    required _LitTexture weapons,
+    required Map<LevelTheme, _Texture> grounds,
+    required _Texture ceiling,
+    required Map<LevelTheme, _Texture> skies,
+    required _Texture sprites,
+    required _Texture spriteLight,
+    required Map<HunterProfile, _WalkSheets> hunters,
+    required _WalkSheets player,
   }) : _walls = walls,
-       _wallGlow = wallGlow,
-       _floors = floors,
-       _ceilings = ceilings,
+       _farWalls = walls.smoothed(),
+       _grounds = grounds,
+       _farGrounds = {
+         for (final MapEntry(key: theme, value: ground) in grounds.entries)
+           theme: ground.smoothed(),
+       },
+       _ceiling = ceiling,
+       _farCeiling = ceiling.smoothed(),
+       _skies = skies,
        _sprites = sprites,
        _farSprites = sprites.smoothed(),
-       _weapons = weapons;
+       _spriteLight = spriteLight,
+       _hunters = hunters,
+       _player = player;
 
-  static Future<GameArt> paint() async => GameArt._(
-    walls: await _Texture.of(paintWallAtlas(), size: _wallAtlasSize),
-    wallGlow: await _Texture.of(
-      paintWallGlowAtlas(),
-      size: _wallAtlasSize,
-      blendMode: BlendMode.plus,
-    ),
-    floors: await _paintPerTheme(paintFloor),
-    ceilings: await _paintPerTheme(paintCeiling),
-    sprites: await _LitTexture.of(_spriteAtlasSize, (sheet) {
-      paintRobots(sheet);
-      paintItems(sheet, top: _itemRow);
-    }),
-    weapons: await _LitTexture.of(_weaponAtlasSize, paintWeapons),
-  );
+  static Future<GameArt> paint() async {
+    final sprites = SpriteSheet();
+    paintItems(sprites);
+    final spritePictures = sprites.finish();
+    return GameArt._(
+      walls: await _Texture.of(
+        paintWallAtlas(),
+        wallAtlasSize,
+        // The foot of a wall must not show a line of its top.
+        tileModeDown: TileMode.clamp,
+      ),
+      grounds: {
+        for (final theme in LevelTheme.values)
+          theme: await _Texture.of(
+            paintGround(theme),
+            const Size.square(groundSize),
+          ),
+      },
+      ceiling: await _Texture.of(
+        paintCeiling(),
+        const Size.square(ceilingSize),
+      ),
+      skies: {
+        for (final theme in LevelTheme.values)
+          if (theme.isOutdoors)
+            theme: await _Texture.of(
+              paintSky(theme),
+              skySize,
+              // Above its top edge the sky goes on in the same colour.
+              tileModeDown: TileMode.clamp,
+            ),
+      },
+      sprites: await _Texture.of(spritePictures.body, _spriteAtlasSize),
+      spriteLight: await _Texture.of(
+        spritePictures.light,
+        _spriteAtlasSize,
+        quality: _smooth,
+        blendMode: BlendMode.plus,
+      ),
+      hunters: {
+        for (final profile in HunterProfile.values)
+          profile: await _walkSheets(
+            (view) => hunterSheetAsset(profile, view),
+          ),
+      },
+      player: await _walkSheets(playerSheetAsset),
+    );
+  }
+
+  static Future<_WalkSheets> _walkSheets(
+    String Function(WalkerView view) assetOf,
+  ) async => {
+    for (final view in WalkerView.values)
+      view: await _Texture.ofAsset(assetOf(view)),
+  };
+
+  /// Averages the many texels that share a pixel far away.
+  static const FilterQuality _smooth = FilterQuality.medium;
 
   final _Texture _walls;
-  final _Texture _wallGlow;
-  final Map<LevelTheme, _Texture> _floors;
-  final Map<LevelTheme, _Texture> _ceilings;
-  final _LitTexture _sprites;
-  final _LitTexture _farSprites;
-  final _LitTexture _weapons;
-
-  Paint get walls => _walls.paint;
-  Paint get wallGlow => _wallGlow.paint;
-  Paint floor(LevelTheme theme) => _floors[theme]!.paint;
-  Paint ceiling(LevelTheme theme) => _ceilings[theme]!.paint;
+  final _Texture _farWalls;
+  final Map<LevelTheme, _Texture> _grounds;
+  final Map<LevelTheme, _Texture> _farGrounds;
+  final _Texture _ceiling;
+  final _Texture _farCeiling;
+  final Map<LevelTheme, _Texture> _skies;
+  final _Texture _sprites;
+  final _Texture _farSprites;
+  final _Texture _spriteLight;
+  final Map<HunterProfile, _WalkSheets> _hunters;
+  final _WalkSheets _player;
 
   /// Crisp pixels up close; smoothed where several texels share a pixel.
+  Paint walls({required bool isShrunk}) =>
+      (isShrunk ? _farWalls : _walls).paint;
   Paint sprites({required bool isShrunk}) =>
-      (isShrunk ? _farSprites : _sprites).body.paint;
-  Paint spriteGlow({required bool isShrunk}) =>
-      (isShrunk ? _farSprites : _sprites).light.paint;
+      (isShrunk ? _farSprites : _sprites).paint;
 
-  Paint get weapons => _weapons.body.paint;
-  Paint get weaponGlow => _weapons.light.paint;
+  Paint ground(LevelTheme theme, {required bool isShrunk}) =>
+      (isShrunk ? _farGrounds : _grounds)[theme]!.paint;
 
-  Rect item(ItemSprite item) => itemFrame(item, top: _itemRow);
+  /// The ground under a roof.
+  Paint floor({required bool isShrunk}) =>
+      ground(LevelTheme.corridors, isShrunk: isShrunk);
+  Paint ceiling({required bool isShrunk}) =>
+      (isShrunk ? _farCeiling : _ceiling).paint;
+
+  Paint get spriteLight => _spriteLight.paint;
+
+  Paint hunter(HunterProfile profile, WalkerView view) =>
+      _hunters[profile]![view]!.paint;
+  Paint player(WalkerView view) => _player[view]!.paint;
+
+  /// Only outdoor themes have one.
+  Paint sky(LevelTheme theme) => _skies[theme]!.paint;
+
+  Rect item(ItemSprite item) => item.frame;
 
   void dispose() {
     for (final texture in [
       _walls,
-      _wallGlow,
-      ..._floors.values,
-      ..._ceilings.values,
-      for (final lit in [_sprites, _farSprites, _weapons]) ...[
-        lit.body,
-        lit.light,
-      ],
+      _farWalls,
+      ..._grounds.values,
+      ..._farGrounds.values,
+      _ceiling,
+      _farCeiling,
+      ..._skies.values,
+      _sprites,
+      _farSprites,
+      _spriteLight,
+      for (final sheets in _hunters.values) ...sheets.values,
+      ..._player.values,
     ]) {
       texture.dispose();
     }
   }
-
-  static Future<Map<LevelTheme, _Texture>> _paintPerTheme(
-    Picture Function(LevelTheme theme) paint,
-  ) async => {
-    for (final theme in LevelTheme.values)
-      theme: await _Texture.of(
-        paint(theme),
-        size: _tileSize,
-        // Smooths the many texels that share a pixel on far floor rows.
-        quality: FilterQuality.medium,
-      ),
-  };
 }
 
-class _LitTexture {
-  const _LitTexture(this.body, this.light);
-
-  static Future<_LitTexture> of(
-    Size size,
-    void Function(SpriteSheet sheet) paint,
-  ) async {
-    final sheet = SpriteSheet();
-    paint(sheet);
-    final (:body, :light) = sheet.finish();
-    return _LitTexture(
-      await _Texture.of(body, size: size),
-      await _Texture.of(light, size: size, blendMode: BlendMode.plus),
-    );
-  }
-
-  final _Texture body;
-  final _Texture light;
-
-  _LitTexture smoothed() => _LitTexture(body.smoothed(), light.smoothed());
-}
+/// Somebody's walk, drawn from every side.
+typedef _WalkSheets = Map<WalkerView, _Texture>;
 
 class _Texture {
-  _Texture._(this._image, FilterQuality quality, BlendMode blendMode)
-    : _shader = ImageShader(
-        _image,
-        TileMode.repeated,
-        TileMode.repeated,
-        Matrix4.identity().storage,
-        filterQuality: quality,
-      ) {
+  _Texture._(
+    this._image, {
+    required FilterQuality quality,
+    BlendMode blendMode = BlendMode.srcOver,
+    TileMode tileModeAcross = TileMode.repeated,
+    TileMode tileModeDown = TileMode.repeated,
+  }) : _tileModeDown = tileModeDown,
+       _shader = ImageShader(
+         _image,
+         tileModeAcross,
+         tileModeDown,
+         Matrix4.identity().storage,
+         filterQuality: quality,
+       ) {
     paint
       ..shader = _shader
       ..blendMode = blendMode;
   }
 
   static Future<_Texture> of(
-    Picture picture, {
-    required Size size,
+    Picture picture,
+    Size size, {
     FilterQuality quality = FilterQuality.none,
     BlendMode blendMode = BlendMode.srcOver,
+    TileMode tileModeAcross = TileMode.repeated,
+    TileMode tileModeDown = TileMode.repeated,
   }) async {
     final image = await picture.toImage(
       size.width.toInt(),
       size.height.toInt(),
     );
     picture.dispose();
-    return _Texture._(image, quality, blendMode);
+    return _Texture._(
+      image,
+      quality: quality,
+      blendMode: blendMode,
+      tileModeAcross: tileModeAcross,
+      tileModeDown: tileModeDown,
+    );
+  }
+
+  /// A drawing made elsewhere, which is smooth at any size.
+  static Future<_Texture> ofAsset(String asset) async {
+    final bytes = await rootBundle.load(asset);
+    final codec = await instantiateImageCodec(bytes.buffer.asUint8List());
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    return _Texture._(
+      frame.image,
+      quality: FilterQuality.medium,
+      tileModeAcross: TileMode.decal,
+      tileModeDown: TileMode.decal,
+    );
   }
 
   final Image _image;
+  final TileMode _tileModeDown;
   final ImageShader _shader;
   final Paint paint = Paint();
 
-  _Texture smoothed() =>
-      _Texture._(_image.clone(), FilterQuality.medium, paint.blendMode);
+  _Texture smoothed() => _Texture._(
+    _image.clone(),
+    quality: FilterQuality.medium,
+    tileModeDown: _tileModeDown,
+  );
 
   void dispose() {
     _shader.dispose();

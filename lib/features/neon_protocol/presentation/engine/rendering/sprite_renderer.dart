@@ -4,9 +4,9 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/billboard.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/level_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
@@ -34,15 +34,15 @@ List<({int start, int end})> visibleRuns({
   return runs;
 }
 
-/// Draws the robots, items, bolts and extraction beam, cut off where walls
-/// hide them.
+/// Draws the hunters, the items and the exit sign, cut off where walls hide
+/// them.
 class SpriteRenderer {
   SpriteRenderer(this._art) : _sprites = LevelSprites(_art);
 
   final GameArt _art;
   final LevelSprites _sprites;
   final QuadBatch _bodies = QuadBatch(RenderDetail.high.rayCount);
-  final QuadBatch _lights = QuadBatch(RenderDetail.high.rayCount);
+  final QuadBatch _glows = QuadBatch(RenderDetail.high.rayCount);
 
   void render(
     Canvas canvas,
@@ -53,7 +53,7 @@ class SpriteRenderer {
     int columns,
     double time,
   ) {
-    final fog = NeonPalette.fog(world.level.theme);
+    final fog = DistanceFog.of(world.level.theme);
     final columnWidth = size.width / columns;
     for (final sprite in _sprites.inSight(world, camera, time)) {
       final first = math.max(0, (sprite.left / columnWidth).floor());
@@ -66,37 +66,19 @@ class SpriteRenderer {
         spriteDepth: sprite.depth,
       );
       if (runs.isEmpty) continue;
-      _drawBody(canvas, sprite, runs, columnWidth, fog);
-      _drawLight(canvas, sprite, runs, columnWidth);
+      if (sprite.hasBody) {
+        _addRuns(_bodies, sprite, runs, columnWidth, sprite.bodyTint(fog));
+        _bodies.draw(canvas, _artOf(sprite), colorBlend: BlendMode.dstATop);
+      }
+      if (sprite.glow > 0) {
+        _addRuns(_glows, sprite, runs, columnWidth, sprite.glowTint(fog));
+        _glows.draw(canvas, _art.spriteLight);
+      }
     }
   }
 
-  void _drawBody(
-    Canvas canvas,
-    Billboard sprite,
-    List<({int start, int end})> runs,
-    double columnWidth,
-    Color fog,
-  ) {
-    if (!sprite.hasBody) return;
-    _addRuns(_bodies, sprite, runs, columnWidth, sprite.bodyTint(fog));
-    _bodies.draw(
-      canvas,
-      _art.sprites(isShrunk: _isShrunk(sprite)),
-      colorBlend: BlendMode.dstATop,
-    );
-  }
-
-  void _drawLight(
-    Canvas canvas,
-    Billboard sprite,
-    List<({int start, int end})> runs,
-    double columnWidth,
-  ) {
-    if (sprite.light <= 0) return;
-    _addRuns(_lights, sprite, runs, columnWidth, sprite.lightTint);
-    _lights.draw(canvas, _art.spriteGlow(isShrunk: _isShrunk(sprite)));
-  }
+  Paint _artOf(Billboard sprite) =>
+      sprite.sheet ?? _art.sprites(isShrunk: _isShrunk(sprite));
 
   static bool _isShrunk(Billboard sprite) =>
       sprite.height < sprite.frame.height;

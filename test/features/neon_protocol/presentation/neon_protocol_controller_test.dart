@@ -1,9 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/high_score.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 
@@ -45,15 +44,15 @@ void main() {
       controller.startNewGame();
       expect(controller.screen, GameScreen.playing);
       expect(controller.levelIndex, 0);
-      expect(controller.world!.score, 0);
     });
 
     test('a tick steps the world and hands over its events', () {
       controller
         ..startNewGame()
-        ..intent.fire = true;
+        ..world!.player.balls = 1
+        ..intent.throwBall = true;
       final events = controller.tick(frame);
-      expect(events.first.type, GameEventType.shotFired);
+      expect(events.first.type, GameEventType.ballThrown);
       expect(controller.world!.elapsed, frame);
       expect(controller.world!.takeEvents(), isEmpty);
     });
@@ -86,16 +85,14 @@ void main() {
       expect(controller.screen, GameScreen.paused);
     });
 
-    test('quitting leaves the level behind, unrecorded', () {
+    test('quitting leaves the level behind', () {
       controller
         ..startNewGame()
-        ..world!.score = 100
         ..pause()
         ..quitToMenu();
       expect(controller.screen, GameScreen.mainMenu);
       expect(controller.world, isNull);
       expect(controller.hud.value, isNull);
-      expect(controller.highScores, isEmpty);
     });
   });
 
@@ -111,11 +108,7 @@ void main() {
     });
 
     test('opened from the menu return to the menu', () {
-      for (final screen in [
-        GameScreen.controls,
-        GameScreen.settings,
-        GameScreen.highScores,
-      ]) {
+      for (final screen in [GameScreen.controls, GameScreen.settings]) {
         controller.open(screen);
         expect(controller.screen, screen);
         controller.back();
@@ -131,15 +124,6 @@ void main() {
         ..open(GameScreen.controls)
         ..back();
       expect(controller.screen, GameScreen.paused);
-    });
-
-    test('high scores opened after a lost run return to its result', () {
-      controller.startNewGame();
-      loseLevel(controller);
-      controller
-        ..open(GameScreen.highScores)
-        ..back();
-      expect(controller.screen, GameScreen.gameOver);
     });
 
     test('nothing else can be opened, and nothing during play', () {
@@ -161,14 +145,10 @@ void main() {
       controller.startNewGame();
       winLevel(controller);
       expect(controller.screen, GameScreen.levelComplete);
-      expect(controller.highScores, isEmpty);
-      final scoreAfterOne = controller.world!.score;
-      expect(scoreAfterOne, greaterThan(0));
 
       controller.nextLevel();
       expect(controller.screen, GameScreen.playing);
       expect(controller.levelIndex, 1);
-      expect(controller.world!.score, scoreAfterOne);
       expect(controller.intent.forward, 0);
 
       winLevel(controller);
@@ -178,95 +158,70 @@ void main() {
         ..nextLevel()
         ..restartLevel();
       expect(controller.screen, GameScreen.campaignComplete);
-      expect(controller.highScores, [
-        HighScore(
-          score: controller.world!.score,
-          levelReached: 2,
-          completed: true,
-          achievedAt: sessionTime,
-        ),
+    });
+
+    test('a level with a briefing waits for the player to begin', () {
+      final briefed = sessionOf(
+        List.filled(2, levelOf(quickLevel.rows, briefing: 'Wake up.')),
+      );
+      addTearDown(briefed.dispose);
+      briefed.startNewGame();
+      expect(briefed.screen, GameScreen.briefing);
+      expect(briefed.world, isNotNull);
+      expect(briefed.tick(frame), isEmpty);
+      expect(briefed.world!.elapsed, 0);
+
+      briefed
+        ..open(GameScreen.controls)
+        ..back();
+      expect(briefed.screen, GameScreen.briefing);
+      briefed.beginLevel();
+      expect(briefed.screen, GameScreen.playing);
+
+      winLevel(briefed);
+      briefed.nextLevel();
+      expect(briefed.screen, GameScreen.briefing);
+      expect(briefed.levelIndex, 1);
+    });
+
+    test('trying again skips the briefing', () {
+      final briefed = sessionOf([
+        levelOf(quickLevel.rows, briefing: 'Wake up.'),
       ]);
-      expect(controller.world!.score, greaterThan(scoreAfterOne));
+      addTearDown(briefed.dispose);
+      briefed
+        ..startNewGame()
+        ..beginLevel();
+      loseLevel(briefed);
+      briefed
+        ..beginLevel()
+        ..restartLevel();
+      expect(briefed.screen, GameScreen.playing);
     });
 
-    test('weapons carry into the next level', () {
-      controller
-        ..startNewGame()
-        ..world!.player.weapons.collect(WeaponType.railLance)
-        ..world!.player.weapons.select(WeaponType.railLance)
-        ..world!.player.weapons.tryFire();
+    test('being caught starts the same level over', () {
+      controller.startNewGame();
       winLevel(controller);
       controller.nextLevel();
-      final weapons = controller.world!.player.weapons;
-      expect(weapons.current, WeaponType.railLance);
-      expect(weapons.clip, 3);
-    });
-
-    test('restarting restores the score and weapons from level start', () {
+      final lost = controller.world!..player.balls = 2;
+      loseLevel(controller);
+      expect(controller.screen, GameScreen.caught);
       controller
-        ..startNewGame()
-        ..world!.player.weapons.collect(WeaponType.arcRepeater);
-      winLevel(controller);
-      controller.nextLevel();
-      final (world, score) = (controller.world!, controller.world!.score);
-      world
-        ..score += 500
-        ..player.weapons.collect(WeaponType.railLance)
-        ..player.weapons.tryFire();
-      for (var attempt = 0; attempt < 2; attempt++) {
-        controller
-          ..pause()
-          ..restartLevel();
-        expect(controller.screen, GameScreen.playing);
-        expect(controller.levelIndex, 1);
-        expect(controller.world, isNot(same(world)));
-        expect(controller.world!.score, score);
-        final weapons = controller.world!.player.weapons..tryFire();
-        expect(weapons.clip, WeaponType.pulseBlaster.clipSize - 1);
-        expect(weapons.owns(WeaponType.arcRepeater), isTrue);
-        expect(weapons.owns(WeaponType.railLance), isFalse);
-      }
+        ..tick(frame)
+        ..restartLevel();
+      expect(controller.screen, GameScreen.playing);
+      expect(controller.levelIndex, 1);
+      expect(controller.world, isNot(same(lost)));
+      expect(controller.world!.player.balls, 0);
     });
 
-    test('a new game forgets the last one', () {
+    test('a new game starts from the first level', () {
       controller.startNewGame();
       winLevel(controller);
       controller
         ..nextLevel()
-        ..world!.player.weapons.collect(WeaponType.railLance)
         ..startNewGame();
       expect(controller.levelIndex, 0);
-      expect(controller.world!.score, 0);
-      final weapons = controller.world!.player.weapons;
-      expect(weapons.owns(WeaponType.railLance), isFalse);
-    });
-
-    test('a lost run is recorded once, and can be tried again', () {
-      controller
-        ..startNewGame()
-        ..world!.score = 250;
-      loseLevel(controller);
-      expect(controller.screen, GameScreen.gameOver);
-      controller.tick(frame);
-      final expected = HighScore(
-        score: 250,
-        levelReached: 1,
-        completed: false,
-        achievedAt: sessionTime,
-      );
-      expect(controller.highScores, [expected]);
-      expect(createController().highScores, [expected]);
-
-      controller.restartLevel();
-      expect(controller.screen, GameScreen.playing);
-      expect(controller.world!.score, 0);
-    });
-
-    test('a score of zero is not recorded', () {
-      controller.startNewGame();
-      loseLevel(controller);
-      expect(controller.screen, GameScreen.gameOver);
-      expect(controller.highScores, isEmpty);
     });
   });
 
@@ -308,7 +263,7 @@ void main() {
       final notifications = countNotifications();
       controller.startNewGame();
       expect(notifications(), 1);
-      controller.intent.fire = true;
+      controller.intent.throwBall = true;
       for (var i = 0; i < 10; i++) {
         controller.tick(frame);
       }
@@ -327,43 +282,27 @@ void main() {
         controller.tick(frame);
       }
       expect(changes, 0);
-      controller.intent.fire = true;
+      controller.intent.creep = true;
       controller.tick(frame);
       expect(changes, 1);
     });
   });
 
-  group('the HUD', () {
-    test('shows the state of the world', () {
-      final world = GameWorld(levelOf(['#####', '#PDc#', '#####']))..score = 40;
-      world.player
-        ..angle = 0
-        ..takeDamage(70.4)
-        ..weapons.collect(WeaponType.arcRepeater)
-        ..weapons.select(WeaponType.arcRepeater)
-        ..weapons.tryFire()
-        ..weapons.startReload();
-      expect(
-        HudState.of(world),
-        const HudState(
-          health: 80,
-          shield: 0,
-          clip: 39,
-          reserve: 120,
-          weapon: WeaponType.arcRepeater,
-          isReloading: true,
-          score: 40,
-          objective: 'Collect energy cells: 0 / 1',
-          interaction: Interaction.door,
-        ),
-      );
-    });
-
-    test('never shows zero health while the player lives', () {
-      final world = GameWorld(levelOf(room))..player.takeDamage(149.8);
-      expect(HudState.of(world).health, 1);
-      world.player.takeDamage(1);
-      expect(HudState.of(world).health, 0);
-    });
+  test('the HUD shows the state of the world', () {
+    final world = GameWorld(levelOf(['#####', '#PDk#', '#####']));
+    world.player
+      ..angle = 0
+      ..balls = 2
+      ..pace = Pace.creep;
+    expect(
+      HudState.of(world),
+      const HudState(
+        objective: 'Find the keys',
+        pace: Pace.creep,
+        isHiding: false,
+        balls: 2,
+        interaction: Interaction.openDoor,
+      ),
+    );
   });
 }

@@ -8,14 +8,37 @@ import '../helpers/test_levels.dart';
 void main() {
   test('parses tiles and spawns', () {
     final grid = LevelGrid.parse(room);
-    expect(grid.tileAt(4, 3), TileType.neonWall);
+    expect(grid.tileAt(4, 3), TileType.windowWall);
     expect(grid.tileAt(3, 3), TileType.floor);
-    expect(grid.tileAt(-1, 9), TileType.steelWall);
-    expect(
-      grid.spawns.map((s) => s.type),
-      [SpawnType.player, SpawnType.energyCell],
-    );
+    expect(grid.tileAt(-1, 9), TileType.brickWall);
+    expect(grid.spawns, [isA<PlayerSpawn>(), isA<PickupSpawn>()]);
     expect(grid.spawns.first.centre, Vector2(1.5, 1.5));
+  });
+
+  group('roofs', () {
+    const porch = ['#######', '#P.D,,#', '#..#,2#', '#######'];
+
+    test('cover the floor drawn as roofed and what stands beside it', () {
+      final grid = LevelGrid.parse(porch);
+      final roofed = {
+        'floor': (4, 1),
+        'door': (3, 1),
+        'hunter': (5, 2),
+        'wall': (6, 1),
+      };
+      for (final MapEntry(key: what, value: (x, y)) in roofed.entries) {
+        expect(grid.isRoofed(x, y), isTrue, reason: what);
+      }
+      for (final (x, y) in [(1, 1), (2, 1), (0, 0), (-1, 1)]) {
+        expect(grid.isRoofed(x, y), isFalse, reason: 'cell $x, $y');
+      }
+    });
+
+    test('cover all of a level that is indoors', () {
+      final grid = LevelGrid.parse(porch, isIndoors: true);
+      expect(grid.isRoofed(1, 1), isTrue);
+      expect(grid.isRoofed(0, 0), isTrue);
+    });
   });
 
   test('rejects a map without exactly one player', () {
@@ -32,8 +55,8 @@ void main() {
     expect(() => LevelGrid.parse([]), throwsFormatException);
   });
 
-  test('walls, chargers and closed doors block movement', () {
-    final grid = LevelGrid.parse(['#NRTSXPD.']);
+  test('walls, hiding places and closed doors block movement', () {
+    final grid = LevelGrid.parse(['#WGLTXPD.']);
     expect(
       [for (var x = 0; x < grid.width; x++) grid.blocks(x, 0)],
       [true, true, true, true, true, false, false, true, false],

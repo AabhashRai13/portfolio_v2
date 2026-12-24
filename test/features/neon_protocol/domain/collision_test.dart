@@ -60,22 +60,23 @@ void main() {
     }
   });
 
-  test('a corner is met by the circle, not by its bounding box', () {
+  test('a corner is met by the circle, which slides round it', () {
     final grid = LevelGrid.parse(['#####', '#P..#', '#.#.#', '#...#', '#####']);
-    final end = moveCircle(
-      grid,
-      Vector2(1.5, 1.8),
-      Vector2(0.3, 0),
-      radius: 0.25,
-    );
-    expect(end.x, closeTo(1.8, 1e-3));
-    final stopped = moveCircle(
-      grid,
-      Vector2(1.5, 1.8),
-      Vector2(1, 0),
-      radius: 0.25,
-    );
-    expect(stopped.x, closeTo(1.85, 1e-3));
+    Vector2 walkEast({required double from, required double cells}) =>
+        moveCircle(
+          grid,
+          Vector2(1.5, from),
+          Vector2(cells, 0),
+          radius: 0.25,
+        );
+    expect(walkEast(from: 1.8, cells: 0.3).x, closeTo(1.8, 1e-3));
+
+    final passed = walkEast(from: 1.8, cells: 1.5);
+    expect(passed.x, greaterThan(2.8));
+    expect(passed.y, closeTo(1.75, 1e-3));
+
+    final stopped = walkEast(from: 2.5, cells: 1.5);
+    expect(stopped.x, closeTo(1.75, 1e-3));
   });
 
   test('a closed door blocks until it opens', () {

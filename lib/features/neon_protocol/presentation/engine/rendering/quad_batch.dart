@@ -17,6 +17,8 @@ class QuadBatch {
   final Uint16List _indices;
   int _count = 0;
 
+  bool get isFull => _count == capacity;
+
   /// With [alongRow] both texture coordinates run from left to right, as on a
   /// floor row, and [uDown] and [vDown] shift them from the top edge to the
   /// bottom one; otherwise u runs across and v runs down. [color] multiplies

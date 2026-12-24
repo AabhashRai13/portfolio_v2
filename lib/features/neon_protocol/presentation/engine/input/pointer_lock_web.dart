@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
 
@@ -20,6 +21,7 @@ extension type _Element._(JSObject _) implements JSObject {
 
 extension type _MouseEvent._(JSObject _) implements JSObject {
   external double get movementX;
+  external double get movementY;
   external int get button;
   external void preventDefault();
 }
@@ -35,7 +37,7 @@ class _BrowserPointerLock implements PointerLock {
   static const int _leftButton = 0;
   static const Duration _longestWait = Duration(seconds: 5);
 
-  final StreamController<double> _movement = StreamController.broadcast(
+  final StreamController<Offset> _movement = StreamController.broadcast(
     sync: true,
   );
   final StreamController<bool> _presses = StreamController.broadcast(
@@ -82,7 +84,7 @@ class _BrowserPointerLock implements PointerLock {
   }
 
   @override
-  Stream<double> get horizontalMovement => _movement.stream;
+  Stream<Offset> get movement => _movement.stream;
 
   @override
   Stream<bool> get presses => _presses.stream;
@@ -129,7 +131,7 @@ class _BrowserPointerLock implements PointerLock {
   void _onError(JSObject _) => _answers.add(null);
 
   void _onMouseMove(_MouseEvent event) {
-    if (isLocked) _movement.add(event.movementX);
+    if (isLocked) _movement.add(Offset(event.movementX, event.movementY));
   }
 
   void _onMouseDown(_MouseEvent event) {

@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 
-const room = ['#####', '#P..#', '#...#', '#..cN', '#####'];
+const room = ['#####', '#P..#', '#...#', '#..kG', '#####'];
 
 const openField = [
   '############',
@@ -22,16 +24,25 @@ const openField = [
   '############',
 ];
 
+const findKeys = Errand(
+  item: PickupType.keys,
+  objective: 'Find the keys',
+  reply: Message('Mrs Kaur', 'You have them.'),
+);
+
 LevelDefinition levelOf(
   List<String> rows, {
-  double difficulty = 1,
-  int parSeconds = 60,
+  LevelTheme theme = LevelTheme.playground,
+  List<Errand> errands = const [findKeys],
+  String briefing = '',
+  String debriefing = '',
 }) => LevelDefinition(
   name: 'Test level',
-  briefing: '',
-  theme: LevelTheme.facility,
-  difficulty: difficulty,
-  parSeconds: parSeconds,
+  briefing: briefing,
+  debriefing: debriefing,
+  exit: 'back door',
+  errands: errands,
+  theme: theme,
   rows: rows,
 );
 

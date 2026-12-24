@@ -1,1 +1,1 @@
-enum PickupType { energyCell, health, ammo, arcRepeater, railLance }
+enum PickupType { radio, keys, phone, frontDoorKey, boltCutters, ball }

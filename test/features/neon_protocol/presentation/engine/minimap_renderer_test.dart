@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -67,5 +68,26 @@ void main() {
     final pixels = await view(tester, minimap);
     expect(pixels.bytes, everyElement(0));
     expect(minimap.isExplored(3, 1), isTrue);
+  });
+
+  testWidgets('hunters show up only once the player is aware of them', (
+    tester,
+  ) async {
+    Future<int> redAtMan({required double playerAngle}) async {
+      final world = GameWorld(
+        levelOf(['#' * 24, '#1${'.' * 20}P#', '#' * 24]),
+      )..player.angle = playerAngle;
+      final pixels = await view(tester, MinimapRenderer(), world: world);
+      const mapLeft = 800 - 12 - 140;
+      const cell = 140 / 24;
+      const top = 12 + (140 - 3 * cell) / 2;
+      return pixels.redAt(
+        (mapLeft + 1.5 * cell).round(),
+        (top + 1.5 * cell).round(),
+      );
+    }
+
+    final unseen = await redAtMan(playerAngle: 0);
+    expect(await redAtMan(playerAngle: math.pi), greaterThan(unseen + 80));
   });
 }

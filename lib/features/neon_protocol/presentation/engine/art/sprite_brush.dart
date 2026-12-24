@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 
 typedef Corner = (double x, double y);
 
-/// Paints one sprite on its pixel grid. Lamps and halos go on a second layer,
-/// which the game adds over the fog, and any solid painted later hides them.
+/// Paints one sprite on its pixel grid. Halos go on a second layer, which the
+/// game adds on top as light.
 class SpriteBrush {
   SpriteBrush(this._body, this._light);
 
@@ -27,21 +27,6 @@ class SpriteBrush {
 
   void strut(Corner from, Corner to, double width, Color color) =>
       _solid(_strutPath(from, to, width), color);
-
-  void lamp(double x, double y, double width, double height, Color color) =>
-      _lit(Path()..addRect(Rect.fromLTWH(x, y, width, height)), color);
-
-  void lampPlate(List<Corner> corners, Color color) =>
-      _lit(_polygon(corners), color);
-
-  void lampDisc(Corner centre, double radius, Color color) =>
-      _lit(Path()..addOval(_circle(centre, radius)), color);
-
-  void lampRing(Corner centre, double outer, double inner, Color color) =>
-      _lit(_ringPath(centre, outer, inner), color);
-
-  void lampStrut(Corner from, Corner to, double width, Color color) =>
-      _lit(_strutPath(from, to, width), color);
 
   void halo(
     Corner centre,
@@ -76,16 +61,10 @@ class SpriteBrush {
       Paint()
         ..blendMode = BlendMode.srcATop
         ..shader = Gradient.linear(area.topCenter, area.bottomCenter, [
-          NeonPalette.recess.withValues(alpha: top),
-          NeonPalette.recess.withValues(alpha: bottom),
+          SchoolColors.shadow.withValues(alpha: top),
+          SchoolColors.shadow.withValues(alpha: bottom),
         ]),
     );
-  }
-
-  /// Paints the left half as given and the right half as its reflection.
-  void mirrored(double axis, void Function() paintHalf) {
-    paintHalf();
-    flipped(axis, paintHalf);
   }
 
   void flipped(double axis, void Function() paint) => _transformed(
@@ -95,29 +74,17 @@ class SpriteBrush {
     paint,
   );
 
-  void moved(
-    double dx,
-    double dy,
-    void Function() paint, {
-    double turn = 0,
-    double size = 1,
-    Corner pivot = (0, 0),
-  }) {
-    final (x, y) = pivot;
-    _transformed(
-      (canvas) => canvas
-        ..translate(x + dx, y + dy)
-        ..rotate(turn)
-        ..scale(size)
-        ..translate(-x, -y),
-      paint,
-    );
-  }
+  void moved(double dx, double dy, void Function() paint) =>
+      _transformed((canvas) => canvas.translate(dx, dy), paint);
 
-  void within(List<Corner> corners, void Function() paint) => _transformed(
-    (canvas) => canvas.clipPath(_polygon(corners), doAntiAlias: false),
-    paint,
-  );
+  void withinDisc(Corner centre, double radius, void Function() paint) =>
+      _transformed(
+        (canvas) => canvas.clipPath(
+          Path()..addOval(_circle(centre, radius)),
+          doAntiAlias: false,
+        ),
+        paint,
+      );
 
   void _transformed(
     void Function(Canvas canvas) transform,
@@ -132,37 +99,12 @@ class SpriteBrush {
     _light.restore();
   }
 
-  void _solid(Path path, Color color) {
-    _body.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..isAntiAlias = false,
-    );
-    _light.drawPath(
-      path,
-      Paint()
-        ..blendMode = BlendMode.clear
-        ..isAntiAlias = false,
-    );
-  }
-
-  /// The socket under a lamp is dark, or adding its light would bleach it.
-  void _lit(Path path, Color color) {
-    _body.drawPath(
-      path,
-      Paint()
-        ..color = NeonPalette.recess
-        ..blendMode = BlendMode.srcATop
-        ..isAntiAlias = false,
-    );
-    _light.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..isAntiAlias = false,
-    );
-  }
+  void _solid(Path path, Color color) => _body.drawPath(
+    path,
+    Paint()
+      ..color = color
+      ..isAntiAlias = false,
+  );
 
   static Rect _circle(Corner centre, double radius) =>
       Rect.fromCircle(center: Offset(centre.$1, centre.$2), radius: radius);
@@ -191,19 +133,17 @@ class SpriteBrush {
 }
 
 /// Collects sprites into two pictures of one layout: what is solid, and what
-/// shines through the fog.
+/// gives light.
 class SpriteSheet {
   final PictureRecorder _bodies = PictureRecorder();
   final PictureRecorder _lights = PictureRecorder();
   late final Canvas _bodyCanvas = Canvas(_bodies);
   late final Canvas _lightCanvas = Canvas(_lights);
 
-  /// The dark outline and the [rimLight] along the top edges keep a sprite's
-  /// shape readable on bright walls and in thick fog.
+  /// The dark outline keeps a sprite's shape readable on any background.
   void add(
     Rect frame,
     void Function(SpriteBrush brush) paint, {
-    Color? rimLight,
     bool isOutlined = true,
   }) {
     final (:body, :light) = _record(paint);
@@ -211,10 +151,7 @@ class SpriteSheet {
       if (isOutlined) _drawOutline(canvas, body);
       canvas.drawPicture(body);
     });
-    _inFrame(_lightCanvas, frame, (canvas) {
-      if (rimLight != null) _drawRim(canvas, frame.size, body, rimLight);
-      canvas.drawPicture(light);
-    });
+    _inFrame(_lightCanvas, frame, (canvas) => canvas.drawPicture(light));
     body.dispose();
     light.dispose();
   }
@@ -245,45 +182,17 @@ class SpriteSheet {
   }
 
   static void _drawOutline(Canvas canvas, Picture body) {
-    for (final side in const [
-      Offset(1, 0),
-      Offset(-1, 0),
-      Offset(0, 1),
-      Offset(0, -1),
-    ]) {
-      _drawSilhouette(canvas, body, NeonPalette.recess, side);
+    final outline = Paint()
+      ..colorFilter = const ColorFilter.mode(
+        SchoolColors.outline,
+        BlendMode.srcIn,
+      );
+    for (final (dx, dy) in const [(1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)]) {
+      canvas
+        ..saveLayer(null, outline)
+        ..translate(dx, dy)
+        ..drawPicture(body)
+        ..restore();
     }
-  }
-
-  static void _drawSilhouette(
-    Canvas canvas,
-    Picture body,
-    Color color,
-    Offset offset, {
-    BlendMode blendMode = BlendMode.srcOver,
-  }) {
-    canvas
-      ..saveLayer(
-        null,
-        Paint()
-          ..blendMode = blendMode
-          ..colorFilter = ColorFilter.mode(color, BlendMode.srcIn),
-      )
-      ..translate(offset.dx, offset.dy)
-      ..drawPicture(body)
-      ..restore();
-  }
-
-  static void _drawRim(Canvas canvas, Size size, Picture body, Color color) {
-    canvas.saveLayer(Offset.zero & size, Paint());
-    _drawSilhouette(canvas, body, color, Offset.zero);
-    _drawSilhouette(
-      canvas,
-      body,
-      color.withValues(alpha: 1),
-      const Offset(0, 1),
-      blendMode: BlendMode.dstOut,
-    );
-    canvas.restore();
   }
 }

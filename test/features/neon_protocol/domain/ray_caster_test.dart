@@ -11,7 +11,7 @@ void main() {
     final hit = RayHit();
     expect(castRay(LevelGrid.parse(room), 1.5, 3.25, 1, 0, hit), isTrue);
     expect(hit.distance, closeTo(2.5, 1e-6));
-    expect(hit.tile, TileType.neonWall);
+    expect(hit.tile, TileType.windowWall);
     expect(hit.textureU, closeTo(0.25, 1e-6));
     expect((hit.cellX, hit.cellY), (4, 3));
     expect(hit.crossedVertical, isTrue);
@@ -46,7 +46,7 @@ void main() {
       ..open()
       ..update(1, occupied: false);
     castRay(grid, 1.5, 1.5, 1, 0, hit);
-    expect(hit.tile, TileType.steelWall);
+    expect(hit.tile, TileType.brickWall);
     expect(hasLineOfSight(grid, Vector2(1.5, 1.5), Vector2(3.5, 1.5)), isTrue);
   });
 
@@ -60,7 +60,7 @@ void main() {
     expect(hit.tile, TileType.door);
     expect(hit.textureU, closeTo(0.25, 1e-6));
     castRay(grid, 1.5, 1.25, 1, 0, hit);
-    expect(hit.tile, TileType.steelWall);
+    expect(hit.tile, TileType.brickWall);
   });
 
   test('a ray cast towards -x, +y or -y reports the wall it meets', () {
@@ -101,7 +101,7 @@ void main() {
     expect(hit.tile, TileType.door);
     expect(hit.textureU, closeTo(0.25, 1e-6));
     castRay(grid, 1.25, 1.5, 0, 1, hit);
-    expect(hit.tile, TileType.steelWall);
+    expect(hit.tile, TileType.brickWall);
     expect((hit.cellX, hit.cellY), (1, 4));
   });
 }

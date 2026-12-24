@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock_stub.dart'
     if (dart.library.js_interop) 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock_web.dart';
 
@@ -14,8 +16,8 @@ abstract interface class PointerLock {
 
   void release();
 
-  /// In pixels, to the right.
-  Stream<double> get horizontalMovement;
+  /// In pixels, to the right and down.
+  Stream<Offset> get movement;
 
   /// The left button going down (true) while locked, and up (false) at any
   /// time, as a click can end before its lock is reported.

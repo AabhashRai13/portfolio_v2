@@ -1,13 +1,12 @@
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/data/repositories/local_high_score_repository.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 
 import 'test_levels.dart';
 
 const double frame = 1 / 60;
-
-final DateTime sessionTime = DateTime.utc(2026, 12, 23);
 
 NeonProtocolController sessionOf(
   List<LevelDefinition> levels, {
@@ -17,15 +16,13 @@ NeonProtocolController sessionOf(
   final stored = storage ?? {};
   return NeonProtocolController(
     settingsRepository: LocalGameSettingsRepository(storage: () => stored),
-    highScoreRepository: LocalHighScoreRepository(storage: () => stored),
     levels: levels,
-    clock: () => sessionTime,
     systemReducesMotion: () => systemReducesMotion,
   );
 }
 
-/// The player starts beside the only cell, with the extraction point behind it.
-final LevelDefinition quickLevel = levelOf(['#####', '#PcX#', '#####']);
+/// The player starts beside the only keys, with the way out behind them.
+final LevelDefinition quickLevel = levelOf(['#####', '#PkX#', '#####']);
 
 /// Walks through [quickLevel] until it ends.
 void winLevel(NeonProtocolController controller) {
@@ -38,7 +35,17 @@ void winLevel(NeonProtocolController controller) {
   throw StateError('The level never ended');
 }
 
-void loseLevel(NeonProtocolController controller) {
-  controller.world!.player.takeDamage(1000);
+void loseLevel(
+  NeonProtocolController controller, {
+  HunterProfile to = HunterProfile.stroud,
+}) {
+  final world = controller.world!;
+  world.hunters.add(
+    Hunter(
+      profile: to,
+      position: world.player.position.clone(),
+      grid: world.grid,
+    ),
+  );
   controller.tick(frame);
 }

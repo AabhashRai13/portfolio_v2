@@ -36,11 +36,8 @@ class GameAudio {
   static const double _cellsToHalfVolume = 6;
   static const double _mostVariation = 0.25;
   static const Set<GameSound> _varied = {
-    GameSound.pulseShot,
-    GameSound.repeaterShot,
-    GameSound.wallHit,
-    GameSound.enemyHit,
-    GameSound.boltShot,
+    GameSound.footstep,
+    GameSound.ballBounce,
   };
 
   final SoundPlayer _player;
@@ -144,14 +141,12 @@ class GameAudio {
 }
 
 /// Makes all its players while loading: each costs the browser an audio context
-/// and a few milliseconds, too much to spend in the middle of a fight.
+/// and a few milliseconds, too much to spend while playing.
 class FlameSoundPlayer implements SoundPlayer {
   static const Duration _betweenPlayers = Duration(milliseconds: 20);
   static const Set<GameSound> _overlapping = {
-    GameSound.pulseShot,
-    GameSound.repeaterShot,
-    GameSound.wallHit,
-    GameSound.enemyHit,
+    GameSound.footstep,
+    GameSound.ballBounce,
   };
 
   /// Every player not yet released.

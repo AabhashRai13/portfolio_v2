@@ -1,19 +1,17 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
 
-const double _nearestDepth = 0.2;
-
-/// Neither behind the player nor lost in the fog.
-bool isDepthInSight(double depth) =>
-    depth >= _nearestDepth && depth <= viewDistance;
+const double nearestDepth = 0.2;
 
 /// A flat picture placed on the screen, either standing and facing the player
 /// or lying level. Mutable, so that each frame can reuse the last one's.
 class Billboard {
+  /// The sheet that the [frame] is cut from, or none for one of the items.
+  Paint? sheet;
   Rect frame = Rect.zero;
   double depth = 0;
   double left = 0;
@@ -24,15 +22,15 @@ class Billboard {
   bool isMirrored = false;
   bool hasBody = true;
 
-  /// Brightness of the light layer, from 0 to 1.
-  double light = 1;
-  Color lightColor = NeonPalette.white;
+  /// How much daylight falls on it, from 0 to 1.
+  double daylight = 1;
 
-  /// How far the body has turned white, from 0 to 1.
-  double heat = 0;
+  /// How much light it gives, from 0 to 1.
+  double glow = 0;
+  Color glowColor = SchoolColors.white;
 
-  /// Moves it this much nearer when sorting, to lie on top of its owner.
-  double nudge = 0;
+  /// What it fades into with distance.
+  Color haze = SchoolColors.white;
 
   double get width => right - left;
   double get height => bottom - top;
@@ -49,7 +47,7 @@ class Billboard {
     isFlat = false;
     left = screenX - width / 2 * scale;
     right = screenX + width / 2 * scale;
-    bottom = _screenY(camera, foot, depth);
+    bottom = camera.floorAt(depth) - foot * scale;
     top = bottom - height * scale;
   }
 
@@ -57,47 +55,41 @@ class Billboard {
     CameraView camera, {
     required double screenX,
     required double width,
-    required double rise,
   }) {
     final radius = width / 2;
-    final nearDepth = math.max(_nearestDepth, depth - radius);
-    final nearEdge = _screenY(camera, rise, nearDepth);
-    final farEdge = _screenY(camera, rise, depth + radius);
     final reach = radius * camera.focalLength / depth;
     isFlat = true;
     left = screenX - reach;
     right = screenX + reach;
-    top = math.min(nearEdge, farEdge);
-    bottom = math.max(nearEdge, farEdge);
+    top = camera.floorAt(depth + radius);
+    bottom = camera.floorAt(math.max(nearestDepth, depth - radius));
   }
-
-  static double _screenY(CameraView camera, double height, double depth) =>
-      camera.horizon + (0.5 - height) * camera.focalLength / depth;
 
   /// Farthest first, with flat ones under everything that stands.
   static int compareForDrawing(Billboard a, Billboard b) {
     if (a.isFlat != b.isFlat) return a.isFlat ? -1 : 1;
-    return (b.depth - b.nudge).compareTo(a.depth - a.nudge);
+    return b.depth.compareTo(a.depth);
   }
 
-  /// Blended over the picture, so its alpha is how much of it is hidden.
-  int bodyTint(Color fog) {
-    final hidden = 1 - spriteVisibility(depth);
-    final glow = heat * (1 - hidden);
-    final alpha = hidden + glow;
-    if (alpha == 0) return 0;
+  /// Blended over the picture, so its alpha is how much of it is hidden, by
+  /// darkness and by the haze in front of it.
+  int bodyTint(DistanceFog fog) {
+    final visible = fog.visibilityAt(depth);
+    final hidden = 1 - visible * daylight;
+    if (hidden <= 0) return 0;
+    final hazeShare = (1 - visible) / hidden;
     return packColor(
-      alpha,
-      (fog.r * hidden + glow) / alpha,
-      (fog.g * hidden + glow) / alpha,
-      (fog.b * hidden + glow) / alpha,
+      hidden,
+      haze.r * hazeShare,
+      haze.g * hazeShare,
+      haze.b * hazeShare,
     );
   }
 
-  int get lightTint => packColor(
-    light * lampVisibility(depth),
-    lightColor.r,
-    lightColor.g,
-    lightColor.b,
+  int glowTint(DistanceFog fog) => packColor(
+    glow * fog.visibilityAt(depth),
+    glowColor.r,
+    glowColor.g,
+    glowColor.b,
   );
 }

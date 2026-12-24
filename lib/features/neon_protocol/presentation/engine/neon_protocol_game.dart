@@ -12,18 +12,17 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hiding_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/particle_pool.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/weapon_renderer.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
   NeonProtocolGame({
@@ -35,21 +34,19 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     pauseWhenBackgrounded = false;
   }
 
-  /// Heights as shares of the screen's.
+  /// As a share of the screen's height.
   static const double _bobHeight = 0.007;
-  static const double _shakeHeight = 0.012;
-  static const double _shakeSpeed = 75;
 
   final NeonProtocolController controller;
   final GameInput input;
   final GameAudio audio;
 
   late final GameWorld _backdrop = GameWorld(controller.firstLevel);
-  final Future<GameArt> _art = GameArt.paint();
+  late final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
   final MinimapRenderer _minimap = MinimapRenderer();
-  ScreenEffects _effects = ScreenEffects();
-  late ParticlePool _particles = ParticlePool(_detail.maxParticles);
+  final ScreenEffects _effects = ScreenEffects();
+  final HidingView _hidingView = HidingView();
   GameWorld? _world;
   _Renderers? _renderers;
   double _time = 0;
@@ -58,7 +55,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   GameWorld get _worldInView => controller.world ?? _backdrop;
 
   @override
-  Color backgroundColor() => NeonPalette.fog(_worldInView.level.theme);
+  Color backgroundColor() => GamePalette.haze(_worldInView.level.theme);
 
   @override
   Future<void> onLoad() async {
@@ -66,7 +63,6 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _renderers = (
       scene: SceneRenderer(art),
       sprites: SpriteRenderer(art),
-      weapon: WeaponRenderer(art),
     );
   }
 
@@ -82,7 +78,6 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   void update(double dt) {
     super.update(dt);
     if (!identical(_worldInView, _world)) _enterWorld();
-    _applySettings();
     // Flame also calls this while laying out, with no time passed. Listeners
     // could not rebuild then, so nothing may change.
     if (_isInterrupted || dt == 0) return;
@@ -91,15 +86,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     final wasPlaying = controller.screen == GameScreen.playing;
     controller.tick(dt).forEach(_present);
     if (wasPlaying) _soundEnding();
-    input.afterStep();
-    _effects.update(dt);
-    _particles.update(dt);
   }
 
-  /// Once a level has ended, its last sparks and flashes still die down.
-  bool get _isInterrupted =>
-      controller.screen != GameScreen.playing &&
-      _world?.status == WorldStatus.running;
+  bool get _isInterrupted => controller.screen != GameScreen.playing;
 
   RenderDetail get _detail => switch (controller.settings.quality) {
     GraphicsQuality.low => RenderDetail.low,
@@ -110,15 +99,6 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   void _enterWorld() {
     _world = _worldInView;
     _time = 0;
-    _effects.dispose();
-    _effects = ScreenEffects();
-    _particles = ParticlePool(_detail.maxParticles);
-  }
-
-  void _applySettings() {
-    _effects.reducedMotion = controller.reducedMotion;
-    final capacity = _detail.maxParticles;
-    if (_particles.capacity != capacity) _particles = ParticlePool(capacity);
   }
 
   @override
@@ -135,15 +115,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     Canvas canvas,
     Size size,
   ) {
-    final (:scene, :sprites, :weapon) = renderers;
+    final (:scene, :sprites) = renderers;
     final detail = _detail;
-    final reducedMotion = _effects.reducedMotion;
-    _view.update(
-      size: size,
-      fovDegrees: controller.settings.fieldOfView,
-      player: world.player,
-      horizonShift: reducedMotion ? 0 : _headMovement(world) * size.height,
-    );
+    _lookAt(world, size);
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
@@ -154,8 +128,6 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       _view,
       detail,
       world.level.theme,
-      _time,
-      isChargerSpent: world.isChargerSpent,
     );
     sprites.render(
       canvas,
@@ -166,17 +138,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       detail.rayCount,
       _time,
     );
-    _particles.render(canvas, size, _view, scene.depth, detail.rayCount);
-    weapon.render(
-      canvas,
-      size,
-      world.player,
-      recoil: _effects.recoil,
-      firedWeapon: _effects.firedWeapon,
-      reducedMotion: reducedMotion,
-    );
+    if (world.player.isHiding) _hidingView.render(canvas, size);
     if (!identical(world, _backdrop)) {
-      _effects.render(canvas, size);
+      _effects.render(canvas, size, world);
       _minimap
         ..visible = input.minimapVisible.value
         ..render(canvas, size, world);
@@ -184,46 +148,48 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     canvas.restore();
   }
 
-  /// Camera bob and shake, as a share of the screen's height.
-  double _headMovement(GameWorld world) {
-    final step = world.player.bobPhase / Player.stride * 2 * math.pi;
-    return math.sin(step) * _bobHeight +
-        math.sin(_time * _shakeSpeed) * _effects.shake * _shakeHeight;
+  /// The eye follows the player about, and looks out of his hiding place
+  /// with him.
+  void _lookAt(GameWorld world, Size size) {
+    final fovDegrees = controller.settings.fieldOfView;
+    final sway = controller.reducedMotion
+        ? 0.0
+        : _headMovement(world) * size.height;
+    if (world.player.isHiding) {
+      _view.update(
+        size: size,
+        fovDegrees: fovDegrees,
+        player: world.player,
+        horizonShift: sway,
+      );
+    } else {
+      _view.follow(
+        size: size,
+        fovDegrees: fovDegrees,
+        player: world.player,
+        grid: world.grid,
+        horizonShift: sway,
+      );
+    }
   }
+
+  double _headMovement(GameWorld world) =>
+      math.sin(world.player.bobPhase / Player.stride * 2 * math.pi) *
+      _bobHeight;
 
   void _soundEnding() {
     switch (controller.screen) {
       case GameScreen.levelComplete || GameScreen.campaignComplete:
-        audio.play(GameSound.missionComplete);
-      case GameScreen.gameOver:
-        audio.play(GameSound.gameOver);
+        audio.play(GameSound.escaped);
+      case GameScreen.caught:
+        audio.play(GameSound.caught);
       case _:
         break;
     }
   }
 
-  void _present(GameEvent event) {
-    _effects.onEvent(event);
-    audio.onEvent(event, heardFrom: _world!.player.position);
-    void burst(int count, Color color) => _particles.burst(
-      event.position,
-      count: count,
-      color: color.toARGB32(),
-    );
-    switch (event.type) {
-      case GameEventType.wallHit:
-        burst(9, NeonPalette.weaponLight(_world!.player.weapons.current));
-      case GameEventType.enemyHit:
-        burst(12, NeonPalette.amber);
-      case GameEventType.enemyDestroyed:
-        burst(44, NeonPalette.ember);
-        burst(16, NeonPalette.steelEdge);
-      case GameEventType.boltFired:
-        burst(6, NeonPalette.amber);
-      case _:
-        break;
-    }
-  }
+  void _present(GameEvent event) =>
+      audio.onEvent(event, heardFrom: _world!.player.position);
 
   @override
   KeyEventResult onKeyEvent(
@@ -235,5 +201,4 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 typedef _Renderers = ({
   SceneRenderer scene,
   SpriteRenderer sprites,
-  WeaponRenderer weapon,
 });

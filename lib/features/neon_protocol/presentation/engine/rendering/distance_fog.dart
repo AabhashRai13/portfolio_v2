@@ -1,33 +1,27 @@
 import 'dart:math' as math;
 
-/// Nothing past this many cells is drawn.
-const double viewDistance = 24;
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 
-const double _surfaceDensity = 0.16;
-const double _spriteDensity = 0.075;
-const double _lampDensity = 0.035;
+/// How things fade with distance: hardly at first, then steadily to nothing.
+enum DistanceFog {
+  outdoors(viewDistance: 36),
+  indoors(viewDistance: 24);
 
-// Lower than the surfaces', so neon still burns where its wall has faded.
-const double _glowDensity = 0.07;
+  const DistanceFog({required this.viewDistance});
 
-/// How much of a wall or floor still shows through the fog, from 0 to 1.
-double surfaceVisibility(double distance) =>
-    math.exp(-_surfaceDensity * distance);
+  factory DistanceFog.of(LevelTheme theme) =>
+      theme.isOutdoors ? outdoors : indoors;
 
-/// Sprites fade more slowly, so robots stay readable across a hall.
-double spriteVisibility(double distance) =>
-    math.exp(-_spriteDensity * distance);
+  static const double _clearness = 1.6;
 
-/// Reaches zero at [viewDistance], so far neon fades in instead of popping.
-double glowVisibility(double distance) => _lightThrough(_glowDensity, distance);
+  /// Nothing past this many cells is drawn.
+  final double viewDistance;
 
-/// Robots' lamps carry furthest, as they are how to tell robots apart.
-double lampVisibility(double distance) => _lightThrough(_lampDensity, distance);
-
-double _lightThrough(double density, double distance) {
-  final reach = distance / viewDistance;
-  if (reach >= 1) return 0;
-  return math.exp(-density * distance) * (1 - reach * reach * reach);
+  /// How much of a thing still shows through the fog, from 0 to 1.
+  double visibilityAt(double distance) {
+    if (distance >= viewDistance) return 0;
+    return 1 - math.pow(distance / viewDistance, _clearness).toDouble();
+  }
 }
 
 /// Channels run from 0 to 1.

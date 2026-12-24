@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/neon_palette.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
 
@@ -68,7 +68,7 @@ class SettingsOverlay extends StatelessWidget {
   );
 }
 
-final TextStyle _labelStyle = SiteText.tagline(NeonPalette.white, size: 18);
+final TextStyle _labelStyle = SiteText.tagline(GamePalette.chalk, size: 18);
 
 class _SettingSlider extends StatelessWidget {
   const _SettingSlider({
@@ -101,11 +101,11 @@ class _SettingSlider extends StatelessWidget {
           data: SliderThemeData(
             trackHeight: 4,
             trackShape: const RectangularSliderTrackShape(),
-            activeTrackColor: NeonPalette.ceramic,
-            inactiveTrackColor: NeonPalette.steelDark,
-            thumbColor: NeonPalette.white,
+            activeTrackColor: GamePalette.chalkDim,
+            inactiveTrackColor: GamePalette.slateLight,
+            thumbColor: GamePalette.chalk,
             thumbShape: const _BlockThumb(),
-            overlayColor: NeonPalette.white.withValues(alpha: 0.18),
+            overlayColor: GamePalette.chalk.withValues(alpha: 0.18),
           ),
           child: SizedBox(
             height: menuControlHeight,
@@ -195,9 +195,9 @@ class _GraphicsChoice extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: switch (isChosen) {
-              true => NeonPalette.ceramic,
-              false when isHovered || isFocused => NeonPalette.steelDark,
-              false => NeonPalette.steelShadow,
+              true => GamePalette.chalkDim,
+              false when isHovered || isFocused => GamePalette.slateLight,
+              false => GamePalette.slate,
             },
             border: isFocused
                 ? const Border.fromBorderSide(menuFocusEdge)
@@ -206,7 +206,7 @@ class _GraphicsChoice extends StatelessWidget {
           child: Text(
             _name(quality),
             style: SiteText.tagline(
-              isChosen ? NeonPalette.recess : NeonPalette.white,
+              isChosen ? GamePalette.ink : GamePalette.chalk,
               size: 17,
             ),
           ),
@@ -251,16 +251,16 @@ class _SettingSwitch extends StatelessWidget {
     alignment: isOn ? Alignment.centerRight : Alignment.centerLeft,
     decoration: BoxDecoration(
       color: switch (isOn) {
-        true => NeonPalette.ceramic,
-        false when isActive => NeonPalette.steel,
-        false => NeonPalette.steelDark,
+        true => GamePalette.chalkDim,
+        false when isActive => GamePalette.slateLight,
+        false => GamePalette.slateLight,
       },
       border: isFocused ? const Border.fromBorderSide(menuFocusEdge) : null,
     ),
     child: SizedBox(
       width: 20,
       height: 20,
-      child: ColoredBox(color: isOn ? NeonPalette.recess : NeonPalette.ceramic),
+      child: ColoredBox(color: isOn ? GamePalette.ink : GamePalette.chalkDim),
     ),
   );
 }

@@ -1,25 +1,18 @@
-import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 
+/// Recordings in `assets/audio/neon_protocol/`, credited there.
 enum GameSound {
-  pulseShot('pulse_shot.wav'),
-  repeaterShot('repeater_shot.wav'),
-  lanceShot('lance_shot.wav'),
-  emptyClip('empty_clip.wav'),
-  reload('reload.wav'),
-  wallHit('wall_hit.wav'),
-  enemyHit('enemy_hit.wav'),
-  enemyDestroyed('enemy_destroyed.wav'),
-  enemyAlert('enemy_alert.wav'),
-  boltShot('bolt_shot.wav'),
-  playerHurt('player_hurt.wav'),
-  pickup('pickup.wav'),
-  cell('cell.wav'),
+  footstep('footstep.wav'),
+  ballThrow('ball_throw.wav'),
+  ballBounce('ball_bounce.wav'),
+  ballTaken('ball_taken.wav'),
+  itemTaken('item_taken.wav'),
   door('door.wav'),
-  charger('charger.wav'),
-  unlocked('unlocked.wav'),
-  missionComplete('mission_complete.wav'),
-  gameOver('game_over.wav'),
+  hide('hide.wav'),
+  whistle('whistle.wav'),
+  shout('shout.wav'),
+  caught('caught.wav'),
+  escaped('escaped.wav'),
   ambience('ambience.wav');
 
   const GameSound(this.file);
@@ -27,27 +20,19 @@ enum GameSound {
   final String file;
 }
 
+/// Being caught sounds as its screen appears instead, and what is only seen
+/// has no sound.
 GameSound? soundFor(GameEvent event) => switch (event.type) {
-  GameEventType.shotFired => _shotOf(event.weapon),
-  GameEventType.emptyClip => GameSound.emptyClip,
-  GameEventType.reloadStarted => GameSound.reload,
-  GameEventType.wallHit => GameSound.wallHit,
-  GameEventType.enemyHit => GameSound.enemyHit,
-  GameEventType.enemyDestroyed => GameSound.enemyDestroyed,
-  GameEventType.enemyAlerted => GameSound.enemyAlert,
-  GameEventType.boltFired => GameSound.boltShot,
-  GameEventType.playerHurt => GameSound.playerHurt,
-  GameEventType.pickupCollected ||
-  GameEventType.weaponCollected => GameSound.pickup,
-  GameEventType.cellCollected => GameSound.cell,
+  GameEventType.footstep => GameSound.footstep,
+  GameEventType.ballThrown => GameSound.ballThrow,
+  GameEventType.ballBounced => GameSound.ballBounce,
+  GameEventType.ballTaken => GameSound.ballTaken,
+  GameEventType.itemTaken => GameSound.itemTaken,
   GameEventType.doorOpened => GameSound.door,
-  GameEventType.chargerUsed => GameSound.charger,
-  GameEventType.extractionUnlocked => GameSound.unlocked,
-};
-
-GameSound? _shotOf(WeaponType? weapon) => switch (weapon) {
-  WeaponType.pulseBlaster => GameSound.pulseShot,
-  WeaponType.arcRepeater => GameSound.repeaterShot,
-  WeaponType.railLance => GameSound.lanceShot,
-  null => null,
+  GameEventType.hidden || GameEventType.leftHiding => GameSound.hide,
+  GameEventType.whistleBlown => GameSound.whistle,
+  GameEventType.shouted => GameSound.shout,
+  GameEventType.exitOpened ||
+  GameEventType.suspicionRaised ||
+  GameEventType.caught => null,
 };
