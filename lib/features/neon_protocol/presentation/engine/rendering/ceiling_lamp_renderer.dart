@@ -89,8 +89,7 @@ class CeilingLampRenderer {
         if (depth < _nearestDepth) continue;
         _positions
           ..[corner * 2] = camera.screenXOf(x, y, depth)
-          ..[corner * 2 + 1] =
-              camera.horizon - 0.5 * camera.focalLength / depth;
+          ..[corner * 2 + 1] = camera.wallTopAt(depth);
         _texels
           ..[corner * 2] = alongShare * lampFrameSize.width
           ..[corner * 2 + 1] = acrossShare * lampFrameSize.height;

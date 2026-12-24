@@ -3,9 +3,28 @@ import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:universal_html/html.dart' as html;
 
-/// Fills its place, so that nothing of a half-loaded game shows behind it.
-class LoadFailure extends StatelessWidget {
-  const LoadFailure({super.key});
+/// Shown while the game's code or its art is on the way.
+class GameLoadProgress extends StatelessWidget {
+  const GameLoadProgress({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).homePalette;
+    return ColoredBox(
+      color: palette.sectionBackground,
+      child: Center(
+        child: CircularProgressIndicator(
+          color: palette.textStrong,
+          semanticsLabel: 'Loading the game',
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown when the game's code or its art did not arrive.
+class GameLoadFailure extends StatelessWidget {
+  const GameLoadFailure({super.key});
 
   @override
   Widget build(BuildContext context) {

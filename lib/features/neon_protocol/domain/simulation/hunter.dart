@@ -42,8 +42,6 @@ class Hunter {
   double suspicion = 0;
   bool seesPlayer = false;
   bool sawPlayerHide = false;
-
-  /// Whether he has done so since he last became alert.
   bool hasCalledTheOthers = false;
 
   bool get isAlert =>

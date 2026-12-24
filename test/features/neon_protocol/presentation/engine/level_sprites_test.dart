@@ -9,8 +9,10 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/billboard.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
@@ -76,16 +78,51 @@ void main() {
     expect(inSight(), isNotEmpty);
   });
 
+  testWidgets('an eye that follows the player has him in front of it', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    world.player.position.setValues(5.5, 5.5);
+    expect(inSight().where((sprite) => !sprite.isFlat), isEmpty);
+
+    List<Billboard> followed(double time) => sprites.inSight(
+      world,
+      CameraView()..follow(
+        size: const Size(120, 80),
+        fovDegrees: 70,
+        player: world.player,
+        grid: world.grid,
+      ),
+      time,
+    );
+    final standing = followed(0).singleWhere((sprite) => !sprite.isFlat);
+    expect(standing.sheet, same(art.player(WalkerView.back)));
+    expect(standing.frame, standingFrame(0));
+
+    world.step(1 / 60, PlayerIntent()..forward = 1);
+    final walking = followed(0).singleWhere((sprite) => !sprite.isFlat);
+    expect(walking.frame, walkingFrame(0));
+
+    world.player.hideIn(0, 5, outwards: Vector2(1, 0));
+    expect(followed(0).where((sprite) => !sprite.isFlat), isEmpty);
+  });
+
   testWidgets('only an alert hunter has a mark over his head', (tester) async {
     await openLevel(tester);
     final hunter = addMan(2);
     final calm = onlyStanding();
-    expect(calm.hunter, HunterProfile.stroud);
+    expect(
+      [
+        for (final view in WalkerView.values)
+          art.hunter(HunterProfile.stroud, view),
+      ],
+      contains(same(calm.sheet)),
+    );
     final head = calm.top;
 
     hunter.enter(HunterState.searching);
     final mark = inSight().singleWhere(
-      (sprite) => !sprite.isFlat && sprite.hunter == null,
+      (sprite) => !sprite.isFlat && sprite.sheet == null,
     );
     expect(mark.glow, greaterThan(0));
     expect(mark.bottom, lessThan(head + calm.height / 2));

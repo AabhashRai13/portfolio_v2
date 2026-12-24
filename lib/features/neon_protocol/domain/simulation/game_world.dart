@@ -144,7 +144,9 @@ class GameWorld {
 
   void _throwBall() {
     if (player.balls == 0 || player.isHiding) return;
-    player.balls--;
+    player
+      ..balls -= 1
+      ..faceAhead();
     balls.add(ThrownBall.from(player));
     _emit(GameEventType.ballThrown, player.position);
   }
@@ -157,8 +159,15 @@ class GameWorld {
         }
         _emit(GameEventType.hidden, player.position);
       case Interaction.leaveHiding:
+        for (final hunter in hunters) {
+          hunter.sawPlayerHide = false;
+        }
         _emit(GameEventType.leftHiding, player.position);
-      case Interaction.openDoor || null:
+      case Interaction.openDoor:
+        if (player.pace != Pace.creep) {
+          _makeNoise(_fixtures.facedCentre, _doorLoudness);
+        }
+      case null:
         break;
     }
   }
@@ -177,16 +186,15 @@ class GameWorld {
   }
 
   void _updateDoors(double dt) {
-    final openings = _fixtures.updateDoors(dt, player, hunters);
-    for (final (:position, :isByPlayer) in openings) {
+    for (final position in _fixtures.updateDoors(dt, player, hunters)) {
       _emit(GameEventType.doorOpened, position);
-      if (isByPlayer && player.pace != Pace.creep) {
-        _makeNoise(position, _doorLoudness);
-      }
     }
   }
 
+  /// Only the nearest hunter's steps are heard, so that they tell the player
+  /// where the closest danger is.
   void _updateHunters(double dt) {
+    final nearest = _nearestHunter();
     for (final hunter in hunters) {
       final wasAlert = hunter.isAlert;
       final steps = hunter.walked ~/ Hunter.stride;
@@ -197,30 +205,35 @@ class GameWorld {
         noises: _noises,
         dt: dt,
       );
-      if (hunter.walked ~/ Hunter.stride > steps) _takeStep(hunter);
-      if (hunter.isAlert && !wasAlert) _becomeAlert(hunter);
-      if (_wantsToCall(hunter)) _callTheOthers(hunter);
+      final hasStepped = hunter.walked ~/ Hunter.stride > steps;
+      if (hasStepped && identical(hunter, nearest)) {
+        _emit(GameEventType.footstep, hunter.position);
+      }
+      if (hunter.isAlert && !wasAlert) {
+        _emit(GameEventType.suspicionRaised, hunter.position);
+      }
+      if (hunter.profile.callsTheOthers) _callOnFirstSight(hunter);
     }
   }
 
-  void _takeStep(Hunter hunter) {
-    _emit(GameEventType.footstep, hunter.position);
-    if (hunter.profile.walksWithCane) {
-      _emit(GameEventType.caneTapped, hunter.position);
+  Hunter? _nearestHunter() {
+    Hunter? nearest;
+    for (final hunter in hunters) {
+      if (nearest == null || _distanceTo(hunter) < _distanceTo(nearest)) {
+        nearest = hunter;
+      }
     }
+    return nearest;
   }
 
-  void _becomeAlert(Hunter hunter) {
-    hunter.hasCalledTheOthers = false;
-    _emit(GameEventType.suspicionRaised, hunter.position);
-  }
+  double _distanceTo(Hunter hunter) =>
+      hunter.position.distanceToSquared(player.position);
 
-  bool _wantsToCall(Hunter hunter) =>
-      hunter.profile.callsTheOthers &&
-      !hunter.hasCalledTheOthers &&
-      HunterBrain.hasSpottedPlayer(hunter);
-
-  void _callTheOthers(Hunter hunter) {
+  /// Once for each search, however often he loses sight of the player.
+  void _callOnFirstSight(Hunter hunter) {
+    if (!hunter.isAlert) hunter.hasCalledTheOthers = false;
+    if (hunter.hasCalledTheOthers) return;
+    if (!HunterBrain.hasSpottedPlayer(hunter)) return;
     hunter.hasCalledTheOthers = true;
     _calls.add((position: player.position.clone(), loudness: _callLoudness));
     _emit(

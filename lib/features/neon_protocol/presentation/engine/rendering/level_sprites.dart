@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
@@ -19,14 +19,15 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/daylight.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hunter_look.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/walker_look.dart';
+import 'package:vector_math/vector_math.dart';
 
 /// Decides which pictures stand for the people and things in a level. The
 /// pictures are reused from frame to frame.
 class LevelSprites {
-  LevelSprites(GameArt art)
-    : _items = [for (final item in ItemSprite.values) art.item(item)];
+  LevelSprites(this._art)
+    : _items = [for (final item in ItemSprite.values) _art.item(item)];
 
   static const double _itemSize = 0.34;
   static const double _ballSize = 0.2;
@@ -45,6 +46,7 @@ class LevelSprites {
   static final double _hunterFrameWidth =
       _hunterFrameHeight * hunterFrameSize.aspectRatio;
 
+  final GameArt _art;
   final List<Rect> _items;
   final List<Billboard> _pool = [];
   final List<Billboard> _inSight = [];
@@ -62,6 +64,7 @@ class LevelSprites {
     if (!identical(world.grid, _grid)) _enter(world);
     _camera = camera;
     _inSight.clear();
+    if (!world.player.isHiding) _addPlayer(world.player, time);
     for (final hunter in world.hunters) {
       _addHunter(hunter, time);
     }
@@ -99,28 +102,46 @@ class LevelSprites {
     return null;
   }
 
+  /// Only an eye that follows the player has him in front of it.
+  void _addPlayer(Player player, double time) {
+    final look = WalkerLook.ofPlayer(
+      player,
+      eyeX: _camera.x,
+      eyeY: _camera.y,
+      time: time,
+    );
+    _addShadow(player.position.x, player.position.y, Player.radius * 2.6);
+    _addWalker(look, player.position, sheet: _art.player(look.view));
+  }
+
   void _addHunter(Hunter hunter, double time) {
-    final x = hunter.position.x;
-    final y = hunter.position.y;
-    final look = HunterLook.of(
+    final look = WalkerLook.ofHunter(
       hunter,
       eyeX: _camera.x,
       eyeY: _camera.y,
       time: time,
     );
+    final (x, y) = (hunter.position.x, hunter.position.y);
     _addShadow(x, y, Hunter.radius * 2.6);
-    _addStanding(
-      look.frame,
-      x,
-      y,
-      width: _hunterFrameWidth,
-      height: _hunterFrameHeight,
-      foot: -hunterFootRoom * _hunterFrameHeight,
-      isMirrored: look.isMirrored,
-      hunter: hunter.profile,
+    _addWalker(
+      look,
+      hunter.position,
+      sheet: _art.hunter(hunter.profile, look.view),
     );
     if (hunter.isAlert) _addAlarm(x, y);
   }
+
+  void _addWalker(WalkerLook look, Vector2 at, {required Paint sheet}) =>
+      _addStanding(
+        look.frame,
+        at.x,
+        at.y,
+        width: _hunterFrameWidth,
+        height: _hunterFrameHeight,
+        foot: -hunterFootRoom * _hunterFrameHeight,
+        isMirrored: look.isMirrored,
+        sheet: sheet,
+      );
 
   void _addAlarm(double x, double y) => _addStanding(
     _items[ItemSprite.alarm.index],
@@ -233,12 +254,12 @@ class LevelSprites {
     double glow = 0,
     bool isLit = false,
     double? depthSlack,
-    HunterProfile? hunter,
+    Paint? sheet,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
     _nextBillboard(x, y)
-      ..hunter = hunter
+      ..sheet = sheet
       ..isProp = depthSlack != null
       ..depthSlack = depthSlack ?? 0
       ..frame = frame
@@ -269,7 +290,7 @@ class LevelSprites {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
     _nextBillboard(x, y)
-      ..hunter = null
+      ..sheet = null
       ..isProp = false
       ..depthSlack = 0
       ..frame = _items[item.index]

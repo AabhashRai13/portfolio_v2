@@ -47,11 +47,16 @@ void main() {
   }
 
   group('sounds', () {
-    test('every event but being caught has one', () {
+    test('every event has one, but for those that are only seen', () {
+      const silent = {
+        GameEventType.caught,
+        GameEventType.exitOpened,
+        GameEventType.suspicionRaised,
+      };
       for (final type in GameEventType.values) {
         expect(
           soundFor(_event(type)),
-          type == GameEventType.caught ? isNull : isNotNull,
+          silent.contains(type) ? isNull : isNotNull,
           reason: type.name,
         );
       }
@@ -142,7 +147,7 @@ void main() {
 
     test('fade with distance', () async {
       await unlock();
-      const type = GameEventType.suspicionRaised;
+      const type = GameEventType.whistleBlown;
       final near = loudnessOf(type);
       final far = loudnessOf(type, distance: 6);
       final farther = loudnessOf(type, distance: 18);
@@ -164,9 +169,9 @@ void main() {
       await unlock();
       audio
         ..setPaused(paused: true)
-        ..onEvent(_event(GameEventType.suspicionRaised))
+        ..onEvent(_event(GameEventType.whistleBlown))
         ..play(GameSound.caught);
-      expect(player.playedSounds, [GameSound.suspicion, GameSound.caught]);
+      expect(player.playedSounds, [GameSound.whistle, GameSound.caught]);
     });
   });
 

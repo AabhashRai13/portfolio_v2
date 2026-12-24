@@ -5,6 +5,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
+import 'package:vector_math/vector_math.dart';
 
 import '../helpers/test_levels.dart';
 
@@ -132,30 +133,7 @@ void main() {
       return (events: events, other: world.hunters.last);
     }
 
-    test('Dr Grimsby is given away by his cane', () {
-      Set<GameEventType> heardFrom(String hunter) {
-        final world = worldOf([
-          '############',
-          '#$hunter.........#',
-          '##########.#',
-          '#P.........#',
-          '############',
-        ]);
-        return {
-          for (var i = 0; i < 60 * 30; i++) ...[
-            ...(world..step(_step, PlayerIntent())).takeEvents().map(
-              (event) => event.type,
-            ),
-          ],
-        };
-      }
-
-      expect(heardFrom('1'), contains(GameEventType.caneTapped));
-      expect(heardFrom('2'), contains(GameEventType.footstep));
-      expect(heardFrom('2'), isNot(contains(GameEventType.caneTapped)));
-    });
-
-    test('Stub shouts for the others once he is sure', () {
+    test('Stub shouts for the others as he comes over to look', () {
       final (:events, :other) = afterBeingSeenBy('5', withAroundTheCorner: '3');
       expect(
         events.where((type) => type == GameEventType.shouted),
@@ -168,6 +146,30 @@ void main() {
       final (:events, :other) = afterBeingSeenBy('2', withAroundTheCorner: '3');
       expect(events, contains(GameEventType.whistleBlown));
       expect(other.isAlert, isTrue);
+    });
+
+    test('Mr Stroud blows it too when he heard the player first', () {
+      final world = worldOf(
+        hall.map((row) => row.replaceAll('4', '2')).toList(),
+      );
+      world.hunters.single.facing = math.pi;
+      world.player.angle = math.pi;
+      final running = PlayerIntent()
+        ..forward = 1
+        ..run = true;
+      final events = <GameEventType>[];
+      var heardFirst = false;
+      while (world.status == WorldStatus.running) {
+        world.step(_step, running);
+        events.addAll(world.takeEvents().map((event) => event.type));
+        final hunter = world.hunters.single;
+        heardFirst |= hunter.isAlert && !hunter.seesPlayer;
+      }
+      expect(heardFirst, isTrue);
+      expect(
+        events.where((type) => type == GameEventType.whistleBlown),
+        hasLength(1),
+      );
     });
 
     test('Mr Stroud also whistles when a noise had him searching already', () {
@@ -224,6 +226,39 @@ void main() {
     });
   });
 
+  test('only the nearest hunter is heard walking', () {
+    final world = worldOf([
+      '##############',
+      '#2...........#',
+      '############.#',
+      '#P#..........#',
+      '#.#.########.#',
+      '#.#..........#',
+      '#.############',
+      '#2...........#',
+      '##############',
+    ]);
+    double distanceTo(Vector2 position) =>
+        position.distanceTo(world.player.position);
+    var footsteps = 0;
+    for (var i = 0; i < 60 * 40; i++) {
+      world.step(_step, PlayerIntent());
+      final nearest = world.hunters
+          .map((hunter) => distanceTo(hunter.position))
+          .reduce(math.min);
+      for (final event in world.takeEvents()) {
+        if (event.type != GameEventType.footstep) continue;
+        footsteps++;
+        expect(distanceTo(event.position), closeTo(nearest, 0.1));
+      }
+    }
+    final strides = world.hunters
+        .map((hunter) => hunter.walked ~/ Hunter.stride)
+        .toList();
+    expect(strides, everyElement(greaterThan(3)));
+    expect(footsteps, inExclusiveRange(0, strides.reduce((a, b) => a + b)));
+  });
+
   group('hearing', () {
     const besideWall = [
       '##########',
@@ -252,13 +287,18 @@ void main() {
       world.player.balls = 1;
       world.step(_step, PlayerIntent()..throwBall = true);
       final hunter = world.hunters.single;
-      secondsUntil(world, () => hunter.state == HunterState.searching);
+      bool isOver() => world.status != WorldStatus.running;
       secondsUntil(
         world,
-        () =>
-            world.status == WorldStatus.caught ||
-            hunter.state == HunterState.lookingAround,
+        () => isOver() || hunter.state == HunterState.lookingAround,
       );
+      final ball = world.pickups.single;
+      expect(hunter.position.distanceTo(ball.position), lessThan(1));
+      secondsUntil(
+        world,
+        () => isOver() || hunter.state == HunterState.patrolling,
+      );
+      expect(world.status, WorldStatus.running);
     });
   });
 

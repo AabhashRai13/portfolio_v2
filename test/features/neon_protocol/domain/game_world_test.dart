@@ -166,6 +166,19 @@ void main() {
       expect(world.player.position.x, closeTo(2.5, 0.1));
     });
 
+    test('looks out of the face he went in by, not into the next locker', () {
+      final world = GameWorld(
+        levelOf(['######', '##LL##', '#P...#', '######']),
+      );
+      world.player
+        ..position = Vector2(2.3, 2.3)
+        ..angle = math.atan2(-0.3, 1);
+      run(world, intent: interacting());
+      expect(world.player.isHiding, isTrue);
+      expect(world.player.position.x.floor(), 3);
+      expect(math.sin(world.player.angle), closeTo(1, 1e-6));
+    });
+
     test('looks out of the side that the player got in by', () {
       final world = GameWorld(
         levelOf(['######', '#P...#', '#.LL.#', '#....#', '######']),
@@ -283,6 +296,84 @@ void main() {
         expect(run(world, intent: opening), contains(GameEventType.doorOpened));
         expect(world.hunters.single.isAlert, !creeps);
       }
+    });
+  });
+
+  group('a hunter who watched the player hide', () {
+    const lockerInTheHall = [
+      '##########L###',
+      '#4........P..#',
+      '##############',
+    ];
+
+    GameWorld hiddenAfterThrowingABall() {
+      final world = GameWorld(levelOf(lockerInTheHall));
+      world.player.balls = 1;
+      while (world.hunters.single.suspicion < 0.45) {
+        run(world);
+      }
+      world.player.angle = math.pi;
+      run(world, intent: PlayerIntent()..throwBall = true);
+      world.player.angle = -math.pi / 2;
+      run(world, intent: interacting());
+      expect(world.player.isHiding, isTrue);
+      return world;
+    }
+
+    test('does not catch him where a ball lands instead', () {
+      final world = hiddenAfterThrowingABall();
+      final events = run(world, seconds: 10);
+      expect(events, contains(GameEventType.ballBounced));
+      expect(world.status, WorldStatus.running);
+    });
+
+    test('forgets it once the player has come out', () {
+      final world = hiddenAfterThrowingABall();
+      run(world, intent: interacting());
+      expect(world.hunters.single.sawPlayerHide, isFalse);
+    });
+  });
+
+  group('a door', () {
+    const sealedOff = [
+      '###########',
+      '#1..D.....#',
+      '###########',
+      '####P######',
+      '###########',
+    ];
+
+    test('that a hunter opens is not taken for the player', () {
+      final world = GameWorld(levelOf(sealedOff), random: math.Random(7));
+      world.player.position = Vector2(4.5, 3.3);
+      final events = <GameEventType>[];
+      for (var second = 0; second < 60; second++) {
+        events.addAll(run(world, seconds: 1));
+        expect(world.hunters.single.isAlert, isFalse);
+      }
+      expect(events, contains(GameEventType.doorOpened));
+    });
+
+    const outOfSight = [
+      '########',
+      '#.PD...#',
+      '######.#',
+      '######2#',
+      '########',
+    ];
+
+    bool isHeardOpeningTheDoor({required bool creeping}) {
+      final world = GameWorld(levelOf(outOfSight));
+      world.hunters.single.facing = math.pi / 2;
+      world.player.angle = 0;
+      final events = run(world, intent: interacting()..creep = creeping);
+      expect(events, contains(GameEventType.doorOpened));
+      return world.hunters.single.isAlert;
+    }
+
+    test('that the player opens is heard, unless he creeps', () {
+      expect(isHeardOpeningTheDoor(creeping: false), isTrue);
+      expect(isHeardOpeningTheDoor(creeping: true), isFalse);
     });
   });
 

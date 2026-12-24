@@ -4,7 +4,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/ground_textures.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hand_sprite.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/prop_sprites.dart';
@@ -30,8 +29,8 @@ class GameArt {
     required _Texture sprites,
     required _Texture spriteLight,
     required _Texture props,
-    required Map<HunterProfile, _Texture> hunters,
-    required _Texture hand,
+    required Map<HunterProfile, _WalkSheets> hunters,
+    required _WalkSheets player,
     required _Texture lamp,
   }) : _walls = walls,
        _farWalls = walls.smoothed(),
@@ -49,10 +48,13 @@ class GameArt {
        _props = props,
        _farProps = props.smoothed(),
        _hunters = hunters,
-       _hand = hand,
+       _player = player,
        _lamp = lamp;
 
+  /// The walk sheets come first, because only they can fail, and by then
+  /// nothing else is made that would be left undisposed.
   static Future<GameArt> paint() async {
+    final [...hunters, player] = await _everyWalk();
     final sprites = SpriteSheet();
     paintItems(sprites);
     final spritePictures = sprites.finish();
@@ -60,10 +62,6 @@ class GameArt {
     paintProps(props);
     final propPictures = props.finish();
     propPictures.light.dispose();
-    final hand = SpriteSheet();
-    paintHand(hand);
-    final handPictures = hand.finish();
-    handPictures.light.dispose();
     return GameArt._(
       walls: await _Texture.of(
         paintWallAtlas(),
@@ -105,16 +103,8 @@ class GameArt {
         tileModeAcross: TileMode.decal,
         tileModeDown: TileMode.decal,
       ),
-      hunters: {
-        for (final profile in HunterProfile.values)
-          profile: await _Texture.ofAsset(hunterSheetAsset(profile)),
-      },
-      hand: await _Texture.of(
-        handPictures.body,
-        handSheetSize,
-        tileModeAcross: TileMode.decal,
-        tileModeDown: TileMode.decal,
-      ),
+      hunters: Map.fromIterables(HunterProfile.values, hunters),
+      player: player,
       lamp: await _Texture.of(
         paintLamp(),
         lampFrameSize,
@@ -124,6 +114,28 @@ class GameArt {
       ),
     );
   }
+
+  /// The hunters' sheets and then the player's, all loaded at once.
+  static Future<List<_WalkSheets>> _everyWalk() => Future.wait(
+    [
+      for (final profile in HunterProfile.values)
+        _walkSheets((view) => hunterSheetAsset(profile, view)),
+      _walkSheets(playerSheetAsset),
+    ],
+    cleanUp: (sheets) => sheets.values.forEach(_dispose),
+  );
+
+  static Future<_WalkSheets> _walkSheets(
+    String Function(WalkerView view) assetOf,
+  ) async {
+    final sheets = await Future.wait(
+      WalkerView.values.map((view) => _Texture.ofAsset(assetOf(view))),
+      cleanUp: _dispose,
+    );
+    return Map.fromIterables(WalkerView.values, sheets);
+  }
+
+  static void _dispose(_Texture texture) => texture.dispose();
 
   /// Averages the many texels that share a pixel far away.
   static const FilterQuality _smooth = FilterQuality.medium;
@@ -140,8 +152,8 @@ class GameArt {
   final _Texture _spriteLight;
   final _Texture _props;
   final _Texture _farProps;
-  final Map<HunterProfile, _Texture> _hunters;
-  final _Texture _hand;
+  final Map<HunterProfile, _WalkSheets> _hunters;
+  final _WalkSheets _player;
   final _Texture _lamp;
 
   /// Crisp pixels up close; smoothed where several texels share a pixel.
@@ -160,11 +172,12 @@ class GameArt {
 
   Paint get spriteLight => _spriteLight.paint;
 
-  Paint hunter(HunterProfile profile) => _hunters[profile]!.paint;
+  Paint hunter(HunterProfile profile, WalkerView view) =>
+      _hunters[profile]![view]!.paint;
+  Paint player(WalkerView view) => _player[view]!.paint;
 
   /// Only outdoor themes have one.
   Paint sky(LevelTheme theme) => _skies[theme]!.paint;
-  Paint get hand => _hand.paint;
   Paint get lamp => _lamp.paint;
 
   Rect item(ItemSprite item) => item.frame;
@@ -183,14 +196,17 @@ class GameArt {
       _spriteLight,
       _props,
       _farProps,
-      ..._hunters.values,
-      _hand,
+      for (final sheets in _hunters.values) ...sheets.values,
+      ..._player.values,
       _lamp,
     ]) {
       texture.dispose();
     }
   }
 }
+
+/// Somebody's walk, drawn from every side.
+typedef _WalkSheets = Map<WalkerView, _Texture>;
 
 class _Texture {
   _Texture._(
@@ -239,10 +255,14 @@ class _Texture {
   static Future<_Texture> ofAsset(String asset) async {
     final bytes = await rootBundle.load(asset);
     final codec = await instantiateImageCodec(bytes.buffer.asUint8List());
-    final frame = await codec.getNextFrame();
-    codec.dispose();
+    final Image image;
+    try {
+      image = (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
     return _Texture._(
-      frame.image,
+      image,
       quality: FilterQuality.medium,
       tileModeAcross: TileMode.decal,
       tileModeDown: TileMode.decal,

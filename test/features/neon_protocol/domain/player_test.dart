@@ -110,4 +110,38 @@ void main() {
     expect(player.bearingOf(Vector2(0, 1)), closeTo(math.pi / 2, 1e-6));
     expect(player.bearingOf(Vector2(0, -1)), closeTo(-math.pi / 2, 1e-6));
   });
+
+  group('his body', () {
+    test('is turned the way he looks when he comes in', () {
+      expect(playerAt(5.5, 5.5, angle: 1.2).heading, 1.2);
+    });
+
+    test('turns the way he walks, not the way he looks', () {
+      final player = playerAt(5.5, 5.5);
+      for (var frame = 0; frame < 30; frame++) {
+        player.move(PlayerIntent()..strafe = 1, field, 1 / 60);
+      }
+      expect(player.angle, 0);
+      expect(player.heading, closeTo(math.pi / 2, 1e-6));
+    });
+
+    test('takes a moment to turn round', () {
+      final player = playerAt(5.5, 5.5)
+        ..move(PlayerIntent()..forward = -1, field, 1 / 60);
+      expect(player.heading.abs(), inExclusiveRange(0, math.pi / 2));
+    });
+
+    test('stays as it is while he only looks round', () {
+      final player = playerAt(5.5, 5.5)
+        ..move(PlayerIntent()..turn = 1, field, 1 / 60);
+      expect(player.heading, 0);
+    });
+
+    test('turns the way he looks for a throw', () {
+      final player = playerAt(5.5, 5.5)
+        ..angle = 2
+        ..faceAhead();
+      expect(player.heading, 2);
+    });
+  });
 }

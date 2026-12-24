@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
@@ -11,8 +10,8 @@ const double nearestDepth = 0.2;
 /// A flat picture placed on the screen, either standing and facing the player
 /// or lying level. Mutable, so that each frame can reuse the last one's.
 class Billboard {
-  /// Whose sheet the [frame] is cut from, or none for an item or a prop.
-  HunterProfile? hunter;
+  /// The sheet that the [frame] is cut from, or none for an item or a prop.
+  Paint? sheet;
   bool isProp = false;
 
   /// How far behind it a wall may begin without hiding it. A prop against a
@@ -53,7 +52,7 @@ class Billboard {
     isFlat = false;
     left = screenX - width / 2 * scale;
     right = screenX + width / 2 * scale;
-    bottom = _floorAt(camera, depth) - foot * scale;
+    bottom = camera.floorAt(depth) - foot * scale;
     top = bottom - height * scale;
   }
 
@@ -67,12 +66,9 @@ class Billboard {
     isFlat = true;
     left = screenX - reach;
     right = screenX + reach;
-    top = _floorAt(camera, depth + radius);
-    bottom = _floorAt(camera, math.max(nearestDepth, depth - radius));
+    top = camera.floorAt(depth + radius);
+    bottom = camera.floorAt(math.max(nearestDepth, depth - radius));
   }
-
-  static double _floorAt(CameraView camera, double depth) =>
-      camera.horizon + 0.5 * camera.focalLength / depth;
 
   /// Farthest first, with flat ones under everything that stands.
   static int compareForDrawing(Billboard a, Billboard b) {

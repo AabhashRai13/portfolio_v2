@@ -178,13 +178,6 @@ abstract final class SchoolColors {
   static const signUnlitMark = Color(0xFFA8AEAB);
   static const itemLight = Color(0xFFFFE9AE);
 
-  static const skin = Color(0xFFE0AA82);
-  static const skinLight = Color(0xFFF0C29E);
-  static const skinShade = Color(0xFFB5805C);
-  static const sleeve = Color(0xFFC1472B);
-  static const sleeveLight = Color(0xFFD9623F);
-  static const sleeveShade = Color(0xFF8E2F1E);
-
   static SkyColors sky(LevelTheme theme) => switch (theme) {
     LevelTheme.playground || LevelTheme.corridors => const (
       zenith: Color(0xFF86AFD0),
@@ -209,6 +202,10 @@ abstract final class SchoolColors {
       roof: Color(0xFFA67A6B),
     ),
   };
+  static const skin = Color(0xFFE0AA82);
+  static const skinLight = Color(0xFFF0C29E);
+  static const skinShade = Color(0xFFB5805C);
+  static const sleeveShade = Color(0xFF8E2F1E);
 }
 
 typedef SkyColors = ({

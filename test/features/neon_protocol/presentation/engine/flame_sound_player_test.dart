@@ -5,7 +5,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/ga
 
 import '../../helpers/fake_audio_platform.dart';
 
-const _allPlayers = 17;
+const _allPlayers = 14;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

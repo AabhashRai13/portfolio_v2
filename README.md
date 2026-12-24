@@ -18,7 +18,7 @@
 ## What's inside
 
 A Flutter Web app with a home page, projects, skills, contact form, a Markdown-driven
-blog, a newsletter signup, and Bunk: a first-person stealth game tucked away at
+blog, a newsletter signup, and Bunk: a third-person stealth game tucked away at
 `/work/neon-protocol`, in which you sneak out of school past three rivals and two
 teachers. None of it downloads until you open that page. Backend is Firebase
 (Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR
@@ -63,10 +63,12 @@ flutter pub get
 flutter run -d chrome
 ```
 
-The game's sounds are synthesised by a script. After changing it, regenerate them:
+The game's sounds are CC0 recordings, credited in
+`assets/audio/neon_protocol/CREDITS.md`. To download and cut them again (needs
+ffmpeg):
 
 ```bash
-dart run tool/generate_neon_audio.dart
+tool/fetch_game_audio.sh
 ```
 
 Its pixel font is drawn in a script too. After changing a letter, rebuild the font file:
@@ -75,12 +77,9 @@ Its pixel font is drawn in a script too. After changing a letter, rebuild the fo
 dart run tool/generate_bunk_font.dart
 ```
 
-Its characters are drawn as SVG walk sheets. To turn a folder of new ones into the
-images the game loads (needs Google Chrome):
-
-```bash
-tool/convert_hunter_sheets.sh path/to/svg/folder
-```
+Its characters are walk sheets drawn in Claude Design, one PNG for each side a
+character is seen from: `<name>_<front|front_diag|side|back_diag|back>.png` in
+`assets/images/neon_protocol/`.
 
 ## Contributing — blog contributions are *very* welcome 🎉
 

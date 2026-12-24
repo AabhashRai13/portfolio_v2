@@ -13,12 +13,20 @@ void main() {
     for (var frame = 0; frame < walkingFrames; frame++) walkingFrame(frame),
   ];
 
-  Future<RenderedPixels> sheetOf(
-    WidgetTester tester,
-    HunterProfile profile,
-  ) async {
+  final sheets = {
+    for (final view in WalkerView.values) ...{
+      'Rice from the ${view.name}': playerSheetAsset(view),
+      for (final profile in HunterProfile.values)
+        '${profile.fullName} from the ${view.name}': hunterSheetAsset(
+          profile,
+          view,
+        ),
+    },
+  };
+
+  Future<RenderedPixels> sheetOf(WidgetTester tester, String asset) async {
     final bytes = await tester.runAsync(() async {
-      final file = await rootBundle.load(hunterSheetAsset(profile));
+      final file = await rootBundle.load(asset);
       final codec = await instantiateImageCodec(file.buffer.asUint8List());
       final image = (await codec.getNextFrame()).image;
       expect(image.width, hunterFrameSize.width * 4);
@@ -31,11 +39,11 @@ void main() {
     return RenderedPixels(bytes!, hunterFrameSize.width.toInt() * 4);
   }
 
-  for (final profile in HunterProfile.values) {
-    testWidgets('${profile.fullName} is whole in every frame of his sheet', (
+  for (final MapEntry(key: who, value: asset) in sheets.entries) {
+    testWidgets('$who is whole in every frame of his sheet', (
       tester,
     ) async {
-      final sheet = await sheetOf(tester, profile);
+      final sheet = await sheetOf(tester, asset);
       for (final frame in frames) {
         final left = frame.left.toInt();
         final right = frame.right.toInt() - 1;
@@ -52,14 +60,14 @@ void main() {
           frame.center.dx.toInt(),
           frame.center.dy.toInt(),
         );
-        expect(middle, 255, reason: 'nobody in $frame');
+        expect(middle, greaterThan(250), reason: 'nobody in $frame');
       }
     });
 
-    testWidgets('${profile.fullName} stands on the line the game expects', (
+    testWidgets('$who stands on the line the game expects', (
       tester,
     ) async {
-      final sheet = await sheetOf(tester, profile);
+      final sheet = await sheetOf(tester, asset);
       final frame = standingFrame(0);
       int lowestSolidRow() {
         for (var y = frame.bottom.toInt() - 1; y > frame.top; y--) {

@@ -27,18 +27,24 @@ enum Pace {
 }
 
 class Player {
-  Player({required this.position, this.angle = 0});
+  Player({required this.position, this.angle = 0}) : heading = angle;
 
   static const double radius = 0.25;
   static const double maxPitch = 0.6;
   static const int mostBalls = 3;
 
   /// Cells walked per step.
-  static const double stride = 1.4;
+  static const double stride = 0.8;
   static const double _widestLookFromHiding = 0.6;
+  static const double _bodyTurnPerSecond = 14;
 
   Vector2 position;
+
+  /// The way he looks.
   double angle;
+
+  /// The way his body is turned, which follows the way he walks.
+  double heading;
 
   /// Radians above level.
   double pitch = 0;
@@ -72,21 +78,20 @@ class Player {
       _heading(intent) * (pace.speed * dt),
       radius: Player.radius,
     );
-    final walked = end.distanceTo(position);
+    final step = end - position;
     position = end;
-    bobPhase += walked;
-    _isMoving = walked > 0;
+    bobPhase += step.length;
+    _isMoving = step.length > 0;
+    if (_isMoving) _turnBodyTowards(math.atan2(step.y, step.x), dt);
   }
 
-  /// Steps into the wall cell at ([x], [y]) and looks out of the side that
-  /// faces [outwards], a step along one axis.
+  /// Steps into the wall cell at ([x], [y]) and looks [outwards] from it.
   void hideIn(int x, int y, {required Vector2 outwards}) {
-    final centre = Vector2(x + 0.5, y + 0.5);
     _hidingPlace = (
       entrance: position,
       outlook: math.atan2(outwards.y, outwards.x),
     );
-    position = centre + outwards * 0.4;
+    position = Vector2(x + 0.5, y + 0.5) + outwards * 0.4;
     angle = _hidingPlace!.outlook;
     pitch = 0;
   }
@@ -97,6 +102,9 @@ class Player {
     position = place.entrance;
     _hidingPlace = null;
   }
+
+  /// A throw goes the way he looks, so his body has to turn there.
+  void faceAhead() => heading = angle;
 
   /// Radians clockwise from the view, from -π to π.
   double bearingOf(Vector2 direction) =>
@@ -114,6 +122,12 @@ class Player {
       place.outlook - _widestLookFromHiding,
       place.outlook + _widestLookFromHiding,
     );
+  }
+
+  void _turnBodyTowards(double direction, double dt) {
+    final turn = (direction - heading + math.pi) % (2 * math.pi) - math.pi;
+    final atMost = _bodyTurnPerSecond * dt;
+    heading += turn.clamp(-atMost, atMost);
   }
 
   static Pace _paceOf(PlayerIntent intent) {

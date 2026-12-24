@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:vector_math/vector_math.dart';
@@ -18,6 +19,47 @@ void main() {
       player: player,
       horizonShift: horizonShift,
     );
+
+  group('following the player', () {
+    const size = Size(800, 450);
+    final yard = LevelGrid.parse(
+      ['#' * 12, for (var y = 0; y < 8; y++) '#${'.' * 10}#', '#' * 12]
+        ..[4] = '#....P.....#',
+    );
+
+    CameraView following(Player player) =>
+        CameraView()
+          ..follow(size: size, fovDegrees: 70, player: player, grid: yard);
+
+    test('the eye is behind him, above him and looks down a little', () {
+      final player = Player(position: Vector2(6.5, 4.5));
+      final camera = following(player);
+      final ahead = camera.project(player.position.x, player.position.y);
+      expect(ahead.depth, inInclusiveRange(1.5, 3));
+      expect(ahead.screenX, lessThan(size.width / 2));
+      expect(camera.eyeHeight, greaterThan(0.5));
+      expect(camera.horizon, lessThan(size.height / 2));
+      expect(camera.floorAt(ahead.depth), lessThan(size.height));
+    });
+
+    test('it turns with him', () {
+      final player = Player(position: Vector2(6.5, 4.5), angle: math.pi / 2);
+      final camera = following(player);
+      expect(camera.y, lessThan(player.position.y));
+      expect(camera.forwardY, closeTo(1, 1e-9));
+    });
+
+    test('a wall at his back brings the eye in instead of through it', () {
+      final player = Player(position: Vector2(1.4, 4.5));
+      final camera = following(player);
+      expect(camera.x, greaterThan(1));
+      expect(camera.x, lessThanOrEqualTo(player.position.x));
+      expect(
+        camera.eyeHeight,
+        lessThan(following(Player(position: Vector2(6.5, 4.5))).eyeHeight),
+      );
+    });
+  });
 
   test('a point straight ahead lands mid-screen at its depth', () {
     final camera = viewFrom(Player(position: Vector2(1.5, 1.5)));

@@ -11,9 +11,6 @@ import 'package:vector_math/vector_math.dart';
 
 enum Interaction { openDoor, hide, leaveHiding }
 
-/// A shut door that began to open, by its centre.
-typedef DoorOpening = ({Vector2 position, bool isByPlayer});
-
 /// The doors and hiding places that the player can use.
 class Fixtures {
   Fixtures(this._grid);
@@ -22,7 +19,6 @@ class Fixtures {
 
   final LevelGrid _grid;
   final RayHit _faced = RayHit();
-  Door? _openedByPlayer;
 
   Interaction? availableTo(Player player) {
     if (player.isHiding) return Interaction.leaveHiding;
@@ -42,11 +38,14 @@ class Fixtures {
     return isShutDoor ? Interaction.openDoor : null;
   }
 
+  /// The middle of the door or hiding place that was last looked at.
+  Vector2 get facedCentre => Vector2(_faced.cellX + 0.5, _faced.cellY + 0.5);
+
   Interaction? operate(Player player) {
     final interaction = availableTo(player);
     switch (interaction) {
       case Interaction.openDoor:
-        _openedByPlayer = _facedDoor..open();
+        _facedDoor.open();
       case Interaction.hide:
         player.hideIn(
           _faced.cellX,
@@ -61,32 +60,25 @@ class Fixtures {
     return interaction;
   }
 
-  List<DoorOpening> updateDoors(
-    double dt,
-    Player player,
-    List<Hunter> hunters,
-  ) {
-    final openings = <DoorOpening>[];
+  /// The centres of the doors that began to open.
+  List<Vector2> updateDoors(double dt, Player player, List<Hunter> hunters) {
+    final opened = <Vector2>[];
     for (final door in _grid.doors) {
       if (door.isOpening && door.openness == 0) {
-        openings.add((
-          position: Vector2(door.x + 0.5, door.y + 0.5),
-          isByPlayer: identical(door, _openedByPlayer),
-        ));
+        opened.add(Vector2(door.x + 0.5, door.y + 0.5));
       }
       final isOccupied =
           door.openness > 0 && _isOccupied(door, player, hunters);
       door.update(dt, occupied: isOccupied);
     }
-    _openedByPlayer = null;
-    return openings;
+    return opened;
   }
+
+  Door get _facedDoor => _grid.doorAt(_faced.cellX, _faced.cellY)!;
 
   Vector2 _outOfFacedSide(Player player) => _faced.crossedVertical
       ? Vector2(-math.cos(player.angle).sign, 0)
       : Vector2(0, -math.sin(player.angle).sign);
-
-  Door get _facedDoor => _grid.doorAt(_faced.cellX, _faced.cellY)!;
 
   static bool _isOccupied(Door door, Player player, List<Hunter> hunters) =>
       overlapsCell(player.position, Player.radius, door.x, door.y) ||
