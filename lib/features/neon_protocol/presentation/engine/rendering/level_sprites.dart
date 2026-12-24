@@ -39,10 +39,10 @@ class LevelSprites {
   static final double _propHeight = propFrameSize.height / propPixelsPerCell;
 
   static const double _alarmSize = 0.17;
-  static const double _alarmFoot = 0.95;
+  static const double _alarmFoot = 0.72;
 
   /// A frame leaves room above the head of all but the tallest hunter.
-  static const double _hunterFrameHeight = 1.12;
+  static const double _hunterFrameHeight = 0.84;
   static final double _hunterFrameWidth =
       _hunterFrameHeight * hunterFrameSize.aspectRatio;
 

@@ -29,12 +29,12 @@ enum Pace {
 class Player {
   Player({required this.position, this.angle = 0}) : heading = angle;
 
-  static const double radius = 0.25;
+  static const double radius = 0.2;
   static const double maxPitch = 0.6;
   static const int mostBalls = 3;
 
   /// Cells walked per step.
-  static const double stride = 0.8;
+  static const double stride = 0.6;
   static const double _widestLookFromHiding = 0.6;
   static const double _bodyTurnPerSecond = 14;
 

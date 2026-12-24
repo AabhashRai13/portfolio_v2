@@ -15,11 +15,10 @@ class Hunter {
   }) : route = FlowField(grid, passesDoors: true),
        beat = _cellsAround(position, grid);
 
-  static const double radius = 0.25;
-  static const double height = 0.86;
+  static const double radius = 0.2;
 
   /// Cells walked per step.
-  static const double stride = 0.8;
+  static const double stride = 0.6;
   static const int _shortestWalk = 3;
   static const int _longestWalk = 11;
 

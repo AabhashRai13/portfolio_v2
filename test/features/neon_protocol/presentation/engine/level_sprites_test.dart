@@ -50,15 +50,14 @@ void main() {
     return hunter;
   }
 
-  List<Billboard> inSight() => sprites.inSight(
-    world,
-    CameraView()..update(
+  CameraView playersView() => CameraView()
+    ..update(
       size: const Size(120, 80),
       fovDegrees: 70,
       player: world.player,
-    ),
-    0,
-  );
+    );
+
+  List<Billboard> inSight() => sprites.inSight(world, playersView(), 0);
 
   Billboard onlyStanding() => inSight().singleWhere((sprite) => !sprite.isFlat);
 
@@ -105,6 +104,18 @@ void main() {
 
     world.player.hideIn(0, 5, outwards: Vector2(1, 0));
     expect(followed(0).where((sprite) => !sprite.isFlat), isEmpty);
+  });
+
+  testWidgets('a hunter fits through a doorway', (tester) async {
+    const doorwayHeight = 53 / 64;
+    await openLevel(tester);
+    addMan(2);
+    final hunter = onlyStanding();
+    final camera = playersView();
+    final lintel =
+        camera.floorAt(hunter.depth) -
+        doorwayHeight * camera.focalLength / hunter.depth;
+    expect(hunter.top, greaterThan(lintel));
   });
 
   testWidgets('only an alert hunter has a mark over his head', (tester) async {
