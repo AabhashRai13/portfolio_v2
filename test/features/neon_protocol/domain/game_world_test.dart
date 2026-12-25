@@ -1256,30 +1256,107 @@ void main() {
   });
 
   group('footsteps', () {
-    int ownStepsOver(PlayerIntent intent, {required double cells}) {
+    /// Moose has a lane to walk down, all of it in earshot of the player,
+    /// who is shut in beside it.
+    const lane = [
+      '#####',
+      '#3###',
+      '#.###',
+      '#.###',
+      '#.###',
+      '#.#P#',
+      '#.###',
+      '#.###',
+      '#.###',
+      '#.###',
+      '#####',
+    ];
+
+    final walking = PlayerIntent()..forward = 1;
+    final running = PlayerIntent()
+      ..forward = 1
+      ..run = true;
+    final creeping = PlayerIntent()
+      ..forward = 1
+      ..creep = true;
+
+    Iterable<GameEvent> stepsIn(
+      Iterable<GameEvent> events, {
+      GameEventType of = GameEventType.footstep,
+    }) => events.where((event) => event.type == of);
+
+    List<double> weightsOf(Iterable<GameEvent> steps) => [
+      for (final step in steps) step.weight,
+    ];
+
+    List<GameEvent> ownStepsOver(PlayerIntent intent, {required double cells}) {
       final world = GameWorld(levelOf(openField));
       final start = world.player.position.x;
-      var steps = 0;
+      final steps = <GameEvent>[];
       while (world.player.position.x - start < cells) {
-        steps += run(
-          world,
-          intent: intent,
-        ).where((type) => type == GameEventType.ownFootstep).length;
+        steps.addAll(
+          stepsIn(
+            eventsOf(world, intent: intent),
+            of: GameEventType.ownFootstep,
+          ),
+        );
       }
       return steps;
     }
 
+    List<GameEvent> stepsOfMooseOnPatrolOver({required double cells}) {
+      final world = GameWorld(levelOf(lane));
+      final moose = world.hunters.single
+        ..route.rebuild(1, 9)
+        ..enter(HunterState.patrolling);
+      final steps = <GameEvent>[];
+      while (moose.walked < cells) {
+        steps.addAll(stepsIn(eventsOf(world)));
+      }
+      return steps;
+    }
+
+    List<GameEvent> stepsOfMooseInAChase() {
+      final world = GameWorld(levelOf(['########', '#P....3#', '########']));
+      final moose = world.hunters.single..facing = math.pi;
+      while (!moose.isChasing) {
+        run(world);
+      }
+      return stepsIn(eventsOf(world, seconds: 1)).toList();
+    }
+
     test('the player’s own are heard walking and running, never creeping', () {
-      final walking = PlayerIntent()..forward = 1;
-      final running = PlayerIntent()
-        ..forward = 1
-        ..run = true;
-      final creeping = PlayerIntent()
-        ..forward = 1
-        ..creep = true;
-      expect(ownStepsOver(walking, cells: 4), inInclusiveRange(2, 4));
-      expect(ownStepsOver(running, cells: 4), inInclusiveRange(2, 4));
-      expect(ownStepsOver(creeping, cells: 4), 0);
+      expect(
+        ownStepsOver(walking, cells: 4),
+        hasLength(inInclusiveRange(2, 4)),
+      );
+      expect(
+        ownStepsOver(running, cells: 4),
+        hasLength(inInclusiveRange(2, 4)),
+      );
+      expect(ownStepsOver(creeping, cells: 4), isEmpty);
+    });
+
+    test('the player’s own weigh less at a walk than at a run', () {
+      final atAWalk = weightsOf(ownStepsOver(walking, cells: 4));
+      final atARun = weightsOf(ownStepsOver(running, cells: 4));
+      expect(atAWalk, isNotEmpty);
+      expect(atAWalk, everyElement(lessThan(1)));
+      expect(atARun, isNotEmpty);
+      expect(atARun, everyElement(1));
+    });
+
+    test('a hunter’s weigh less on patrol than in a chase', () {
+      final onPatrol = weightsOf(stepsOfMooseOnPatrolOver(cells: 4));
+      final inAChase = weightsOf(stepsOfMooseInAChase());
+      expect(onPatrol, isNotEmpty);
+      expect(onPatrol, everyElement(lessThan(1)));
+      expect(inAChase, isNotEmpty);
+      expect(inAChase, everyElement(1));
+    });
+
+    test('a hunter’s are heard at every other footfall, 1.2 cells apart', () {
+      expect(stepsOfMooseOnPatrolOver(cells: 6.5), hasLength(5));
     });
 
     /// Everybody but [still] walks down a lane of his own. From the nearest
