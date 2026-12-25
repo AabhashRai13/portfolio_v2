@@ -45,6 +45,10 @@ class Hunter {
 
   /// Cells walked per step.
   static const double stride = 0.6;
+
+  /// Cells between the steps that are heard: one foot's, since both make a
+  /// patter at a run.
+  static const double heardStride = stride * 2;
   static const int _shortestWalk = 3;
 
   final HunterProfile profile;
@@ -118,7 +122,7 @@ class Hunter {
 
   bool get hasMoved => walked > walkedBefore;
 
-  bool get hasTakenAStep => walked ~/ stride > walkedBefore ~/ stride;
+  bool get hasTakenAStep => walked ~/ heardStride > walkedBefore ~/ heardStride;
 
   void remember() {
     stateBefore = state;

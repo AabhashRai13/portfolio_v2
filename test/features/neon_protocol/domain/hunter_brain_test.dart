@@ -409,7 +409,7 @@ void main() {
           isFalse,
         );
       }
-      expect(footsteps, greaterThan(20));
+      expect(footsteps, greaterThan(10));
     });
   });
 

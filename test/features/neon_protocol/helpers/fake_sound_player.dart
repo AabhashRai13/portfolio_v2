@@ -16,9 +16,6 @@ class FakeSoundPlayer implements SoundPlayer {
 
   final List<GameSound> loads = [];
   final List<PlayedSound> played = [];
-
-  /// Null while no loop plays.
-  double? loopVolume;
   int disposals = 0;
 
   List<GameSound> get playedSounds => [
@@ -42,17 +39,7 @@ class FakeSoundPlayer implements SoundPlayer {
   );
 
   @override
-  Future<void> startLoop(GameSound sound, double volume) async =>
-      loopVolume = volume;
-
-  @override
-  Future<void> stopLoop() async => loopVolume = null;
-
-  @override
-  Future<void> dispose() async {
-    disposals++;
-    loopVolume = null;
-  }
+  Future<void> dispose() async => disposals++;
 }
 
 /// Fails either at once or through the future, as browsers do both.
@@ -77,12 +64,6 @@ class BrokenSoundPlayer implements SoundPlayer {
     double volume, {
     double balance = 0,
   }) => _fail();
-
-  @override
-  Future<void> startLoop(GameSound sound, double volume) => _fail();
-
-  @override
-  Future<void> stopLoop() => _fail();
 
   @override
   Future<void> dispose() => _fail();

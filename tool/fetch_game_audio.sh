@@ -1,6 +1,7 @@
 #!/bin/sh
-# Downloads the game's sounds, all of them CC0 recordings, and cuts each one
-# down to a short mono WAV. Needs curl, unzip and ffmpeg. Run from anywhere:
+# Downloads the game's sounds, all of them CC0 recordings from Freesound, and
+# cuts each one down to a short mono WAV. Needs curl, ffmpeg and bc. Run from
+# anywhere:
 #   tool/fetch_game_audio.sh
 # assets/audio/neon_protocol/CREDITS.md says where each sound comes from.
 set -eu
@@ -10,83 +11,30 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 made=$work/made
 mkdir "$made"
-kenney_pack=https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip
 freesound=https://cdn.freesound.org/previews
 
+# name to keep it under, Freesound's number for the sound and for its maker
 fetch() {
-  mkdir -p "$(dirname "$work/$2")"
-  curl -fsSL -A "Mozilla/5.0" -o "$work/$2" "$1"
+  curl -fsSL -A "Mozilla/5.0" -o "$work/$1.mp3" \
+    "$freesound/$(($2 / 1000))/$2_$3-hq.mp3"
 }
 
-# name, source, seconds to keep, peak in dB
-trim() {
-  ffmpeg -v error -y -i "$work/$2" \
-    -af "silenceremove=start_periods=1:start_threshold=-38dB,atrim=0:$3,afade=t=in:d=0.004,areverse,afade=t=in:d=0.04,areverse" \
-    -ac 1 -ar 22050 "$work/trimmed.wav"
-  write "$1" "$work/trimmed.wav" "$4"
+# Keeps a piece of a recording, coming in slowly for what has no beginning of
+# its own or is better without it:
+# name, recording, second to start at, seconds to keep, seconds to come in
+# over, seconds to die away over, peak in dB
+swell() {
+  ffmpeg -v error -y -ss "$3" -t "$4" -i "$work/$2.mp3" \
+    -af "afade=t=in:d=$5,areverse,afade=t=in:d=$6,areverse" \
+    -ac 1 -ar 22050 "$work/piece.wav"
+  write "$1" "$work/piece.wav" "$7"
 }
 
-# A trimmed sound played slower, which makes it deeper: name, sound, speed,
-# seconds to keep, peak in dB
-deepen() {
-  ffmpeg -v error -y -i "$made/$2.wav" \
-    -af "asetrate=22050*$3,aresample=22050,atrim=0:$4,afade=t=in:d=0.004,areverse,afade=t=in:d=0.06,areverse" \
-    -ac 1 -ar 22050 "$work/deepened.wav"
-  write "$1" "$work/deepened.wav" "$5"
-}
-
-# The footstep that everybody shares, played faster or slower so that the
-# hunters can be told apart: name, sound, speed, peak in dB
-pitch() {
-  ffmpeg -v error -y -i "$made/$2.wav" \
-    -af "asetrate=22050*$3,aresample=22050" -ac 1 -ar 22050 "$work/pitched.wav"
-  write "$1" "$work/pitched.wav" "$4"
-}
-
-# Sounds that nobody recorded. A bell is two high notes that flutter, and a
-# fire extinguisher is hiss that dies away: name, peak in dB
-ring() {
-  ffmpeg -v error -y -f lavfi -i "sine=f=2100:d=1.2" \
-    -f lavfi -i "sine=f=2650:d=1.2" -filter_complex \
-    "[0][1]amix=2,tremolo=f=28:d=0.9,afade=t=in:d=0.004,afade=t=out:st=1:d=0.2" \
-    -ac 1 -ar 22050 "$work/ring.wav"
-  write "$1" "$work/ring.wav" "$2"
-}
-
-hiss() {
-  ffmpeg -v error -y -f lavfi -i "anoisesrc=color=white:d=1:seed=7" \
-    -af "highpass=f=2500,afade=t=in:d=0.03,afade=t=out:st=0.4:d=0.6" \
-    -ac 1 -ar 22050 "$work/hiss.wav"
-  write "$1" "$work/hiss.wav" "$2"
-}
-
-# What tells the player how he stands: two soft notes going up when he is
-# noticed, a sting when a chase begins and two notes coming down when he is in
-# the clear: name, peak in dB
-notice() {
-  ffmpeg -v error -y -f lavfi -i "sine=f=660:d=0.12" \
-    -f lavfi -i "sine=f=880:d=0.12" -filter_complex "
-    [0]afade=t=in:d=0.01,afade=t=out:st=0.05:d=0.07[low];
-    [1]afade=t=in:d=0.01,afade=t=out:st=0.05:d=0.07[high];
-    [low][high]concat=n=2:v=0:a=1" -ac 1 -ar 22050 "$work/notice.wav"
-  write "$1" "$work/notice.wav" "$2"
-}
-
-sting() {
-  ffmpeg -v error -y -f lavfi -i \
-    "aevalsrc='(sgn(sin(2*PI*220*t))+sgn(sin(2*PI*233*t)))/4*exp(-9*t)':s=22050:d=0.35" \
-    -af "afade=t=in:d=0.002,afade=t=out:st=0.3:d=0.05" \
-    -ac 1 -ar 22050 "$work/sting.wav"
-  write "$1" "$work/sting.wav" "$2"
-}
-
-relax() {
-  ffmpeg -v error -y -f lavfi -i "sine=f=880:d=0.18" \
-    -f lavfi -i "sine=f=587:d=0.18" -filter_complex "
-    [0]afade=t=in:d=0.02,afade=t=out:st=0.08:d=0.1[high];
-    [1]afade=t=in:d=0.02,afade=t=out:st=0.06:d=0.12[low];
-    [high][low]concat=n=2:v=0:a=1" -ac 1 -ar 22050 "$work/relax.wav"
-  write "$1" "$work/relax.wav" "$2"
+# A swell that comes in at once, for what begins with a knock:
+# name, recording, second to start at, seconds to keep, seconds to die away
+# over, peak in dB
+cut() {
+  swell "$1" "$2" "$3" "$4" 0.004 "$5" "$6"
 }
 
 # Brings the loudest moment of a sound to the given peak.
@@ -99,50 +47,51 @@ write() {
   echo "$1"
 }
 
-# A stretch of birdsong whose last second is blended into its first, so that
-# it can go round and round without a join.
-loop() {
-  ffmpeg -v error -y -i "$work/$2" -filter_complex "
-    [0:a]atrim=$3:$(($3 + 9)),asetpts=PTS-STARTPTS,aresample=22050,asplit=3[a][b][c];
-    [a]atrim=8:9,asetpts=PTS-STARTPTS[tail];
-    [b]atrim=0:1,asetpts=PTS-STARTPTS[head];
-    [c]atrim=1:8,asetpts=PTS-STARTPTS[middle];
-    [tail][head]acrossfade=d=1:c1=tri:c2=tri[join];
-    [join][middle]concat=n=2:v=0:a=1" -ac 1 -ar 22050 "$work/loop.wav"
-  write "$1" "$work/loop.wav" "$4"
-}
+fetch sneakers 170506 1480854
+fetch trainers 170501 1480854
+fetch hard_shoes 50725 179538
+fetch handle 104020 179538
+fetch clothes 334219 4290188
+fetch stick 352719 6513636
+fetch football 378355 7020379
+fetch catch 514989 10132653
+fetch slap 321810 5501856
+fetch keys 788310 12262933
+fetch whistle 218318 1480854
+fetch shout 345431 4038846
+fetch bell 217486 4017029
+fetch extinguisher 561328 12280480
+fetch timpani 369394 5622625
+fetch relief 618526 11526892
+fetch slam 48980 120830
+fetch birds 387964 1738686
 
-fetch "$kenney_pack" kenney/pack.zip
-unzip -q "$work/kenney/pack.zip" -d "$work/kenney"
-fetch "$freesound/514/514640_11300839-hq.mp3" bounce/bounce.mp3
-fetch "$freesound/153/153092_2364699-hq.mp3" locker/locker.mp3
-fetch "$freesound/218/218318_1480854-hq.mp3" whistle/whistle.mp3
-fetch "$freesound/345/345431_4038846-hq.mp3" shout/shout.mp3
-fetch "$freesound/173/173958_2437358-hq.mp3" caught/caught.mp3
-fetch "$freesound/448/448275_8282364-hq.mp3" escaped/escaped.mp3
-fetch "$freesound/387/387964_1738686-hq.mp3" birds/birds.mp3
-
-trim footstep kenney/OGG/footstep05.ogg 0.35 -7
-pitch footstep_low footstep 0.78 -7
-pitch footstep_stub footstep 1.12 -7
-pitch footstep_slink footstep 1.25 -7
-trim door kenney/OGG/doorOpen_1.ogg 1.0 -4
-trim hide locker/locker.mp3 1.0 -4
-trim ball_throw kenney/OGG/cloth1.ogg 0.4 -8
-trim ball_bounce bounce/bounce.mp3 0.6 -4
-deepen ball_hit ball_bounce 0.55 0.5 -4
-trim ball_taken kenney/OGG/handleSmallLeather.ogg 0.4 -6
-trim item_taken kenney/OGG/handleCoins.ogg 0.6 -5
-trim whistle whistle/whistle.mp3 1.2 -4
-trim shout shout/shout.mp3 0.9 -4
-trim caught caught/caught.mp3 2.0 -4
-trim escaped escaped/escaped.mp3 2.5 -5
-loop ambience birds/birds.mp3 4 -12
-ring alarm_bell -7
-hiss spray -9
-notice noticed -10
-sting chased -8
-relax all_clear -10
+cut own_step_1 sneakers 5.005 0.3 0.08 -6
+cut own_step_2 sneakers 8.875 0.3 0.08 -6
+cut own_step_3 sneakers 19.27 0.3 0.08 -6
+cut rival_step_1 trainers 1.69 0.3 0.08 -6
+cut rival_step_2 trainers 10.615 0.3 0.08 -6
+cut rival_step_3 trainers 12.135 0.3 0.08 -6
+cut staff_step_1 hard_shoes 6.88 0.36 0.1 -6
+cut staff_step_2 hard_shoes 9.12 0.36 0.1 -6
+cut staff_step_3 hard_shoes 14.095 0.36 0.1 -6
+cut door handle 0.3 0.7 0.2 -6
+cut hide clothes 0 0.5 0.15 -8
+cut ball_throw stick 0.03 0.36 0.08 -8
+cut ball_bounce_1 football 1.255 0.4 0.15 -6
+cut ball_bounce_2 football 3.645 0.4 0.15 -6
+cut ball_hit slap 0.08 0.3 0.1 -6
+cut ball_taken catch 0 0.18 0.04 -8
+cut item_taken keys 0.27 0.6 0.15 -8
+cut whistle whistle 0.09 0.9 0.2 -9
+cut shout shout 0.06 0.7 0.1 -8
+cut alarm_bell bell 2.7 1.3 0.5 -9
+cut spray extinguisher 0.22 1.0 0.3 -8
+swell noticed timpani 0.04 0.9 0.15 0.5 -9
+cut chased timpani 0 1.3 0.6 -6
+cut all_clear relief 0.27 0.95 0.2 -8
+cut caught slam 0.02 1.2 0.4 -6
+swell escaped birds 4 2.2 0.4 0.9 -9
 
 # Only a whole new set takes the place of the old one.
 rm -f "$out"/*.wav
