@@ -93,6 +93,36 @@ class PixelArt {
     {'#': _outline, 's': _steelLight, 'r': GamePalette.alarm},
   );
 
+  static const heart = PixelArt(
+    [
+      '.##...##.',
+      '#rr#.#rr#',
+      '#rwr#rrr#',
+      '#rrrrrrr#',
+      '.#rrrrr#.',
+      '..#rrr#..',
+      '...#r#...',
+      '....#....',
+    ],
+    {'#': _outline, 'r': GamePalette.alarm, 'w': GamePalette.chalk},
+  );
+
+  /// A detention slip.
+  static const slip = PixelArt(
+    [
+      '########.',
+      '#wwwwww##',
+      '#w###www#',
+      '#wwwwwww#',
+      '#w#####w#',
+      '#wwwwwww#',
+      '#w###wrw#',
+      '#wwwwwww#',
+      '#########',
+    ],
+    {'#': _outline, 'w': GamePalette.chalk, 'r': GamePalette.alarm},
+  );
+
   static const shoe = PixelArt(
     [
       '.###.....',
@@ -103,6 +133,29 @@ class PixelArt {
       '#########',
     ],
     {'#': _outline, 'c': GamePalette.chalk},
+  );
+
+  /// Somebody bent low, on his toes.
+  static const creeper = PixelArt(
+    [
+      '................',
+      '.........cccc...',
+      '........cccccc..',
+      '........cccccc..',
+      '........cccccc..',
+      '....cccc.cccc...',
+      '..ccccccc.......',
+      '.ccccccccccccc..',
+      '.cccccccc..ccc..',
+      '.ccccccc........',
+      '.cccccccccc.....',
+      '..cccccccccc....',
+      '..ccc....ccc....',
+      '.ccc.....ccc....',
+      '.cc......cc.....',
+      'cccc.....cccc...',
+    ],
+    {'c': GamePalette.chalk},
   );
 
   static const pin = PixelArt(

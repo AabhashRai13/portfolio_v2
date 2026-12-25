@@ -346,14 +346,16 @@ void _paintShield(PixelPainter pixels, double left, double top) => pixels
   ..box(left + 1, top + 1, 6, 4, SchoolColors.wood)
   ..box(left + 2, top + 2, 4, 2, SchoolColors.metalLight);
 
+void _paintCorkboard(PixelPainter pixels) => pixels
+  ..box(5, 5, 55, 30, SchoolColors.shadow.withValues(alpha: 0.22))
+  ..box(4, 4, 56, 30, SchoolColors.woodShade)
+  ..box(4, 4, 56, 1, SchoolColors.woodLight)
+  ..box(6, 6, 52, 26, SchoolColors.cork)
+  ..box(6, 6, 52, 1, SchoolColors.corkShade);
+
 void paintNoticeboard(PixelPainter pixels) {
-  pixels
-    ..box(5, 5, 55, 30, SchoolColors.shadow.withValues(alpha: 0.22))
-    ..box(4, 4, 56, 30, SchoolColors.woodShade)
-    ..box(4, 4, 56, 1, SchoolColors.woodLight)
-    ..box(6, 6, 52, 26, SchoolColors.cork)
-    ..box(6, 6, 52, 1, SchoolColors.corkShade)
-    ..box(8, 8, 17, 14, SchoolColors.paper);
+  _paintCorkboard(pixels);
+  pixels.box(8, 8, 17, 14, SchoolColors.paper);
   for (var column = 0; column < 4; column++) {
     for (var row = 0; row < 3; row++) {
       final busy = (column * 3 + row * 5) % 4;
@@ -398,6 +400,34 @@ void paintNoticeboard(PixelPainter pixels) {
     (16.0, 24.0, SchoolColors.playBlue),
   ]) {
     pixels.box(x, y, 2, 2, color);
+  }
+}
+
+/// Which teacher is on duty where. There is only room to hint at the places,
+/// so Rice reads them out.
+void paintRota(PixelPainter pixels) {
+  _paintCorkboard(pixels);
+  pixels
+    ..box(4, 0, 56, 7, SchoolColors.posterNavy)
+    ..centredText(32, 1, 'DUTY', SchoolColors.paper)
+    ..box(8, 9, 48, 21, SchoolColors.paper)
+    ..box(8, 19, 48, 1, SchoolColors.paperShade)
+    ..box(39, 9, 1, 21, SchoolColors.paperShade);
+  _paintDuty(pixels, 'STROUD', 12, wordsOfThePlace: const [6, 5]);
+  _paintDuty(pixels, 'GRIMSBY', 22, wordsOfThePlace: const [4, 7]);
+}
+
+void _paintDuty(
+  PixelPainter pixels,
+  String teacher,
+  double y, {
+  required List<double> wordsOfThePlace,
+}) {
+  pixels.text(10, y, teacher, SchoolColors.ink);
+  var x = 41.0;
+  for (final width in wordsOfThePlace) {
+    pixels.box(x, y + 2, width, 2, SchoolColors.posterNavy);
+    x += width + 1;
   }
 }
 
@@ -449,6 +479,86 @@ void paintFirePoint(PixelPainter pixels) {
     ..box(27, 40, 5, 1, SchoolColors.ink)
     ..box(31, 40, 1, 12, SchoolColors.ink);
 }
+
+/// A bell and a box to break the glass of, for whoever wants the school out
+/// in the yard.
+void paintAlarmPoint(PixelPainter pixels) {
+  _paintBell(pixels, 32, 12);
+  _paintFireSign(pixels);
+  pixels
+    ..box(23, 35, 18, 18, SchoolColors.shadow.withValues(alpha: 0.25))
+    ..box(22, 34, 18, 18, SchoolColors.playRedShade)
+    ..box(23, 35, 16, 16, SchoolColors.playRed)
+    ..box(23, 35, 16, 1, SchoolColors.white.withValues(alpha: 0.35))
+    ..box(26, 38, 10, 10, SchoolColors.glassFromInside)
+    ..box(26, 38, 10, 1, SchoolColors.white)
+    ..disc(31, 43, 2, SchoolColors.ink);
+}
+
+/// The same once somebody has: the glass is gone and the bell is going.
+void paintSoundedAlarm(PixelPainter pixels) {
+  _paintBell(pixels, 32, 12);
+  for (final (from, to) in const [
+    (Offset(21, 6), Offset(18, 4)),
+    (Offset(20, 12), Offset(16, 12)),
+    (Offset(21, 18), Offset(18, 20)),
+    (Offset(43, 6), Offset(46, 4)),
+    (Offset(44, 12), Offset(48, 12)),
+    (Offset(43, 18), Offset(46, 20)),
+  ]) {
+    pixels.line(from, to, 1, SchoolColors.playRedShade);
+  }
+  _paintFireSign(pixels);
+  pixels
+    ..box(22, 34, 18, 18, SchoolColors.playRedShade)
+    ..box(23, 35, 16, 16, SchoolColors.playRed)
+    ..box(26, 38, 10, 10, SchoolColors.ink)
+    ..shape(const [
+      Offset(26, 38),
+      Offset(30, 38),
+      Offset(27, 42),
+    ], SchoolColors.glassFromInside)
+    ..shape(const [
+      Offset(36, 48),
+      Offset(36, 44),
+      Offset(33, 48),
+    ], SchoolColors.glassFromInside)
+    ..disc(31, 43, 2, SchoolColors.playYellow);
+}
+
+void _paintFireSign(PixelPainter pixels) => pixels
+  ..box(21, 21, 22, 9, SchoolColors.playRed)
+  ..box(21, 21, 22, 1, SchoolColors.white.withValues(alpha: 0.35))
+  ..centredText(32, 23, 'FIRE', SchoolColors.paper);
+
+/// An extinguisher on its bracket, under the sign that says where it is.
+void paintExtinguisherPoint(PixelPainter pixels) {
+  paintEmptyBracket(pixels);
+  pixels
+    ..box(34, 30, 9, 27, SchoolColors.shadow.withValues(alpha: 0.25))
+    ..box(26, 31, 12, 26, SchoolColors.playRed)
+    ..box(26, 31, 3, 26, SchoolColors.white.withValues(alpha: 0.3))
+    ..box(35, 31, 3, 26, SchoolColors.playRedShade)
+    ..box(26, 56, 12, 1, SchoolColors.playRedShade)
+    ..box(29, 26, 6, 5, SchoolColors.metalDark)
+    ..box(27, 24, 12, 2, SchoolColors.ink)
+    ..box(28, 38, 8, 8, SchoolColors.paper)
+    ..box(29, 40, 6, 1, SchoolColors.ink)
+    ..box(29, 43, 4, 1, SchoolColors.ink)
+    ..line(const Offset(38, 27), const Offset(42, 30), 1.5, SchoolColors.ink)
+    ..box(41, 30, 2, 16, SchoolColors.ink);
+}
+
+/// What is left on the wall once the extinguisher has been let off.
+void paintEmptyBracket(PixelPainter pixels) => pixels
+  ..box(24, 8, 16, 12, SchoolColors.playRed)
+  ..box(24, 8, 16, 1, SchoolColors.white.withValues(alpha: 0.35))
+  ..box(30, 10, 4, 6, SchoolColors.paper)
+  ..box(31, 9, 2, 1, SchoolColors.paper)
+  ..box(34, 11, 3, 1, SchoolColors.paper)
+  ..box(23, 33, 18, 2, SchoolColors.metalDark)
+  ..box(23, 50, 18, 2, SchoolColors.metalDark)
+  ..box(31, 33, 2, 19, SchoolColors.metalDark);
 
 /// The glass matches the panes that the floor's light is cut to.
 void paintSunnyWindow(PixelPainter pixels) {

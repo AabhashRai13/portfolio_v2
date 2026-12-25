@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
@@ -5,10 +7,13 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profi
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/hunter_voices.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
 import 'package:vector_math/vector_math.dart';
@@ -276,6 +281,103 @@ void main() {
     expect(bounce.volume, lessThan(sounds.played.first.volume * 0.75));
   });
 
+  testWidgets('steps to the player’s right are heard on the right', (
+    tester,
+  ) async {
+    final sounds = FakeSoundPlayer();
+    final game = await openGame(tester, soundPlayer: sounds);
+    game.controller.startNewGame();
+    final world = game.controller.world!;
+    world.player
+      ..position = Vector2(12.5, 2.5)
+      ..angle = math.pi / 2;
+    world.hunters.add(_manAt(Vector2(7.5, 1.5), world)..facing = math.pi);
+    playFor(game, seconds: 3);
+    final steps = sounds.played.where(
+      (played) => played.sound == GameSound.footstep,
+    );
+    expect(steps.first.balance, greaterThan(0.5));
+  });
+
+  testWidgets('what a hunter says is written up, until the level restarts', (
+    tester,
+  ) async {
+    final game = await openGame(tester);
+    Hunter addManBehindOnTheLeft() {
+      final world = game.controller.world!;
+      world.player
+        ..position = Vector2(12.5, 2.5)
+        ..angle = 0;
+      final man = _manAt(Vector2(7.5, 1.5), world)..facing = math.pi;
+      world.hunters.add(man);
+      return man;
+    }
+
+    Future<bool> isQuoted() async =>
+        _isWrittenAtTheLeft(await drawn(tester, _size, game.render));
+
+    game.controller.startNewGame();
+    final man = addManBehindOnTheLeft();
+    game.update(frame);
+    expect(await isQuoted(), isFalse);
+
+    man
+      ..enter(HunterState.stunned)
+      ..stateTime = HunterBrain.stunSeconds;
+    game.update(frame);
+    expect(await isQuoted(), isTrue);
+
+    game.controller.restartLevel();
+    addManBehindOnTheLeft();
+    game.update(frame);
+    expect(await isQuoted(), isFalse);
+  });
+
+  group('while a hunter to the left is heard to speak', () {
+    Future<(NeonProtocolGame, Hunter)> listen(WidgetTester tester) async {
+      final game = await openGame(tester);
+      game.controller.startNewGame();
+      final world = game.controller.world!;
+      world.player
+        ..position = Vector2(12.5, 2.5)
+        ..angle = math.pi / 2;
+      final man = _manAt(Vector2(16.5, 2.5), world)
+        ..facing = 0
+        ..enter(HunterState.stunned)
+        ..stateTime = HunterBrain.stunSeconds;
+      world.hunters.add(man);
+      game.update(frame);
+      return (game, man);
+    }
+
+    testWidgets('no arc cuts through his words', (tester) async {
+      final (game, man) = await listen(tester);
+      man.suspicion = 0;
+      final clear = await drawn(tester, _size, game.render);
+      final written = _chalkAtTheLeft(clear);
+      expect(written, isNotEmpty);
+
+      man.suspicion = 1;
+      final crossed = await drawn(tester, _size, game.render);
+      expect(_chalkAtTheLeft(crossed), written);
+      expect(
+        [for (var y = 40; y < 120; y++) crossed.redAt(28, y)],
+        contains(greaterThan(200)),
+        reason: 'the arc runs through the line',
+      );
+    });
+
+    testWidgets('nothing is written in the dark of a detention', (
+      tester,
+    ) async {
+      final (game, _) = await listen(tester);
+      final world = game.controller.world!..secondsSinceDetention = 0.8;
+      final whileHeSpeaks = await view(tester, game);
+      world.elapsed += HunterVoices.secondsShown;
+      expect(whileHeSpeaks, await view(tester, game));
+    });
+  });
+
   testWidgets('a level that ends says so once, after its last events', (
     tester,
   ) async {
@@ -320,6 +422,18 @@ void main() {
   ) async {
     expect((await openGame(tester)).pauseWhenBackgrounded, isFalse);
   });
+}
+
+bool _isWrittenAtTheLeft(RenderedPixels pixels) =>
+    _chalkAtTheLeft(pixels).isNotEmpty;
+
+Set<(int, int)> _chalkAtTheLeft(RenderedPixels pixels) {
+  final chalk = GamePalette.chalk.toARGB32() << 8 & 0xFFFFFFFF | 0xFF;
+  return {
+    for (var y = 40; y < 120; y++)
+      for (var x = 8; x < 60; x++)
+        if (pixels.at(x, y) == chalk) (x, y),
+  };
 }
 
 void _addWaryMan(GameWorld world) => world.hunters.add(

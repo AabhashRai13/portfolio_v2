@@ -122,6 +122,14 @@ void main() {
     expect(control('Throw'), findsNothing);
   });
 
+  testWidgets('Crawl keeps him down until it is touched again', (tester) async {
+    await show(tester);
+    await (await touch(tester, 'Crawl')).up();
+    expect(controller.intent.crawl, isTrue);
+    await (await touch(tester, 'Crawl')).up();
+    expect(controller.intent.crawl, isFalse);
+  });
+
   testWidgets('Use shows only beside something to use', (tester) async {
     await show(tester);
     expect(control('Use'), findsNothing);

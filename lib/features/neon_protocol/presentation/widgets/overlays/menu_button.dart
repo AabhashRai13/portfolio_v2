@@ -70,22 +70,31 @@ const BorderSide menuFocusEdge = BorderSide(
   width: 2,
 );
 
-/// Buttons one above the other, the first of them the primary one.
+/// Buttons one above the other, or side by side where height is short. The
+/// first of them is the primary one.
 class MenuButtons extends StatelessWidget {
-  const MenuButtons(this.actions, {super.key});
+  const MenuButtons(this.actions, {this.areSideBySide = false, super.key});
+
+  static const double _gap = 8;
 
   final Map<String, VoidCallback> actions;
+  final bool areSideBySide;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
-    children: [
+  Widget build(BuildContext context) {
+    final buttons = [
       for (final (index, MapEntry(key: label, value: onPressed))
           in actions.entries.indexed)
         MenuButton(label, onPressed: onPressed, isPrimary: index == 0),
-    ],
-  );
+    ];
+    return areSideBySide
+        ? Wrap(spacing: _gap, runSpacing: _gap, children: buttons)
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _gap,
+            children: buttons,
+          );
+  }
 }
 
 /// Something in a menu that a click, a tap, Enter or Space activates.

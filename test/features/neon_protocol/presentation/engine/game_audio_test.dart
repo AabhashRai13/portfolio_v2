@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
@@ -12,8 +13,8 @@ import '../../helpers/fake_sound_player.dart';
 
 final _here = Vector2(3.5, 3.5);
 
-GameEvent _event(GameEventType type, {Vector2? at}) =>
-    GameEvent(type, at ?? _here);
+GameEvent _event(GameEventType type, {Vector2? at, HunterProfile? hunter}) =>
+    GameEvent(type, at ?? _here, hunter: hunter);
 
 void main() {
   late FakeSoundPlayer player;
@@ -37,13 +38,31 @@ void main() {
 
   void waitALittle() => time += const Duration(milliseconds: 100);
 
-  double loudnessOf(GameEventType type, {double distance = 0}) {
+  double loudnessOf(
+    GameEventType type, {
+    double distance = 0,
+    HunterProfile? hunter,
+  }) {
+    waitALittle();
+    audio.onEvent(
+      _event(type, at: _here + Vector2(distance, 0), hunter: hunter),
+      heardFrom: _here,
+    );
+    return player.played.last.volume;
+  }
+
+  PlayedSound heardAt(
+    double bearing, {
+    double distance = 3,
+    GameEventType type = GameEventType.doorOpened,
+  }) {
     waitALittle();
     audio.onEvent(
       _event(type, at: _here + Vector2(distance, 0)),
       heardFrom: _here,
+      bearing: bearing,
     );
-    return player.played.last.volume;
+    return player.played.last;
   }
 
   group('sounds', () {
@@ -51,13 +70,29 @@ void main() {
       const silent = {
         GameEventType.caught,
         GameEventType.exitOpened,
-        GameEventType.suspicionRaised,
+        GameEventType.heardSomething,
+        GameEventType.sawSomething,
+        GameEventType.lostSight,
+        GameEventType.checksHidingPlace,
+        GameEventType.gaveUp,
+        GameEventType.foundNothing,
+        GameEventType.cameRound,
       };
       for (final type in GameEventType.values) {
         expect(
           soundFor(_event(type)),
           silent.contains(type) ? isNull : isNotNull,
           reason: type.name,
+        );
+      }
+    });
+
+    test('only the rivals shout as they give chase', () {
+      for (final hunter in HunterProfile.values) {
+        expect(
+          soundFor(_event(GameEventType.chaseBegan, hunter: hunter)),
+          hunter.isStaff ? isNull : GameSound.shout,
+          reason: hunter.fullName,
         );
       }
     });
@@ -158,11 +193,117 @@ void main() {
 
     test('footsteps vary, and never exceed the volume', () async {
       await unlock();
-      final steps = [
-        for (var i = 0; i < 20; i++) loudnessOf(GameEventType.footstep),
-      ];
-      expect(steps.toSet().length, greaterThan(10));
-      expect(steps, everyElement(inInclusiveRange(0.8 * 0.7, 0.8)));
+      for (final hunter in HunterProfile.values) {
+        final steps = [
+          for (var i = 0; i < 20; i++)
+            loudnessOf(GameEventType.footstep, hunter: hunter),
+        ];
+        expect(steps.toSet().length, greaterThan(10), reason: hunter.fullName);
+        expect(steps, everyElement(inInclusiveRange(0.8 * 0.7, 0.8)));
+      }
+    });
+
+    test('a sound to the right is heard on the right', () async {
+      await unlock();
+      expect(heardAt(math.pi / 2).balance, closeTo(0.8, 1e-9));
+      expect(heardAt(-math.pi / 2).balance, closeTo(-0.8, 1e-9));
+      expect(heardAt(0).balance, closeTo(0, 1e-9));
+      expect(heardAt(math.pi).balance, closeTo(0, 1e-9));
+    });
+
+    test('a sound where the listener stands is in the middle', () async {
+      await unlock();
+      expect(heardAt(math.pi / 2, distance: 0).balance, 0);
+      expect(heardAt(math.pi / 2, distance: 1).balance, closeTo(0.8, 1e-9));
+    });
+
+    test('a sound half a cell to the right is half as far to the '
+        'right', () async {
+      await unlock();
+      expect(heardAt(math.pi / 2, distance: 0.5).balance, closeTo(0.4, 1e-9));
+    });
+
+    test('a cue is in the middle, wherever it comes from', () async {
+      await unlock();
+      final cue = heardAt(math.pi / 2, type: GameEventType.chased);
+      expect(cue.balance, 0);
+    });
+
+    test(
+      'the Head and Moose step low, and the others each at a pitch of his own',
+      () async {
+        await unlock();
+        const footsteps = {
+          HunterProfile.grimsby: GameSound.footstepLow,
+          HunterProfile.moose: GameSound.footstepLow,
+          HunterProfile.stroud: GameSound.footstep,
+          HunterProfile.stub: GameSound.footstepStub,
+          HunterProfile.slink: GameSound.footstepSlink,
+        };
+        for (final hunter in HunterProfile.values) {
+          waitALittle();
+          audio.onEvent(_event(GameEventType.footstep, hunter: hunter));
+          expect(player.playedSounds.last, footsteps[hunter]);
+        }
+      },
+    );
+
+    test('the player’s own step is quieter and in the middle', () async {
+      await unlock();
+      final step = heardAt(math.pi / 2, type: GameEventType.ownFootstep);
+      expect(step.sound, GameSound.footstep);
+      expect(step.volume, inInclusiveRange(0.4 * 0.75, 0.4));
+      expect(step.balance, 0);
+    });
+
+    test('nobody’s step drowns out another’s at the same moment', () async {
+      await unlock();
+      void allStep() {
+        audio.onEvent(_event(GameEventType.ownFootstep));
+        for (final hunter in [HunterProfile.stroud, HunterProfile.slink]) {
+          audio.onEvent(_event(GameEventType.footstep, hunter: hunter));
+        }
+      }
+
+      allStep();
+      allStep();
+      expect(player.playedSounds, [
+        GameSound.footstep,
+        GameSound.footstep,
+        GameSound.footstepSlink,
+      ]);
+    });
+
+    test('being noticed, chased and in the clear each have a sound', () async {
+      await unlock();
+      [
+        GameEventType.noticed,
+        GameEventType.chased,
+        GameEventType.allClear,
+      ].map(_event).forEach(audio.onEvent);
+      expect(player.playedSounds, [
+        GameSound.noticed,
+        GameSound.chased,
+        GameSound.allClear,
+      ]);
+    });
+
+    test('a cue is as loud far off as close by', () async {
+      await unlock();
+      expect(loudnessOf(GameEventType.noticed, distance: 40), 0.8);
+    });
+
+    test('a cue does not repeat within two seconds', () async {
+      await unlock();
+      void notice() => audio.onEvent(_event(GameEventType.noticed));
+      notice();
+      time += const Duration(seconds: 1);
+      notice();
+      expect(player.playedSounds, [GameSound.noticed]);
+
+      time += const Duration(seconds: 2);
+      notice();
+      expect(player.playedSounds, [GameSound.noticed, GameSound.noticed]);
     });
 
     test('the end of a level is heard while the game stands still', () async {

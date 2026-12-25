@@ -47,6 +47,13 @@ const Map<String, TileType> _tileLegend = {
   'L': TileType.locker,
   'T': TileType.playhouse,
   'O': TileType.plinth,
+  'V': TileType.vendingMachine,
+  'N': TileType.waterFountain,
+  'A': TileType.fireAlarm,
+  'E': TileType.fireExtinguisher,
+  'h': TileType.hatch,
+  't': TileType.table,
+  'm': TileType.cabinet,
   'D': TileType.door,
   'X': TileType.exit,
 };
@@ -151,15 +158,31 @@ class LevelGrid {
 
   Iterable<Door> get doors => _doors.values;
 
+  late final bool hasLowTiles = _tiles.any((tile) => tile.isLow);
+
   TileType tileAt(int x, int y) =>
       _contains(x, y) ? _tiles[y * width + x] : TileType.brickWall;
+
+  /// For what is used up: one kind of wall becomes another.
+  void replace(int x, int y, TileType tile) {
+    assert(tileAt(x, y).isWall && tile.isWall, 'Only walls change their look');
+    _tiles[y * width + x] = tile;
+  }
 
   /// Whether there is a ceiling here instead of the sky.
   bool isRoofed(int x, int y) => _contains(x, y) && _roofed[y * width + x];
 
   Door? doorAt(int x, int y) => _contains(x, y) ? _doors[y * width + x] : null;
 
-  bool blocks(int x, int y) {
+  /// Whether nobody can walk here, nor crawl where he [isCrawling].
+  bool blocks(int x, int y, {bool isCrawling = false}) {
+    final tile = tileAt(x, y);
+    if (isCrawling && tile.isCrawlspace) return false;
+    return tile.isLow || blocksFlight(x, y);
+  }
+
+  /// Whether what flies over the low things is stopped here too.
+  bool blocksFlight(int x, int y) {
     final door = doorAt(x, y);
     return door == null ? tileAt(x, y).isWall : !door.isPassable;
   }

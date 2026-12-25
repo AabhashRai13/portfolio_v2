@@ -5,7 +5,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/ga
 
 import '../../helpers/fake_audio_platform.dart';
 
-const _allPlayers = 14;
+const _allPlayers = 23;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -59,12 +59,34 @@ void main() {
   group('an effect', () {
     test('restarts the player that started longest ago', () async {
       await player.load(GameSound.footstep);
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 6; i++) {
         await step();
       }
-      final [first, second, third, fourth] = platform.starts;
-      expect(second, isNot(first));
-      expect([third, fourth], [first, second]);
+      final firstRound = platform.starts.take(2).toList();
+      expect(firstRound.toSet(), hasLength(2));
+      expect(platform.starts.skip(2), [...firstRound, ...firstRound]);
+      await player.dispose();
+    });
+
+    test('has its place before it starts', () async {
+      await player.load(GameSound.door);
+      platform.calls.clear();
+      await player.play(GameSound.door, 1, balance: -0.8);
+      expect(platform.balances.values.single, -0.8);
+      expect(platform.calls.last, 'resume');
+
+      await player.play(GameSound.door, 1);
+      expect(platform.balances.values.single, 0);
+      await player.dispose();
+    });
+
+    test('a player that refuses balance still plays', () async {
+      await player.load(GameSound.footstep);
+      platform.refusesBalance = true;
+      await player.play(GameSound.footstep, 0.5, balance: 0.8);
+      expect(platform.count('setBalance'), 1);
+      expect(platform.starts, hasLength(1));
+      expect(platform.volumes[platform.starts.single], 0.5);
       await player.dispose();
     });
 

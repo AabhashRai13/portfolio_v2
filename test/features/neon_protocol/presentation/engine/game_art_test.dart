@@ -6,7 +6,8 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunt
 import '../../helpers/served_assets.dart';
 
 void main() {
-  final walkers = HunterProfile.values.length + 1;
+  final sheetsFromEachSide =
+      HunterProfile.values.length + Posture.values.length;
 
   testWidgets('every walk sheet is asked for before any has come', (
     tester,
@@ -17,7 +18,7 @@ void main() {
       final painting = GameArt.paint();
       expect(
         asked.where(isWalkSheet),
-        hasLength(walkers * WalkerView.values.length),
+        hasLength(sheetsFromEachSide * WalkerView.values.length),
       );
       (await painting).dispose();
     });

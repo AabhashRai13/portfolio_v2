@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:vector_math/vector_math.dart';
@@ -88,3 +90,91 @@ bool hasLineOfSight(LevelGrid grid, Vector2 from, Vector2 to) => !castRay(
   _sightHit,
   maxDistance: 1,
 );
+
+/// As [hasLineOfSight], for somebody who may lie in a hatch: the cell that
+/// [to] is in never hides it.
+bool hasLineOfSightInto(LevelGrid grid, Vector2 from, Vector2 to) =>
+    hasLineOfSight(grid, from, to) ||
+    _sightHit.cellX == to.x.floor() && _sightHit.cellY == to.y.floor();
+
+/// Told of a low tile that a ray passes over, with the distances at which the
+/// ray enters and leaves it.
+typedef OnLowTile =
+    void Function(
+      int cellX,
+      int cellY,
+      double entry,
+      double exit, {
+      required bool crossedVertical,
+    });
+
+/// Finds the low tiles on a ray, nearest first. The one that it starts in
+/// counts only [withStart]. Distances are measured as by [castRay].
+void eachLowTileOn(
+  LevelGrid grid,
+  double x,
+  double y,
+  double dirX,
+  double dirY,
+  OnLowTile onLowTile, {
+  required double maxDistance,
+  bool withStart = false,
+}) {
+  var cellX = x.floor();
+  var cellY = y.floor();
+  final stepX = dirX < 0 ? -1 : 1;
+  final stepY = dirY < 0 ? -1 : 1;
+  final deltaX = dirX == 0 ? double.infinity : 1 / dirX.abs();
+  final deltaY = dirY == 0 ? double.infinity : 1 / dirY.abs();
+  var nextX = dirX == 0
+      ? double.infinity
+      : (dirX < 0 ? x - cellX : cellX + 1 - x) * deltaX;
+  var nextY = dirY == 0
+      ? double.infinity
+      : (dirY < 0 ? y - cellY : cellY + 1 - y) * deltaY;
+  if (withStart && grid.tileAt(cellX, cellY).isLow) {
+    onLowTile(
+      cellX,
+      cellY,
+      0,
+      math.min(maxDistance, math.min(nextX, nextY)),
+      crossedVertical: false,
+    );
+  }
+  while (true) {
+    final crossedVertical = nextX < nextY;
+    final entry = crossedVertical ? nextX : nextY;
+    if (entry >= maxDistance) return;
+    if (crossedVertical) {
+      cellX += stepX;
+      nextX += deltaX;
+    } else {
+      cellY += stepY;
+      nextY += deltaY;
+    }
+    if (!grid.tileAt(cellX, cellY).isLow) continue;
+    onLowTile(
+      cellX,
+      cellY,
+      entry,
+      math.min(maxDistance, math.min(nextX, nextY)),
+      crossedVertical: crossedVertical,
+    );
+  }
+}
+
+/// How far along the way between two points the last low tile on it ends, from
+/// 0 to 1, if there is one.
+double? endOfLastLowTile(LevelGrid grid, Vector2 from, Vector2 to) {
+  double? end;
+  eachLowTileOn(
+    grid,
+    from.x,
+    from.y,
+    to.x - from.x,
+    to.y - from.y,
+    (_, _, _, exit, {required crossedVertical}) => end = exit,
+    maxDistance: 1,
+  );
+  return end;
+}

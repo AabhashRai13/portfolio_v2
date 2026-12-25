@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/billboard.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/furniture_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/level_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
@@ -71,11 +72,13 @@ class SpriteRenderer {
     Float32List depth,
     List<bool> wallsUnderRoof,
     int columns,
-    double time,
-  ) {
+    double time, {
+    FurnitureRenderer? furniture,
+  }) {
     final fog = DistanceFog.of(world.level.theme);
     final columnWidth = size.width / columns;
     for (final sprite in _sprites.inSight(world, camera, time)) {
+      if (!sprite.isFlat) furniture?.drawBeyond(canvas, sprite.depth);
       final first = math.max(0, (sprite.left / columnWidth).floor());
       final last = math.min(columns, (sprite.right / columnWidth).ceil());
       if (first >= last) continue;
@@ -109,6 +112,7 @@ class SpriteRenderer {
         _glows.draw(canvas, _art.spriteLight);
       }
     }
+    furniture?.drawBeyond(canvas, 0);
   }
 
   Paint _artOf(Billboard sprite) {

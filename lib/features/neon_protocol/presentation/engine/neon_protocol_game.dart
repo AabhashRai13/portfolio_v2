@@ -16,16 +16,19 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/hunter_voices.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/auto_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hiding_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/line_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/load_error.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
@@ -40,14 +43,23 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   /// As a share of the screen's height.
   static const double _bobHeight = 0.007;
+  static const double _bobAtARun = 2;
+
+  /// Degrees that the view widens by while the player is chased, and how
+  /// much of that it gains or loses in a second.
+  static const double _widerWhenChased = 9;
+  static const double _wideningPerSecond = 2.5;
 
   final NeonProtocolController controller;
   final GameInput input;
   final GameAudio audio;
+  final HudAreas hudAreas = HudAreas();
 
   late final GameWorld _backdrop = _backdropOf(controller.firstLevel);
   late final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
+  final HunterVoices _voices = HunterVoices();
+  final LineRenderer _lines = LineRenderer();
   final MinimapRenderer _minimap = MinimapRenderer();
   final ScreenEffects _effects = ScreenEffects();
   final HidingView _hidingView = HidingView();
@@ -60,6 +72,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   SceneDressing _dressing = const SceneDressing.none();
   _Renderers? _renderers;
   double _time = 0;
+
+  /// From 0 to 1.
+  double _widening = 0;
 
   static GameWorld _backdropOf(LevelDefinition level) {
     final world = GameWorld(level);
@@ -107,6 +122,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   void onRemove() {
     _whatIsDrawn.removeListener(_runOnlyDuringPlay);
+    _lines.dispose();
     _minimap.dispose();
     _effects.dispose();
     _renderers?.scene.dispose();
@@ -123,10 +139,17 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     if (_isInterrupted || dt == 0) return;
     if (_adaptsDetail) _autoDetail.frameTook(dt);
     _time += dt;
+    _widenWhileChased(dt);
     input.beforeStep(dt);
     final wasPlaying = controller.screen == GameScreen.playing;
     controller.tick(dt).forEach(_present);
     if (wasPlaying) _soundEnding();
+  }
+
+  void _widenWhileChased(double dt) {
+    final isChased = controller.world?.awareness == Awareness.chased;
+    final change = _wideningPerSecond * dt * (isChased ? 1 : -1);
+    _widening = (_widening + change).clamp(0, 1);
   }
 
   bool get _isInterrupted => controller.screen != GameScreen.playing;
@@ -145,6 +168,8 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     final world = _world = _worldInView;
     _dressing = SceneDressing.of(world.level, world.grid);
     _time = 0;
+    _widening = 0;
+    _voices.clear();
   }
 
   @override
@@ -187,10 +212,23 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       scene.wallsUnderRoof,
       detail.rayCount,
       _time,
+      furniture: scene.furniture,
     );
     if (world.player.isHiding) _hidingView.render(canvas, size);
+    if (world.player.isTuckedUnder) _hidingView.renderUnderneath(canvas, size);
     if (!identical(world, _backdrop)) {
       _effects.render(canvas, size, world);
+      if (!ScreenEffects.isDark(world)) {
+        _lines.render(
+          canvas,
+          size,
+          world,
+          _view,
+          _voices,
+          world.elapsed,
+          keptClear: hudAreas.all,
+        );
+      }
       _minimap
         ..visible = input.minimapVisible.value
         ..render(canvas, size, world);
@@ -201,10 +239,11 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   /// The eye follows the player about. It looks through his own eyes out of
   /// a hiding place, and at the view that was picked for the menu.
   void _lookAt(GameWorld world, Size size) {
-    final fovDegrees = controller.settings.fieldOfView;
-    final sway = controller.reducedMotion
-        ? 0.0
-        : _headMovement(world) * size.height;
+    final isStill = controller.reducedMotion;
+    final fovDegrees =
+        controller.settings.fieldOfView +
+        (isStill ? 0 : _widerWhenChased * _widening);
+    final sway = isStill ? 0.0 : _headMovement(world) * size.height;
     final isThroughHisEyes =
         world.player.isHiding || identical(world, _backdrop);
     if (isThroughHisEyes) {
@@ -219,7 +258,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
         size: size,
         fovDegrees: fovDegrees,
         player: world.player,
-        grid: world.grid,
+        eye: world.eye,
         horizonShift: sway,
       );
     }
@@ -228,7 +267,9 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   /// Once in a walk of two strides, because a dip with every step shakes
   /// the view at a run.
   double _headMovement(GameWorld world) =>
-      math.sin(world.player.bobPhase / Player.stride * math.pi) * _bobHeight;
+      math.sin(world.player.bobPhase / Player.stride * math.pi) *
+      _bobHeight *
+      (world.player.isRunning ? _bobAtARun : 1);
 
   void _soundEnding() {
     switch (controller.screen) {
@@ -241,8 +282,16 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     }
   }
 
-  void _present(GameEvent event) =>
-      audio.onEvent(event, heardFrom: _world!.player.position);
+  void _present(GameEvent event) {
+    final world = _world!;
+    final player = world.player;
+    audio.onEvent(
+      event,
+      heardFrom: player.position,
+      bearing: player.bearingOf(event.position - player.position),
+    );
+    _voices.hear(event, at: world.elapsed);
+  }
 
   @override
   KeyEventResult onKeyEvent(

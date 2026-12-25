@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/data/levels/campaign.dart';
@@ -8,8 +12,10 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profi
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/rice_remarks.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
@@ -19,17 +25,27 @@ import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_prot
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/game_hud.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/controls_overlay.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/level_complete_overlay.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
 
 import '../../../helpers/site_test_harness.dart';
 import '../helpers/fake_pointer_lock.dart';
 import '../helpers/game_font.dart';
 import '../helpers/loaded_game.dart';
+import '../helpers/rendered_pixels.dart';
 import '../helpers/test_levels.dart';
 import '../helpers/test_session.dart';
 
 const _resultGuard = Duration(milliseconds: 600);
-const _sizes = [Size(375, 400), Size(768, 432), Size(1080, 608)];
+const _sidewaysPhone = Size(667, 375);
+const List<Size> _sizes = [
+  Size(375, 400),
+  _sidewaysPhone,
+  Size(768, 432),
+  Size(1080, 608),
+];
 final _onDesktop = TargetPlatformVariant.only(TargetPlatform.macOS);
 const _onPhoneAndDesktop = TargetPlatformVariant({
   TargetPlatform.android,
@@ -69,8 +85,16 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> choose(WidgetTester tester, String label) async {
-    await tester.tap(find.text(label), kind: PointerDeviceKind.mouse);
+  Future<void> choose(
+    WidgetTester tester,
+    String label, {
+    bool isIgnored = false,
+  }) async {
+    await tester.tap(
+      find.text(label),
+      kind: PointerDeviceKind.mouse,
+      warnIfMissed: !isIgnored,
+    );
     await tester.pump();
     await tester.pump();
   }
@@ -248,21 +272,140 @@ void main() {
       expect(controller.screen, GameScreen.playing);
     });
 
-    testWidgets('the staff and the rivals end it in their own ways', (
+    testWidgets('being caught after an errand goes on from there, or not', (
       tester,
     ) async {
-      await show(tester);
+      await show(tester, levels: [twoErrands]);
       controller.startNewGame();
-      loseLevel(controller, to: HunterProfile.grimsby);
+      loseLevel(controller);
       await tester.pump();
-      expect(find.text('Detention'), findsOneWidget);
-      expect(find.textContaining('Dr Grimsby has you'), findsOneWidget);
+      expect(find.text('Start over'), findsNothing);
 
       controller.restartLevel();
-      loseLevel(controller, to: HunterProfile.moose);
+      takeKeys(controller);
+      loseLevel(controller);
       await tester.pump();
-      expect(find.text('They got you'), findsOneWidget);
-      expect(find.textContaining('Moose saw you first'), findsOneWidget);
+      expect(find.textContaining('You still have what you took'), findsOne);
+      await tester.pump(_resultGuard);
+      await choose(tester, 'Try again');
+      expect(controller.world!.objective, 'Take a phone');
+
+      loseLevel(controller);
+      await tester.pump();
+      await tester.pump(_resultGuard);
+      await choose(tester, 'Start over');
+      expect(controller.screen, GameScreen.playing);
+      expect(controller.world!.objective, findKeys.objective);
+    });
+
+    testWidgets('a finished level is marked, and the best mark is kept', (
+      tester,
+    ) async {
+      await show(tester, levels: [quickLevel]);
+      expect(find.textContaining('Your best'), findsNothing);
+      controller
+        ..startNewGame()
+        ..world!.elapsed = 65;
+      winLevel(controller);
+      await tester.pump();
+      expect(find.text('Your first time out.'), findsOneWidget);
+
+      controller
+        ..startNewGame()
+        ..world!.elapsed = 500;
+      winLevel(controller);
+      await tester.pump();
+      expect(find.text('Your best is still A+ in 1:05.'), findsOneWidget);
+
+      await tester.pump(_resultGuard);
+      await choose(tester, 'Quit to menu');
+      expect(find.text('Your best: A+ in 1:05'), findsOneWidget);
+    });
+
+    testWidgets(
+      'the card shows three subjects, the grade, the time and the comment',
+      (tester) async {
+        await show(tester, levels: [quickLevel]);
+        controller
+          ..startNewGame()
+          ..world!.elapsed = quickLevel.parSeconds * 1.2
+          ..world!.timesCaught = 1
+          ..world!.blowsTaken = 1
+          ..world!.chases = 1;
+        winLevel(controller);
+        await tester.pump();
+        final card = controller.world!.report;
+        expect(_marksShown(tester), {
+          'Punctuality': 'B',
+          'Conduct': 'A',
+          'Stealth': 'A',
+          'Grade': 'B',
+          'Time': card.time,
+        });
+        final counts = find.text('Caught 1 · Chased 1 · Blows 1');
+        expect(tester.widget<Text>(counts).style!.color, GamePalette.chalkDim);
+        final comment = find.text(card.comment!);
+        expect(
+          tester.getTopLeft(counts).dy,
+          inExclusiveRange(
+            tester.getBottomLeft(find.text('Time')).dy,
+            tester.getTopLeft(comment).dy,
+          ),
+        );
+        expect(tester.widget<Text>(comment).style!.color, GamePalette.chalk);
+        expect(
+          tester.getTopLeft(comment).dy,
+          inExclusiveRange(
+            tester.getBottomLeft(find.text('Time')).dy,
+            tester.getTopLeft(find.text('Your first time out.')).dy,
+          ),
+        );
+      },
+    );
+
+    testWidgets('a card without marks shows what it has', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LevelCompleteOverlay(
+            controller: _FinishedSession(_OldCardWorld()),
+          ),
+        ),
+      );
+      await tester.pump(_resultGuard);
+      expect(_marksShown(tester), {
+        'Time': '1:05',
+        'Caught': '2',
+        'Grade': 'C',
+      });
+      expect(find.textContaining('Chased'), findsNothing);
+    });
+
+    testWidgets('an old best is still compared', (tester) async {
+      storage['neonProtocol.records'] = jsonEncode({
+        quickLevel.name: {'seconds': 65, 'timesCaught': 1, 'grade': 'b'},
+      });
+      await show(tester, levels: [quickLevel]);
+      expect(find.text('Your best: B in 1:05'), findsOneWidget);
+      controller.startNewGame();
+      winLevel(controller);
+      await tester.pump();
+      expect(find.text('A new best. It was B in 1:05.'), findsOneWidget);
+    });
+
+    testWidgets('each of them ends it in his own way', (tester) async {
+      await show(tester);
+      for (final (catcher, title, ending) in const [
+        (HunterProfile.stroud, 'Detention', 'Mr Stroud has you by the collar'),
+        (HunterProfile.grimsby, 'Expelled', 'Dr Grimsby does not raise'),
+        (HunterProfile.moose, 'They got you', 'Moose and his cricket bat'),
+        (HunterProfile.stub, 'They got you', 'Stub has settled the score'),
+      ]) {
+        controller.startNewGame();
+        loseLevel(controller, to: catcher);
+        await tester.pump();
+        expect(find.text(title), findsOneWidget, reason: catcher.fullName);
+        expect(find.textContaining(ending), findsOneWidget);
+      }
     });
 
     for (final MapEntry(key: action, value: (levels, end)) in {
@@ -281,7 +424,7 @@ void main() {
         final result = controller.screen;
         expect(focusedLabel(), action);
 
-        await choose(tester, action);
+        await choose(tester, action, isIgnored: true);
         expect(controller.screen, result);
         for (final key in [
           LogicalKeyboardKey.enter,
@@ -354,25 +497,35 @@ void main() {
           ),
         ),
       );
-      for (final (awareness, isHiding, shown) in [
-        (Awareness.unnoticed, false, null),
-        (Awareness.unnoticed, true, 'Hidden'),
-        (Awareness.suspicious, false, 'Noticed?'),
-        (Awareness.suspicious, true, 'Noticed?'),
-        (Awareness.spotted, false, 'Spotted!'),
+      for (final (awareness, isHiding, isInCover, shown) in [
+        (Awareness.unnoticed, false, false, null),
+        (Awareness.unnoticed, true, false, 'Hidden'),
+        (Awareness.unnoticed, false, true, 'In cover'),
+        (Awareness.suspicious, false, false, 'Noticed?'),
+        (Awareness.suspicious, true, false, 'Noticed?'),
+        (Awareness.suspicious, false, true, 'Noticed?'),
+        (Awareness.spotted, false, false, 'Spotted!'),
+        (Awareness.chased, false, false, 'Run!'),
       ]) {
         hud.value = HudState(
           objective: 'Reach the back door',
           location: 'Main corridor',
           noise: Noise.walking,
           isHiding: isHiding,
+          isInCover: isInCover,
           balls: 0,
           awareness: awareness,
           suspicion: 3,
           interaction: null,
         );
         await tester.pump();
-        for (final words in ['Hidden', 'Noticed?', 'Spotted!']) {
+        for (final words in const [
+          'Hidden',
+          'In cover',
+          'Noticed?',
+          'Spotted!',
+          'Run!',
+        ]) {
           expect(
             find.text(words),
             words == shown ? findsOneWidget : findsNothing,
@@ -380,6 +533,136 @@ void main() {
           );
         }
         expect(find.text('Main corridor'), findsOneWidget);
+      }
+    });
+
+    testWidgets('counts the health left and the detentions given', (
+      tester,
+    ) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      HudState state({required int health, int? detentions}) => HudState(
+        objective: 'Reach the back door',
+        noise: Noise.still,
+        isHiding: false,
+        balls: 0,
+        health: health,
+        detentions: detentions,
+        interaction: Interaction.drink,
+      );
+      hud.value = state(health: 3);
+      await tester.pump();
+      expect(find.bySemanticsLabel('Health: 3 of 5'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('detention')), findsNothing);
+      expect(find.text('Have a drink'), findsOneWidget);
+      hud.value = state(health: 5, detentions: 1);
+      await tester.pump();
+      expect(find.bySemanticsLabel('1 detention'), findsOneWidget);
+    });
+
+    testWidgets('offers fire points and the rota by what they do', (
+      tester,
+    ) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      for (final (interaction, offer) in const [
+        (Interaction.soundAlarm, 'Set off the alarm'),
+        (Interaction.useExtinguisher, 'Let off the extinguisher'),
+        (Interaction.readRota, 'Read the rota'),
+      ]) {
+        hud.value = HudState(
+          objective: 'Reach the back door',
+          noise: Noise.still,
+          isHiding: false,
+          balls: 0,
+          interaction: interaction,
+        );
+        await tester.pump();
+        expect(find.text(offer), findsOneWidget);
+      }
+    });
+
+    testWidgets('tells a hidden player when to hold his breath', (
+      tester,
+    ) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      HudState hidden({required bool isListenedFor}) => HudState(
+        objective: 'Reach the back door',
+        noise: Noise.still,
+        isHiding: true,
+        isListenedFor: isListenedFor,
+        breath: 4,
+        balls: 0,
+        interaction: Interaction.leaveHiding,
+      );
+      hud.value = hidden(isListenedFor: false);
+      await tester.pump();
+      expect(find.text('Hidden'), findsOneWidget);
+      expect(find.text('Hold breath'), findsOneWidget);
+      hud.value = hidden(isListenedFor: true);
+      await tester.pump();
+      expect(find.text('Hold your breath'), findsOneWidget);
+    });
+
+    testWidgets('offers a wall only where there is nothing else to use', (
+      tester,
+    ) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      for (final (interaction, isOffered) in const [
+        (null, true),
+        (Interaction.hide, false),
+      ]) {
+        hud.value = HudState(
+          objective: 'Reach the back door',
+          noise: Noise.still,
+          isHiding: false,
+          isWorthLeaning: true,
+          balls: 0,
+          interaction: interaction,
+        );
+        await tester.pump();
+        expect(
+          find.text('Back to the wall'),
+          isOffered ? findsOneWidget : findsNothing,
+        );
       }
     });
 
@@ -474,6 +757,241 @@ void main() {
           variant: TargetPlatformVariant.only(platform),
         );
       }
+    }
+  });
+
+  testWidgets('on a sideways phone the items stay at the top while a message '
+      'is open', (tester) async {
+    final message = rotaRemark(stroudsRound: 1, grimsbysRound: 0);
+    await show(tester, size: _sidewaysPhone, levels: [_answeredWith(message)]);
+    controller.startNewGame();
+    takeKeys(controller);
+    await tester.pump();
+    expect(find.text(message.words), findsOneWidget);
+    final status = tester.getRect(find.byKey(GameHud.statusKey));
+    expect(status.top, 12);
+    expect(status.bottom, lessThan(_plateAround(tester, message.words).top));
+    expect(
+      status.left,
+      greaterThan(_plateAround(tester, 'Get to the back door').right),
+    );
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  group('the controls screen', () {
+    for (final isTouched in [false, true]) {
+      testWidgets('tells ${isTouched ? 'thumbs' : 'keys'} all that the player '
+          'can do', (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ControlsOverlay(
+              controller: sessionOf([quickLevel])..open(GameScreen.controls),
+              isTouched: isTouched,
+            ),
+          ),
+        );
+        for (final MapEntry(key: action, value: control) in {
+          'Crouch silently, in cover': isTouched ? 'Creep' : 'Space\nC',
+          'Lie down and crawl': isTouched ? 'Crawl' : 'X',
+          'Back to a wall, look round it': isTouched ? 'Lean' : 'Q',
+          'Open doors and hide': isTouched ? 'Use' : 'E',
+          'Set off alarms and extinguishers': isTouched ? 'Use' : 'E',
+          'Drink, and read the duty rota': isTouched ? 'Use' : 'E',
+        }.entries) {
+          expect(
+            tester.getSemantics(find.text(action)),
+            isSemantics(label: '$action\n$control'),
+          );
+        }
+      });
+    }
+
+    testWidgets('fits a desktop without scrolling', (tester) async {
+      await show(tester);
+      controller.open(GameScreen.controls);
+      await tester.pump();
+      expect(_hiddenBelow(tester), 0);
+    }, variant: _onDesktop);
+  });
+
+  group('an end card with more on it than fits', () {
+    void expectAllWithinReach(
+      WidgetTester tester, {
+      required String lastWords,
+      required List<String> buttons,
+    }) {
+      final screen = Offset.zero & tester.view.physicalSize;
+      for (final button in buttons) {
+        final area = tester.getRect(
+          find.ancestor(
+            of: find.text(button),
+            matching: find.byType(MenuButton),
+          ),
+        );
+        expect(screen.expandToInclude(area), screen, reason: button);
+      }
+      final page = tester.getRect(find.byType(SingleChildScrollView));
+      final firstButton = tester.getRect(find.text(buttons.first));
+      expect(page.bottom, lessThan(firstButton.top));
+      expect(page.height, greaterThan(100));
+      _scrollToTheEnd(tester);
+      final last = tester.getRect(find.textContaining(lastWords));
+      expect(last.bottom, lessThanOrEqualTo(page.bottom + 1));
+    }
+
+    group('on a sideways phone', () {
+      final canvas = GlobalKey();
+
+      Future<RenderedPixels> look(WidgetTester tester) async {
+        final card =
+            canvas.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final bytes = await tester.runAsync(() async {
+          final image = await card.toImage();
+          final data = await image.toByteData();
+          image.dispose();
+          return data;
+        });
+        return RenderedPixels(bytes!, _sidewaysPhone.width.toInt());
+      }
+
+      Future<Rect> openCard(WidgetTester tester) async {
+        setViewSize(tester, _sidewaysPhone);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RepaintBoundary(
+              key: canvas,
+              child: LevelCompleteOverlay(
+                controller: _FinishedSession(_FullCardWorld()),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(_resultGuard);
+        return tester.getRect(find.byType(SingleChildScrollView));
+      }
+
+      testWidgets('keeps its border whole, whatever scrolls under it', (
+        tester,
+      ) async {
+        final page = await openCard(tester);
+        final border = GamePalette.pencil.toARGB32() << 8 & 0xFFFFFFFF | 0xFF;
+        void expectWholeBorder(RenderedPixels pixels) {
+          for (var x = page.left.toInt(); x < page.right; x++) {
+            for (var y = 12; y < 16; y++) {
+              expect(pixels.at(x, y), border, reason: '$x, $y');
+            }
+          }
+        }
+
+        final end = _hiddenBelow(tester);
+        for (var offset = 0.0; offset < end; offset += 7) {
+          _scrolled(tester).jumpTo(offset);
+          await tester.pump();
+          expectWholeBorder(await look(tester));
+        }
+        _scrollToTheEnd(tester);
+        await tester.pump();
+        expectWholeBorder(await look(tester));
+      });
+
+      testWidgets('fades into the panel at an edge with more beyond it', (
+        tester,
+      ) async {
+        final page = await openCard(tester);
+
+        /// The brightest that any writing gets this close to an edge.
+        int brightest(RenderedPixels pixels, int top) => [
+          for (var y = top; y < top + 8; y++)
+            for (var x = page.left.toInt() + 4; x < page.right - 16; x++)
+              pixels.redAt(x, y),
+        ].reduce(math.max);
+        final top = page.top.ceil();
+        final bottom = page.bottom.floor() - 8;
+        const plain = 0x50;
+
+        final end = _hiddenBelow(tester);
+        final brightestAtTheTop = <int>[];
+        final brightestAtTheBottom = <int>[];
+        for (var offset = 70.0; offset < end - 70; offset += 4) {
+          _scrolled(tester).jumpTo(offset);
+          await tester.pump();
+          final pixels = await look(tester);
+          brightestAtTheTop.add(brightest(pixels, top));
+          brightestAtTheBottom.add(brightest(pixels, bottom));
+        }
+        expect(brightestAtTheTop, everyElement(lessThan(plain)));
+        expect(brightestAtTheBottom, everyElement(lessThan(plain)));
+
+        _scrolled(tester).jumpTo(0);
+        await tester.pump();
+        int titleAt(RenderedPixels pixels) => brightest(pixels, top + 24);
+        expect(titleAt(await look(tester)), GamePalette.chalk.r * 255);
+
+        _scrollToTheEnd(tester);
+        await tester.pump();
+        final lastLine = tester.getRect(
+          find.textContaining('Your first time out'),
+        );
+        expect(
+          brightest(await look(tester), lastLine.top.toInt() + 4),
+          closeTo(GamePalette.chalkDim.r * 255, 1),
+        );
+      });
+    });
+
+    for (final size in _sizes) {
+      testWidgets('scrolls the whole report over its button at $size', (
+        tester,
+      ) async {
+        setViewSize(tester, size);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LevelCompleteOverlay(
+              controller: _FinishedSession(
+                _FullCardWorld(),
+                bestBefore: const ReportCard(
+                  seconds: 65,
+                  timesCaught: 0,
+                  grade: Grade.aPlus,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(_resultGuard);
+        expect(tester.takeException(), isNull);
+        expect(_marksShown(tester), hasLength(5));
+        expect(find.textContaining('Caught 12'), findsOneWidget);
+        if (size.height < 400) {
+          expect(_hiddenBelow(tester), greaterThan(0));
+          expect(_shownScrollbar, findsOneWidget);
+        }
+        expectAllWithinReach(
+          tester,
+          lastWords: 'Your best is still',
+          buttons: ['Keep going'],
+        );
+      }, variant: _onPhoneAndDesktop);
+
+      testWidgets('scrolls the longest ending over its buttons at $size', (
+        tester,
+      ) async {
+        await show(tester, size: size);
+        controller.startNewGame();
+        takeKeys(controller);
+        loseLevel(controller, to: HunterProfile.grimsby);
+        await tester.pump();
+        await tester.pump(_resultGuard);
+        expect(tester.takeException(), isNull);
+        if (size.height < 400) {
+          expect(_hiddenBelow(tester), greaterThan(0));
+          expect(_shownScrollbar, findsOneWidget);
+        }
+        expectAllWithinReach(
+          tester,
+          lastWords: 'You still have what you took',
+          buttons: ['Try again', 'Start over', 'Quit to menu'],
+        );
+      }, variant: _onPhoneAndDesktop);
     }
   });
 
@@ -850,6 +1368,11 @@ void main() {
       controller.startNewGame();
       loseLevel(controller);
     },
+    'being caught after an errand': (controller) {
+      controller.startNewGame();
+      takeKeys(controller);
+      loseLevel(controller);
+    },
     'the end of a level': (controller) {
       controller.startNewGame();
       winLevel(controller);
@@ -895,6 +1418,7 @@ void main() {
       final longest = campaign
           .expand((level) => level.errands)
           .map((errand) => errand.reply)
+          .followedBy([rotaRemark(stroudsRound: 1, grimsbysRound: 0)])
           .reduce((a, b) => a.words.length > b.words.length ? a : b);
       await show(tester, size: size, levels: [_answeredWith(longest)]);
       controller.startNewGame();
@@ -931,6 +1455,95 @@ void main() {
       }, variant: _onPhoneAndDesktop);
     }
   }
+}
+
+const _subjects = [
+  'Punctuality',
+  'Conduct',
+  'Stealth',
+  'Time',
+  'Caught',
+  'Grade',
+];
+
+/// What stands beside each subject on the card.
+Map<String, String> _marksShown(WidgetTester tester) => {
+  for (final subject in _subjects)
+    if (find.text(subject).evaluate().isNotEmpty)
+      subject: tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.ancestor(
+                of: find.text(subject),
+                matching: find.byType(MergeSemantics),
+              ),
+              matching: find.byType(Text),
+            ),
+          )
+          .last
+          .data!,
+};
+
+ScrollPosition _scrolled(WidgetTester tester) =>
+    tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+double _hiddenBelow(WidgetTester tester) => _scrolled(tester).maxScrollExtent;
+
+void _scrollToTheEnd(WidgetTester tester) {
+  final position = _scrolled(tester);
+  position.jumpTo(position.maxScrollExtent);
+}
+
+final Finder _shownScrollbar = find.byWidgetPredicate(
+  (widget) => widget is RawScrollbar && (widget.thumbVisibility ?? false),
+);
+
+/// Every mark, the counts, the longest comment and the longest debriefing.
+class _FullCardWorld extends GameWorld {
+  _FullCardWorld()
+    : super(
+        levelOf(
+          quickLevel.rows,
+          debriefing: campaign
+              .map((level) => level.debriefing)
+              .reduce((a, b) => a.length > b.length ? a : b),
+        ),
+      );
+
+  /// Two detentions earn the longest comment there is.
+  @override
+  ReportCard get report => ReportCard.of(
+    seconds: 754,
+    parSeconds: 100,
+    timesCaught: 12,
+    blowsTaken: 10,
+    chases: 11,
+    detentions: 2,
+  );
+}
+
+class _FinishedSession extends Fake implements NeonProtocolController {
+  _FinishedSession(this.world, {this.bestBefore});
+
+  @override
+  final GameScreen screen = GameScreen.levelComplete;
+
+  @override
+  final GameWorld world;
+
+  @override
+  final ReportCard? bestBefore;
+
+  @override
+  void nextLevel() {}
+}
+
+class _OldCardWorld extends GameWorld {
+  _OldCardWorld() : super(quickLevel);
+
+  @override
+  ReportCard get report =>
+      const ReportCard(seconds: 65, timesCaught: 2, grade: Grade.c);
 }
 
 final Rect _pageButton =

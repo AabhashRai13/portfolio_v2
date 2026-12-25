@@ -15,6 +15,22 @@ void main() {
     expect(grid.spawns.first.centre, Vector2(1.5, 1.5));
   });
 
+  test('a wall that is used up becomes another kind of wall', () {
+    final grid = LevelGrid.parse(['#AEVN#', '#P...#', '######']);
+    expect(
+      [for (var x = 1; x < 5; x++) grid.tileAt(x, 0)],
+      [
+        TileType.fireAlarm,
+        TileType.fireExtinguisher,
+        TileType.vendingMachine,
+        TileType.waterFountain,
+      ],
+    );
+    grid.replace(2, 0, TileType.emptyBracket);
+    expect(grid.tileAt(2, 0), TileType.emptyBracket);
+    expect(grid.blocks(2, 0), isTrue);
+  });
+
   group('roofs', () {
     const porch = ['#######', '#P.D,,#', '#..#,2#', '#######'];
 

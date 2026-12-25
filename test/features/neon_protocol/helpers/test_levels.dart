@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
@@ -36,6 +39,10 @@ LevelDefinition levelOf(
   List<Errand> errands = const [findKeys],
   String briefing = '',
   String debriefing = '',
+  Map<HunterProfile, List<Round>> rounds = const {},
+  Cell? detention,
+  List<LevelArea> areas = const [],
+  LevelDressing dressing = LevelDressing.none,
 }) => LevelDefinition(
   name: 'Test level',
   briefing: briefing,
@@ -44,6 +51,10 @@ LevelDefinition levelOf(
   errands: errands,
   theme: theme,
   rows: rows,
+  rounds: rounds,
+  detention: detention,
+  areas: areas,
+  dressing: dressing,
 );
 
 /// Walks along the player's row, stopping early only if the level ends.

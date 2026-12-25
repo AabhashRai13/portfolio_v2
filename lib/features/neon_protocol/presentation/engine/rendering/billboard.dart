@@ -25,6 +25,7 @@ class Billboard {
   double bottom = 0;
   bool isFlat = false;
   bool isMirrored = false;
+
   bool hasBody = true;
 
   /// How much daylight falls on it, from 0 to 1.

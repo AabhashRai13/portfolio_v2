@@ -3,7 +3,9 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
@@ -21,7 +23,6 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/walker_look.dart';
-import 'package:vector_math/vector_math.dart';
 
 /// Decides which pictures stand for the people and things in a level. The
 /// pictures are reused from frame to frame.
@@ -41,10 +42,43 @@ class LevelSprites {
   static const double _alarmSize = 0.17;
   static const double _alarmFoot = 0.72;
 
+  /// How high above the floor the mark over an alert hunter reaches.
+  static const double alarmTop = _alarmFoot + _alarmSize;
+
+  static const double _throwSeconds = 0.3;
+  static const double _throwReach = 0.14;
+  static const double _swooshSeconds = 0.16;
+  static const double _swooshSize = 0.36;
+  static const double _swooshFoot = 0.32;
+  static const double _swooshAside = 0.12;
+  static const double _nearestSwoosh = 1;
+  static const double _burstSeconds = 0.22;
+  static const double _starsSize = 0.3;
+  static const double _slump = 0.9;
+  static const double _headOutOfHisOwnSight = 0.3;
+
+  static const double _hopHeight = 0.05;
+  static const double _drawnUpToStrike = 1.08;
+  static const double _raisedArmSize = 0.42;
+  static const double _stoneSize = 0.09;
+  static const double _stoneHeight = 0.42;
+  static const double _dustSize = 0.18;
+  static const double _sweatSize = 0.2;
+  static const double _headHeight = 0.6;
+  static const double _leanOnAWall = 0.1;
+
+  static const int _puffsInACloud = 9;
+  static const double _puffSize = 0.95;
+  static const double _nearestPuff = 1.6;
+  static const double _secondsToBillow = 0.35;
+  static const double _secondsToThin = 1.5;
+  static const double _goldenAngle = 2.4;
+
   /// A frame leaves room above the head of all but the tallest hunter.
   static const double _hunterFrameHeight = 0.84;
-  static final double _hunterFrameWidth =
-      _hunterFrameHeight * hunterFrameSize.aspectRatio;
+
+  static final double _cellsPerPixel =
+      _hunterFrameHeight / hunterFrameSize.height;
 
   final GameArt _art;
   final List<Rect> _items;
@@ -64,7 +98,7 @@ class LevelSprites {
     if (!identical(world.grid, _grid)) _enter(world);
     _camera = camera;
     _inSight.clear();
-    if (!world.player.isHiding) _addPlayer(world.player, time);
+    if (_isPlayerInView(world.player)) _addPlayer(world, time);
     for (final hunter in world.hunters) {
       _addHunter(hunter, time);
     }
@@ -73,6 +107,12 @@ class LevelSprites {
     }
     for (final ball in world.balls) {
       _addThrownBall(ball);
+    }
+    for (final stone in world.stones) {
+      _addStone(stone);
+    }
+    for (final cloud in world.haze.clouds) {
+      _addCloud(cloud, time);
     }
     _props.forEach(_addProp);
     _addExit(isOpen: world.isExitOpen);
@@ -103,15 +143,98 @@ class LevelSprites {
   }
 
   /// Only an eye that follows the player has him in front of it.
-  void _addPlayer(Player player, double time) {
+  static bool _isPlayerInView(Player player) =>
+      !player.isHiding &&
+      !player.isTuckedUnder &&
+      player.headOut < _headOutOfHisOwnSight;
+
+  /// With his back to a wall, he stands right up against it.
+  void _addPlayer(GameWorld world, double time) {
+    final player = world.player;
     final look = WalkerLook.ofPlayer(
       player,
       eyeX: _camera.x,
       eyeY: _camera.y,
       time: time,
     );
-    _addShadow(player.position.x, player.position.y, Player.radius * 2.6);
-    _addWalker(look, player.position, sheet: _art.player(look.view));
+    final awayFromWall = player.leaningFrom;
+    final lean = awayFromWall == null ? 0.0 : _leanOnAWall;
+    final x = player.position.x - (awayFromWall?.x ?? 0) * lean;
+    final y = player.position.y - (awayFromWall?.y ?? 0) * lean;
+    _addShadow(x, y, Player.radius * 2.6);
+    _addWalker(
+      look,
+      x,
+      y,
+      sheet: _art.player(WalkerLook.postureOf(player), look.view),
+      stretch: _stretchOfThrow(player.secondsSinceThrow),
+      lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
+    );
+    if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
+    if (player.secondsSinceHurt < _burstSeconds) {
+      _addBurst(x, y, player.secondsSinceHurt);
+    }
+    if (!player.isRunning) return;
+    _addDust(x, y, player.heading, player.bobPhase / Player.stride);
+    if (world.awareness == Awareness.chased) _addSweat(x, y, time);
+  }
+
+  /// No picture of anybody runs, so a runner leaves the ground with every
+  /// stride of the walk he has.
+  static double _hopOf(double walked, double stride) =>
+      _hopHeight * math.sin(walked / stride * math.pi).abs();
+
+  /// A puff from each footfall, which is left behind and thins out.
+  void _addDust(double x, double y, double heading, double strides) {
+    final sinceFootfall = strides % 1;
+    final behind = 0.2 + 0.35 * sinceFootfall;
+    final size = _dustSize * (1 - sinceFootfall);
+    _addStanding(
+      _items[ItemSprite.puff.index],
+      x - math.cos(heading) * behind,
+      y - math.sin(heading) * behind,
+      width: size,
+      height: size,
+      foot: 0.08 * sinceFootfall,
+      isMirrored: strides.floor().isOdd,
+    );
+  }
+
+  /// Off one side of the head and then the other.
+  void _addSweat(double x, double y, double time) {
+    final side = (time * 5).floor().isEven ? 1 : -1;
+    _addStanding(
+      _items[ItemSprite.sweat.index],
+      x + _camera.rightX * 0.16 * side,
+      y + _camera.rightY * 0.16 * side,
+      width: _sweatSize,
+      height: _sweatSize,
+      foot: _headHeight + 0.03 * math.sin(time * 9),
+      isMirrored: side < 0,
+    );
+  }
+
+  /// No picture of him throws, so he reaches up and comes back down.
+  static double _stretchOfThrow(double secondsSince) {
+    if (secondsSince >= _throwSeconds) return 1;
+    return 1 + _throwReach * math.sin(secondsSince / _throwSeconds * math.pi);
+  }
+
+  /// By his throwing arm. From right behind him it would fill the view.
+  void _addSwoosh(Player player) {
+    final (aheadX, aheadY) = (math.cos(player.angle), math.sin(player.angle));
+    final x = player.position.x + aheadX * 0.2 - aheadY * _swooshAside;
+    final y = player.position.y + aheadY * 0.2 + aheadX * _swooshAside;
+    if (_camera.depthOf(x, y) < _nearestSwoosh) return;
+    _addStanding(
+      _items[ItemSprite.swoosh.index],
+      x,
+      y,
+      width: _swooshSize,
+      height: _swooshSize,
+      foot: _swooshFoot,
+      isLit: true,
+    );
   }
 
   void _addHunter(Hunter hunter, double time) {
@@ -122,26 +245,103 @@ class LevelSprites {
       time: time,
     );
     final (x, y) = (hunter.position.x, hunter.position.y);
+    final sheet = _art.hunter(hunter.profile, look.view);
     _addShadow(x, y, Hunter.radius * 2.6);
-    _addWalker(
-      look,
-      hunter.position,
-      sheet: _art.hunter(hunter.profile, look.view),
-    );
+    if (hunter.isStunned) {
+      _addStunned(hunter, look, sheet, time);
+    } else {
+      _addWalker(
+        look,
+        x,
+        y,
+        sheet: sheet,
+        lift: hunter.isChasing ? _hopOf(hunter.walked, Hunter.stride) : 0,
+        stretch: hunter.windUp == null ? 1 : _drawnUpToStrike,
+      );
+    }
+    if (hunter.windUp != null) _addRaisedArm(x, y, hunter.facing);
+    if (hunter.isChasing) {
+      _addDust(x, y, hunter.facing, hunter.walked / Hunter.stride);
+    }
     if (hunter.isAlert) _addAlarm(x, y);
   }
 
-  void _addWalker(WalkerLook look, Vector2 at, {required Paint sheet}) =>
-      _addStanding(
-        look.frame,
-        at.x,
-        at.y,
-        width: _hunterFrameWidth,
-        height: _hunterFrameHeight,
-        foot: -hunterFootRoom * _hunterFrameHeight,
-        isMirrored: look.isMirrored,
-        sheet: sheet,
-      );
+  /// No picture of anybody strikes, so he draws himself up under the arc
+  /// of what he is about to bring down.
+  void _addRaisedArm(double x, double y, double facing) => _addStanding(
+    _items[ItemSprite.swoosh.index],
+    x + math.cos(facing) * 0.15,
+    y + math.sin(facing) * 0.15,
+    width: _raisedArmSize,
+    height: _raisedArmSize,
+    foot: _headHeight,
+    isLit: true,
+  );
+
+  void _addStone(Stone stone) => _addStanding(
+    _items[ItemSprite.stone.index],
+    stone.position.x,
+    stone.position.y,
+    width: _stoneSize,
+    height: _stoneSize,
+    foot: _stoneHeight,
+  );
+
+  /// No picture of him falls over, so he slumps and sways under his stars.
+  void _addStunned(Hunter hunter, WalkerLook look, Paint sheet, double time) {
+    final sway = math.sin(time * 7) * 0.035;
+    final x = hunter.position.x + _camera.rightX * sway;
+    final y = hunter.position.y + _camera.rightY * sway;
+    _addWalker(look, x, y, sheet: sheet, stretch: _slump);
+    _addStanding(
+      _items[ItemSprite.stars.index],
+      x,
+      y,
+      width: _starsSize,
+      height: _starsSize,
+      foot: _alarmFoot * _slump - 0.06 + 0.02 * math.sin(time * 5),
+      isMirrored: (time * 6).floor().isOdd,
+      glow: 0.6,
+      isLit: true,
+    );
+    if (hunter.stateTime < _burstSeconds) _addBurst(x, y, hunter.stateTime);
+  }
+
+  void _addBurst(double x, double y, double secondsSince) {
+    final size = 0.35 + 0.5 * secondsSince / _burstSeconds;
+    _addStanding(
+      _items[ItemSprite.burst.index],
+      x - _camera.forwardX * 0.05,
+      y - _camera.forwardY * 0.05,
+      width: size,
+      height: size,
+      foot: 0.45 - size / 2,
+      glow: 1,
+      isLit: true,
+    );
+  }
+
+  /// Taller is thinner, as if he were made of rubber.
+  void _addWalker(
+    WalkerLook look,
+    double x,
+    double y, {
+    required Paint sheet,
+    double stretch = 1,
+    double lift = 0,
+  }) {
+    final frame = look.frame;
+    _addStanding(
+      frame,
+      x,
+      y,
+      width: frame.width * _cellsPerPixel / stretch,
+      height: frame.height * _cellsPerPixel * stretch,
+      foot: lift - look.footRoom * _cellsPerPixel * stretch,
+      isMirrored: look.isMirrored,
+      sheet: sheet,
+    );
+  }
 
   void _addAlarm(double x, double y) => _addStanding(
     _items[ItemSprite.alarm.index],
@@ -156,8 +356,11 @@ class LevelSprites {
 
   void _addPickup(Pickup pickup, double time) {
     final (x, y) = (pickup.position.x, pickup.position.y);
+    final rest = _grid!.tileAt(x.floor(), y.floor()).isLow
+        ? TileType.lowHeight
+        : 0.0;
     if (pickup.type == PickupType.ball) {
-      _addBall(x, y, height: 0);
+      _addBall(x, y, height: rest);
       _addFloorLight(x, y, 0.7, SchoolColors.itemLight, 0.25);
       return;
     }
@@ -170,7 +373,7 @@ class LevelSprites {
       y,
       width: _itemSize * math.max(_thinnestTurn, turn.abs()),
       height: _itemSize,
-      foot: 0.13 + 0.025 * math.sin(time * 1.8 + y),
+      foot: rest + 0.13 + 0.025 * math.sin(time * 1.8 + y),
       isMirrored: turn < 0,
       glow: 0.6,
     );
@@ -189,6 +392,31 @@ class LevelSprites {
       height: _ballSize,
       foot: height,
     );
+  }
+
+  /// Billows out fast, churns, and thins away at the end. The puffs nearest
+  /// the eye are left out, or the player would see nothing but white.
+  void _addCloud(PowderCloud cloud, double time) {
+    final swollen = math.min(1, cloud.age / _secondsToBillow);
+    final left = (PowderCloud.seconds - cloud.age) / _secondsToThin;
+    final size = _puffSize * swollen * math.min(1, left);
+    for (var puff = 0; puff < _puffsInACloud; puff++) {
+      final turn = puff * _goldenAngle + math.sin(time * 0.7 + puff) * 0.3;
+      final reach = PowderCloud.radius * 0.75 * swollen * (puff % 3) / 2;
+      final x = cloud.centre.x + math.cos(turn) * reach;
+      final y = cloud.centre.y + math.sin(turn) * reach;
+      if (_camera.depthOf(x, y) < _nearestPuff) continue;
+      _addStanding(
+        _items[ItemSprite.puff.index],
+        x,
+        y,
+        width: size,
+        height: size,
+        foot: (puff % 4) * 0.12 + 0.03 * math.sin(time * 2 + puff),
+        isMirrored: puff.isOdd,
+        isLit: true,
+      );
+    }
   }
 
   void _addProp(PlacedProp prop) {

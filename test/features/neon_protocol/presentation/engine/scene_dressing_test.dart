@@ -4,9 +4,11 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/tiny_font.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/wall_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 
+import '../../helpers/rendered_pixels.dart';
 import '../../helpers/test_levels.dart';
 
 const _rows = ['#WWW#', '#P,,#', '#,,,#', '#####'];
@@ -95,6 +97,37 @@ void main() {
       decor: decor,
     );
 
+    test('with a fire point shows whether it has been used', () {
+      expect(
+        {
+          for (final tile in const [
+            TileType.fireAlarm,
+            TileType.soundedFireAlarm,
+            TileType.fireExtinguisher,
+            TileType.emptyBracket,
+          ])
+            textureOf(tile, facing: AreaKind.hallway),
+        },
+        {
+          WallTexture.fireAlarm,
+          WallTexture.soundedFireAlarm,
+          WallTexture.fireExtinguisher,
+          WallTexture.emptyBracket,
+        },
+      );
+    });
+
+    test('that stands in a corridor to be waited behind has its own look', () {
+      expect(
+        textureOf(TileType.vendingMachine, facing: AreaKind.hallway),
+        WallTexture.vendingMachine,
+      );
+      expect(
+        textureOf(TileType.waterFountain, facing: AreaKind.hallway),
+        WallTexture.waterFountain,
+      );
+    });
+
     test('that looks onto a corridor is painted as corridors are', () {
       expect(
         textureOf(TileType.paintedWall, facing: AreaKind.hallway),
@@ -131,6 +164,58 @@ void main() {
         ),
         WallTexture.officePortrait,
       );
+    });
+
+    test('with the rota shows it on both of its sides', () {
+      expect(
+        textureOf(
+          TileType.paintedWall,
+          facing: AreaKind.hallway,
+          decor: WallDecor.rota,
+        ),
+        WallTexture.hallRota,
+      );
+      expect(
+        textureOf(
+          TileType.paintedWall,
+          facing: AreaKind.staffRoom,
+          decor: WallDecor.rota,
+        ),
+        WallTexture.staffRota,
+      );
+    });
+
+    testWidgets('the rota names two teachers, each with a place beside him', (
+      tester,
+    ) async {
+      final atlas = await pixelsOf(tester, paintWallAtlas(), wallAtlasSize);
+      int colorAt(WallTexture texture, int x, int y) => atlas.at(
+        texture.atlasU(0).floor() + x,
+        texture.atlasTop.toInt() + y,
+      );
+      for (final face in [WallTexture.hallRota, WallTexture.staffRota]) {
+        for (final (teacher, row) in const [('STROUD', 12), ('GRIMSBY', 22)]) {
+          final paper = colorAt(face, 9, row);
+          bool isInked(int x, int y) => colorAt(face, x, y) != paper;
+          for (final (index, letter) in teacher.split('').indexed) {
+            final left = 10 + index * TinyFont.advance;
+            expect(
+              {
+                for (var y = 0; y < TinyFont.glyphHeight; y++)
+                  for (var x = 0; x < TinyFont.glyphWidth; x++)
+                    if (isInked(left + x, row + y)) (x, y),
+              },
+              TinyFont.pixelsOf(letter).toSet(),
+              reason: '$letter of $teacher on $face',
+            );
+          }
+          expect(
+            [for (var x = 41; x < 55; x++) isInked(x, row + 2)],
+            contains(isTrue),
+            reason: 'the place of $teacher on $face',
+          );
+        }
+      }
     });
 
     test('outside every area keeps the plain look', () {

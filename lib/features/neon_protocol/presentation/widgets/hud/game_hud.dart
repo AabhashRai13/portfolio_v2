@@ -9,6 +9,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/pixel_icon.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
@@ -45,6 +46,10 @@ class GameHud extends StatelessWidget {
                 ..._besideTouchControls(area.biggest)
               else
                 ..._inCorners(area.biggest),
+              Positioned.fromRect(
+                rect: MinimapRenderer.frameOn(area.biggest),
+                child: const HudArea(child: SizedBox.expand()),
+              ),
               _underMap(area.biggest),
               Positioned(
                 left: 0,
@@ -123,14 +128,7 @@ class GameHud extends StatelessWidget {
         left: rightOfPause,
         top: TouchControls.margin,
         right: leftOfMap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: _gap,
-          children: [
-            _objectiveAndRadio(size, left: rightOfPause),
-            status,
-          ],
-        ),
+        child: _objectiveAndRadio(size, left: rightOfPause, status: status),
       ),
     ];
   }
@@ -141,11 +139,33 @@ class GameHud extends StatelessWidget {
     child: _Detection(hud: hud),
   );
 
-  Widget _objectiveAndRadio(Size size, {required double left}) => Column(
+  /// The [status] goes beside the objective, where a message that opens does
+  /// not push it down over Rice.
+  Widget _objectiveAndRadio(
+    Size size, {
+    required double left,
+    _Status? status,
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: _gap,
     children: [
-      _Objective(hud: hud),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: _gap,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth:
+                  MinimapRenderer.frameOn(size).left -
+                  left -
+                  _gap -
+                  (status == null ? 0 : _Status.leastWidth + _gap),
+            ),
+            child: _Objective(hud: hud),
+          ),
+          if (status != null) Flexible(child: status),
+        ],
+      ),
       ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: math.min(
@@ -221,15 +241,17 @@ class _Plate extends StatelessWidget {
   final Color accent;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: GamePalette.ink.withValues(alpha: 0.86),
-      border: Border(
-        left: BorderSide(color: accent, width: _accentWidth),
-        bottom: const BorderSide(color: GamePalette.slate, width: 2),
+  Widget build(BuildContext context) => HudArea(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: GamePalette.ink.withValues(alpha: 0.86),
+        border: Border(
+          left: BorderSide(color: accent, width: _accentWidth),
+          bottom: const BorderSide(color: GamePalette.slate, width: 2),
+        ),
       ),
+      child: Padding(padding: _padding, child: child),
     ),
-    child: Padding(padding: _padding, child: child),
   );
 }
 
@@ -253,6 +275,7 @@ class _Objective extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.topLeft,
+    widthFactor: 1,
     heightFactor: 1,
     child: _Plate(
       child: Column(
@@ -265,19 +288,36 @@ class _Objective extends StatelessWidget {
             select: (hud) => hud.objective,
             builder: _Label.new,
           ),
-          _HudValue(
-            hud: hud,
-            select: (hud) => hud.location,
-            builder: (location) => Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                const PixelIcon(PixelArt.pin, scale: 2),
-                Flexible(
-                  child: _Label(location, color: GamePalette.chalkDim),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              Flexible(
+                child: _HudValue(
+                  hud: hud,
+                  select: (hud) => hud.location,
+                  builder: (location) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      const PixelIcon(PixelArt.pin, scale: 2),
+                      Flexible(
+                        child: _Label(location, color: GamePalette.chalkDim),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+              _HudValue(
+                hud: hud,
+                select: (hud) => hud.time,
+                builder: (time) => Semantics(
+                  label: 'Time $time',
+                  excludeSemantics: true,
+                  child: _Label(time, color: GamePalette.chalkDim),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -321,6 +361,9 @@ class _Status extends StatelessWidget {
 
   static const double height = _Slot.size;
 
+  /// The slots are still told apart when they shrink to fit this.
+  static const double leastWidth = 180;
+
   final ValueListenable<HudState?> hud;
 
   /// Shrinks where a very narrow screen leaves it too little room.
@@ -330,7 +373,7 @@ class _Status extends StatelessWidget {
     child: FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
-      child: _row(),
+      child: HudArea(child: _row()),
     ),
   );
 
@@ -365,7 +408,35 @@ class _Status extends StatelessWidget {
           builder: (balls) => _Slot(
             label: balls == 1 ? '1 ball' : '$balls balls',
             isLit: balls > 0,
-            child: _Balls(balls),
+            child: _Tally(PixelArt.ball, count: balls, outOf: Player.mostBalls),
+          ),
+        ),
+        _HudValue(
+          hud: hud,
+          select: (hud) => hud.health,
+          builder: (health) => _Slot(
+            label: 'Health: $health of ${HudState.healthSteps}',
+            isLit: health > 0,
+            child: _Tally(
+              PixelArt.heart,
+              count: health,
+              outOf: HudState.healthSteps,
+              color: GamePalette.alarm,
+            ),
+          ),
+        ),
+        _HudValue(
+          hud: hud,
+          select: (hud) => hud.detentions,
+          builder: (detentions) => _Slot(
+            label: detentions == 1 ? '1 detention' : '$detentions detentions',
+            isLit: detentions > 0,
+            child: _Tally(
+              PixelArt.slip,
+              count: detentions,
+              outOf: GameWorld.detentionsAllowed,
+              color: GamePalette.alarm,
+            ),
           ),
         ),
         const SizedBox(width: 4),
@@ -418,13 +489,21 @@ class _Slot extends StatelessWidget {
   );
 }
 
-/// The ball over a pip for each one carried.
-class _Balls extends StatelessWidget {
-  const _Balls(this.count);
+/// A picture over a pip for each one of something that there is.
+class _Tally extends StatelessWidget {
+  const _Tally(
+    this.picture, {
+    required this.count,
+    required this.outOf,
+    this.color = GamePalette.pencil,
+  });
 
   static const double _pip = 4;
 
+  final PixelArt picture;
   final int count;
+  final int outOf;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -432,17 +511,17 @@ class _Balls extends StatelessWidget {
     spacing: 3,
     children: [
       PixelIcon(
-        PixelArt.ball,
+        picture,
         scale: 2,
         tint: count == 0 ? GamePalette.slateLight : null,
       ),
       Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 3,
+        spacing: 2,
         children: [
-          for (var ball = 0; ball < Player.mostBalls; ball++)
+          for (var one = 0; one < outOf; one++)
             ColoredBox(
-              color: ball < count ? GamePalette.pencil : GamePalette.slate,
+              color: one < count ? color : GamePalette.slate,
               child: const SizedBox.square(dimension: _pip),
             ),
         ],
@@ -462,13 +541,14 @@ class _NoiseMeter extends StatelessWidget {
   final Noise noise;
 
   int get _loudBars => switch (noise) {
-    Noise.still || Noise.creeping => 0,
+    Noise.still || Noise.crawling || Noise.creeping => 0,
     Noise.walking => 2,
     Noise.running => _bars,
   };
 
   String get _name => switch (noise) {
     Noise.still => 'Standing still',
+    Noise.crawling => 'Crawling',
     Noise.creeping => 'Creeping',
     Noise.walking => 'Walking',
     Noise.running => 'Running',
@@ -491,7 +571,7 @@ class _NoiseMeter extends StatelessWidget {
         children: [
           PixelIcon(
             PixelArt.shoe,
-            tint: noise == Noise.creeping ? GamePalette.chalkDim : _color,
+            tint: _loudBars == 0 ? GamePalette.chalkDim : _color,
           ),
           const SizedBox(width: 1),
           for (var bar = 0; bar < _bars; bar++)
@@ -509,7 +589,7 @@ class _NoiseMeter extends StatelessWidget {
 }
 
 /// Whether anybody has noticed the player. Nothing shows while nobody has,
-/// unless the player is hiding.
+/// unless the player is hiding or in cover.
 class _Detection extends StatelessWidget {
   const _Detection({required this.hud});
 
@@ -522,21 +602,41 @@ class _Detection extends StatelessWidget {
       awareness: hud.awareness,
       suspicion: hud.suspicion,
       isHiding: hud.isHiding,
+      isInCover: hud.isInCover,
+      isListenedFor: hud.isListenedFor,
+      breath: hud.breath,
     ),
     builder: (seen) => switch (seen.awareness) {
+      Awareness.chased => const _DetectionPlate(
+        'Run!',
+        color: GamePalette.alarm,
+        eye: PixelArt.eyeOpen,
+      ),
       Awareness.spotted => const _DetectionPlate(
         'Spotted!',
         color: GamePalette.alarm,
         eye: PixelArt.eyeOpen,
       ),
+      _ when seen.isListenedFor => _DetectionPlate(
+        'Hold your breath',
+        color: GamePalette.pencil,
+        eye: PixelArt.eyeShut,
+        pips: (lit: seen.breath, outOf: HudState.breathSteps),
+      ),
       Awareness.suspicious => _DetectionPlate(
         'Noticed?',
         color: GamePalette.pencil,
         eye: PixelArt.eyeOpen,
-        suspicion: seen.suspicion,
+        pips: (lit: seen.suspicion, outOf: HudState.suspicionSteps),
       ),
-      Awareness.unnoticed when seen.isHiding => const _DetectionPlate(
+      Awareness.unnoticed when seen.isHiding => _DetectionPlate(
         'Hidden',
+        color: GamePalette.chalkDim,
+        eye: PixelArt.eyeShut,
+        pips: (lit: seen.breath, outOf: HudState.breathSteps),
+      ),
+      Awareness.unnoticed when seen.isInCover => const _DetectionPlate(
+        'In cover',
         color: GamePalette.chalkDim,
         eye: PixelArt.eyeShut,
       ),
@@ -550,15 +650,15 @@ class _DetectionPlate extends StatelessWidget {
     this.words, {
     required this.color,
     required this.eye,
-    this.suspicion,
+    this.pips,
   });
 
   final String words;
   final Color color;
   final PixelArt eye;
 
-  /// How sure the hunters are, in [HudState.suspicionSteps], where it shows.
-  final int? suspicion;
+  /// How sure the hunters are, or how much breath is left.
+  final ({int lit, int outOf})? pips;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -578,14 +678,14 @@ class _DetectionPlate extends StatelessWidget {
               _Label(words, color: color),
             ],
           ),
-          if (suspicion case final steps?)
+          if (pips case (:final lit, :final outOf))
             Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 2,
               children: [
-                for (var step = 0; step < HudState.suspicionSteps; step++)
+                for (var pip = 0; pip < outOf; pip++)
                   ColoredBox(
-                    color: step < steps ? color : GamePalette.slateLight,
+                    color: pip < lit ? color : GamePalette.slateLight,
                     child: const SizedBox(width: 12, height: 4),
                   ),
               ],
@@ -606,27 +706,50 @@ class _Prompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _HudValue(
     hud: hud,
-    select: (hud) => hud.interaction,
-    builder: (interaction) => Row(
-      key: GameHud.promptKey,
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        if (isTouched)
-          const KeyCap.icon(TouchIcons.use, label: 'Use')
-        else
-          const KeyCap('E'),
-        Text(
-          _offer(interaction),
-          style: GameText.pixel(GamePalette.chalk, shadow: true),
-        ),
-      ],
+    select: (hud) => hud.interaction != null || hud.isWorthLeaning
+        ? (interaction: hud.interaction, isHiding: hud.isHiding)
+        : null,
+    builder: (offers) => HudArea(
+      child: Row(
+        key: GameHud.promptKey,
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          if (offers.interaction case final interaction?) ...[
+            if (isTouched)
+              const KeyCap.icon(TouchIcons.use, label: 'Use')
+            else
+              const KeyCap('E'),
+            _words(_offer(interaction)),
+          ] else ...[
+            if (isTouched)
+              const KeyCap.icon(TouchIcons.lean, label: 'Lean')
+            else
+              const KeyCap('Q'),
+            _words('Back to the wall'),
+          ],
+          if (offers.isHiding) ...[
+            if (isTouched)
+              const KeyCap.picture(TouchIcons.creep, label: 'Creep')
+            else
+              const KeyCap('Space'),
+            _words('Hold breath'),
+          ],
+        ],
+      ),
     ),
   );
+
+  static Widget _words(String words) =>
+      Text(words, style: GameText.pixel(GamePalette.chalk, shadow: true));
 
   static String _offer(Interaction interaction) => switch (interaction) {
     Interaction.openDoor => 'Open door',
     Interaction.hide => 'Hide',
     Interaction.leaveHiding => 'Come out',
+    Interaction.soundAlarm => 'Set off the alarm',
+    Interaction.useExtinguisher => 'Let off the extinguisher',
+    Interaction.drink => 'Have a drink',
+    Interaction.readRota => 'Read the rota',
   };
 }

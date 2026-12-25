@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/features/neon_protocol/data/levels/campaign.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
@@ -28,14 +30,17 @@ enum GameScreen {
 class NeonProtocolController extends ChangeNotifier {
   NeonProtocolController({
     required GameSettingsRepository settingsRepository,
+    required GameRecordsRepository recordsRepository,
     List<LevelDefinition> levels = campaign,
     bool Function() systemReducesMotion = _platformReducesMotion,
   }) : _settingsRepository = settingsRepository,
+       _recordsRepository = recordsRepository,
        _levels = levels,
        _systemReducesMotion = systemReducesMotion,
        _settings = settingsRepository.read();
 
   final GameSettingsRepository _settingsRepository;
+  final GameRecordsRepository _recordsRepository;
   final List<LevelDefinition> _levels;
   final bool Function() _systemReducesMotion;
 
@@ -47,6 +52,7 @@ class NeonProtocolController extends ChangeNotifier {
   GameWorld? _world;
   int _levelIndex = 0;
   GameSettings _settings;
+  ReportCard? _bestBefore;
 
   GameScreen get screen => _screen;
 
@@ -61,6 +67,16 @@ class NeonProtocolController extends ChangeNotifier {
 
   /// Shown behind the menu.
   LevelDefinition get firstLevel => _levels.first;
+
+  /// The best that the level just finished had been finished with before.
+  ReportCard? get bestBefore => _bestBefore;
+
+  /// The best that the first level has been finished with so far.
+  ReportCard? get bestOfFirstLevel =>
+      _recordsRepository.bestOf(firstLevel.name);
+
+  /// Whether being caught sends the player back less than the whole level.
+  bool get hasCheckpoint => _world?.checkpoint != null;
 
   bool get reducedMotion => _settings.reducedMotion ?? _systemReducesMotion();
 
@@ -80,6 +96,13 @@ class NeonProtocolController extends ChangeNotifier {
     final world = _world;
     if (world == null || world.status == WorldStatus.escaped) return;
     _startLevel(_levelIndex, isBriefed: true);
+  }
+
+  /// Goes on from the last checkpoint, or from the start without one.
+  void retry() {
+    final world = _world;
+    if (world == null || _screen != GameScreen.caught) return;
+    _play(GameWorld.retrying(world));
   }
 
   void pause() {
@@ -135,11 +158,16 @@ class NeonProtocolController extends ChangeNotifier {
 
   void _startLevel(int index, {bool isBriefed = false}) {
     _levelIndex = index;
-    final world = _world = GameWorld(_levels[index]);
+    final world = GameWorld(_levels[index]);
+    final needsBriefing = !isBriefed && world.level.briefing.isNotEmpty;
+    _play(world, behind: needsBriefing ? GameScreen.briefing : null);
+  }
+
+  void _play(GameWorld world, {GameScreen? behind}) {
+    _world = world;
     hud.value = HudState.of(world);
     intent.clear();
-    final needsBriefing = !isBriefed && world.level.briefing.isNotEmpty;
-    _show(needsBriefing ? GameScreen.briefing : GameScreen.playing);
+    _show(behind ?? GameScreen.playing);
   }
 
   void _leaveIfEnded(GameWorld world) {
@@ -149,10 +177,17 @@ class NeonProtocolController extends ChangeNotifier {
       case WorldStatus.caught:
         _show(GameScreen.caught);
       case WorldStatus.escaped:
+        _keepRecord(world);
         _show(
           _isLastLevel ? GameScreen.campaignComplete : GameScreen.levelComplete,
         );
     }
+  }
+
+  void _keepRecord(GameWorld world) {
+    final best = _bestBefore = _recordsRepository.bestOf(world.level.name);
+    if (best != null && !world.report.isBetterThan(best)) return;
+    _recordsRepository.save(world.level.name, world.report);
   }
 
   void _show(GameScreen screen) {

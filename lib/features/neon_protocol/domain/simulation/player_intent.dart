@@ -7,6 +7,9 @@ class PlayerIntent {
   double lift = 0;
   bool run = false;
   bool creep = false;
+  bool crawl = false;
+  bool holdBreath = false;
+  bool lean = false;
   bool throwBall = false;
   bool interact = false;
 
@@ -15,6 +18,7 @@ class PlayerIntent {
     lift = 0;
     throwBall = false;
     interact = false;
+    lean = false;
   }
 
   void clear() {
@@ -23,5 +27,7 @@ class PlayerIntent {
     strafe = 0;
     run = false;
     creep = false;
+    crawl = false;
+    holdBreath = false;
   }
 }

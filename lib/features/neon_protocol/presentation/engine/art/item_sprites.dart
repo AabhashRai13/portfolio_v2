@@ -21,6 +21,12 @@ enum ItemSprite {
   openExit(_paintOpenExit),
   closedExit(_paintClosedExit),
   alarm(_paintAlarm),
+  stars(_paintStars),
+  burst(_paintBurst),
+  swoosh(_paintSwoosh),
+  puff(_paintPuff, isOutlined: false),
+  sweat(_paintSweat),
+  stone(_paintStone),
   shadow(_paintShadow, isOutlined: false),
   glow(_paintGlow, isOutlined: false);
 
@@ -54,6 +60,84 @@ void _paintAlarm(SpriteBrush brush) => brush
   ..plate(const [(19, 4), (29, 4), (27, 30), (21, 30)], SchoolColors.playYellow)
   ..disc(const (24, 39), 4.5, SchoolColors.playYellow)
   ..halo(_centre, 22, SchoolColors.playYellow, strength: 0.5);
+
+/// Go round the head of a hunter whom a ball has knocked silly.
+void _paintStars(SpriteBrush brush) {
+  _paintStar(brush, const (11, 30), 8, SchoolColors.playYellow);
+  _paintStar(brush, const (25, 14), 10, SchoolColors.paintWhite);
+  _paintStar(brush, const (38, 31), 8, SchoolColors.playYellow);
+  brush.halo(_centre, 22, SchoolColors.playYellow, strength: 0.35);
+}
+
+/// Shows for a moment where a ball lands on somebody.
+void _paintBurst(SpriteBrush brush) {
+  _paintStar(brush, _centre, 23, SchoolColors.playYellow, points: 9);
+  _paintStar(brush, _centre, 15, SchoolColors.paintWhite, points: 9);
+  brush.halo(_centre, 24, SchoolColors.white, strength: 0.7);
+}
+
+void _paintStar(
+  SpriteBrush brush,
+  Corner centre,
+  double radius,
+  Color color, {
+  int points = 5,
+}) {
+  final (x, y) = centre;
+  brush.plate([
+    for (var corner = 0; corner < points * 2; corner++)
+      (
+        x + math.sin(corner * math.pi / points) * _reachOf(corner, radius),
+        y - math.cos(corner * math.pi / points) * _reachOf(corner, radius),
+      ),
+  ], color);
+}
+
+double _reachOf(int corner, double radius) =>
+    corner.isEven ? radius : radius * 0.45;
+
+/// The arc that an arm leaves in the air as it throws.
+void _paintSwoosh(SpriteBrush brush) {
+  Corner on(double turn, double reach) => (
+    24 + math.cos(turn) * reach,
+    28 - math.sin(turn) * reach,
+  );
+  brush.plate([
+    for (var step = 0; step <= 8; step++) on(0.3 + step * 0.3, 21),
+    for (var step = 8; step >= 0; step--)
+      on(0.3 + step * 0.3, 21 - 6 * math.sin(step * math.pi / 8)),
+  ], SchoolColors.paintWhite);
+}
+
+/// One billow of the powder out of a fire extinguisher.
+void _paintPuff(SpriteBrush brush) => brush
+  ..disc(const (24, 27), 19, SchoolColors.enamelShade)
+  ..disc(const (15, 30), 12, SchoolColors.enamelShade)
+  ..disc(const (34, 31), 12, SchoolColors.enamelShade)
+  ..disc(const (23, 24), 18, SchoolColors.enamelLight)
+  ..disc(const (14, 27), 11, SchoolColors.enamelLight)
+  ..disc(const (33, 27), 11, SchoolColors.enamelLight)
+  ..disc(const (20, 19), 8, SchoolColors.white);
+
+/// Flies off whoever runs for his life.
+void _paintSweat(SpriteBrush brush) {
+  for (final (x, y) in const [(13.0, 28.0), (30.0, 14.0), (38.0, 34.0)]) {
+    brush
+      ..plate([
+        (x, y - 9),
+        (x + 5, y),
+        (x - 5, y),
+      ], SchoolColors.glassFromInside)
+      ..disc((x, y + 1), 5, SchoolColors.glassFromInside)
+      ..disc((x - 2, y), 1.5, SchoolColors.white);
+  }
+}
+
+/// What a slingshot sends.
+void _paintStone(SpriteBrush brush) => brush
+  ..disc(_centre, 20, SchoolColors.metalDark)
+  ..disc(const (22, 22), 15, SchoolColors.metal)
+  ..disc(const (18, 17), 5, SchoolColors.metalLight);
 
 void _paintRadio(SpriteBrush brush) {
   brush

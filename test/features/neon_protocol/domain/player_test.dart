@@ -137,11 +137,43 @@ void main() {
       expect(player.heading, 0);
     });
 
-    test('turns the way he looks for a throw', () {
+    test('is bent double for as long as he creeps, moving or not', () {
+      final player = playerAt(5.5, 5.5);
+      expect(player.isCrouching, isFalse);
+      player.move(PlayerIntent()..creep = true, field, 1 / 60);
+      expect(player.isCrouching, isTrue);
+      player.move(PlayerIntent(), field, 1 / 60);
+      expect(player.isCrouching, isFalse);
+    });
+
+    test('gets down by way of a crouch, and up again the same way', () {
+      final player = playerAt(5.5, 5.5);
+      double lownessAfter(PlayerIntent intent, {int frames = 1}) {
+        for (var frame = 0; frame < frames; frame++) {
+          player.move(intent, field, 1 / 60);
+        }
+        return player.lowness;
+      }
+
+      final creep = PlayerIntent()..creep = true;
+      final crawl = PlayerIntent()..crawl = true;
+      expect(lownessAfter(crawl), inExclusiveRange(0, 1));
+      expect(lownessAfter(crawl, frames: 14), inExclusiveRange(1, 2));
+      expect(lownessAfter(crawl, frames: 30), 2);
+      expect(lownessAfter(creep), inExclusiveRange(1, 2));
+      expect(lownessAfter(creep, frames: 30), 1);
+      expect(lownessAfter(PlayerIntent()), inExclusiveRange(0, 1));
+      expect(lownessAfter(PlayerIntent(), frames: 30), 0);
+    });
+
+    test('turns the way he looks for a throw, which costs him a ball', () {
       final player = playerAt(5.5, 5.5)
+        ..balls = 2
         ..angle = 2
-        ..faceAhead();
+        ..throwBall();
       expect(player.heading, 2);
+      expect(player.balls, 1);
+      expect(player.secondsSinceThrow, 0);
     });
   });
 }

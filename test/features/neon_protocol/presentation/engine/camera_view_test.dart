@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/shoulder_eye.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -27,9 +28,13 @@ void main() {
         ..[4] = '#....P.....#',
     );
 
-    CameraView following(Player player) =>
-        CameraView()
-          ..follow(size: size, fovDegrees: 70, player: player, grid: yard);
+    CameraView following(Player player) => CameraView()
+      ..follow(
+        size: size,
+        fovDegrees: 70,
+        player: player,
+        eye: ShoulderEye()..settle(player, yard),
+      );
 
     test('the eye is behind him, above him and looks down a little', () {
       final player = Player(position: Vector2(6.5, 4.5));
@@ -49,14 +54,14 @@ void main() {
       expect(camera.forwardY, closeTo(1, 1e-9));
     });
 
-    test('a wall at his back brings the eye in instead of through it', () {
+    test('a wall at his back brings the eye in and up over his head', () {
       final player = Player(position: Vector2(1.4, 4.5));
       final camera = following(player);
       expect(camera.x, greaterThan(1));
       expect(camera.x, lessThanOrEqualTo(player.position.x));
       expect(
         camera.eyeHeight,
-        lessThan(following(Player(position: Vector2(6.5, 4.5))).eyeHeight),
+        greaterThan(following(Player(position: Vector2(6.5, 4.5))).eyeHeight),
       );
     });
   });

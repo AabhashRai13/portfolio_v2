@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
@@ -19,6 +21,9 @@ enum HeldAction {
   run,
   creep,
 }
+
+/// How the player has been told to stay until he is told otherwise.
+enum _Down { no, crouching, crawling }
 
 /// Turns keys, mouse and touch into the controller's [PlayerIntent] while a
 /// level is being played, and does nothing on any other screen.
@@ -60,7 +65,6 @@ class GameInput {
     LogicalKeyboardKey.shiftLeft: HeldAction.run,
     LogicalKeyboardKey.shiftRight: HeldAction.run,
     LogicalKeyboardKey.space: HeldAction.creep,
-    LogicalKeyboardKey.keyC: HeldAction.creep,
   };
 
   final NeonProtocolController controller;
@@ -69,6 +73,9 @@ class GameInput {
 
   late final Map<LogicalKeyboardKey, VoidCallback> _pressedKeys = {
     LogicalKeyboardKey.keyE: interact,
+    LogicalKeyboardKey.keyC: toggleCrouch,
+    LogicalKeyboardKey.keyX: toggleCrawl,
+    LogicalKeyboardKey.keyQ: lean,
     LogicalKeyboardKey.keyM: toggleMinimap,
     LogicalKeyboardKey.escape: controller.pause,
   };
@@ -80,6 +87,7 @@ class GameInput {
   /// Every key, button and finger that is down, by what it does.
   final Map<Object, HeldAction> _held = {};
   Offset _stick = Offset.zero;
+  _Down _down = _Down.no;
   int? _lookPointer;
   int? _mousePointer;
   bool _isMouseDown = false;
@@ -142,6 +150,7 @@ class GameInput {
   /// it, is released.
   void hold(Object control, HeldAction action) {
     if (!_isPlaying) return;
+    if (action == HeldAction.run) _down = _Down.no;
     _held[control] = action;
     _applyHeld();
   }
@@ -165,16 +174,32 @@ class GameInput {
     if (_isPlaying) _intent.interact = true;
   }
 
+  void lean() {
+    if (_isPlaying) _intent.lean = true;
+  }
+
+  void toggleCrouch() => _toggle(_Down.crouching);
+
+  void toggleCrawl() => _toggle(_Down.crawling);
+
+  void _toggle(_Down down) {
+    if (!_isPlaying) return;
+    _down = _down == down ? _Down.no : down;
+    _applyHeld();
+  }
+
   void toggleMinimap() => _minimapVisible.value = !_minimapVisible.value;
 
   void beforeStep(double dt) {
     final direction = _axis(HeldAction.turnRight, HeldAction.turnLeft);
-    _intent.turn += direction * _keyTurnPerSecond * dt;
+    final time = math.min(dt, GameWorld.longestStep);
+    _intent.turn += direction * _keyTurnPerSecond * time;
   }
 
   void releaseAll() {
     _held.clear();
     _stick = Offset.zero;
+    _down = _Down.no;
     _lookPointer = null;
     _mousePointer = null;
     _isMouseDown = false;
@@ -271,7 +296,9 @@ class GameInput {
       ..forward = (forward - _stick.dy).clamp(-1, 1)
       ..strafe = (strafe + _stick.dx).clamp(-1, 1)
       ..run = _isHeld(HeldAction.run)
-      ..creep = _isHeld(HeldAction.creep);
+      ..creep = _isHeld(HeldAction.creep) || _down == _Down.crouching
+      ..crawl = _down == _Down.crawling
+      ..holdBreath = _isHeld(HeldAction.creep);
   }
 
   bool _isHeld(HeldAction action) => _held.containsValue(action);

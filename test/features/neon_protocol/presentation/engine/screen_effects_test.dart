@@ -46,4 +46,51 @@ void main() {
     expect(slight, greaterThan(0));
     expect(await edgeAt(0.9), greaterThan(slight));
   });
+
+  testWidgets('water comes down only under a roof with the sprinklers on', (
+    tester,
+  ) async {
+    Future<int> litPixels(String floor, {required bool sprinklersOn}) async {
+      final world = GameWorld(levelOf(['#####', '#P$floor$floor#', '#####']));
+      if (sprinklersOn) world.haze.startSprinklers();
+      final pixels = await view(tester, world);
+      var lit = 0;
+      for (var y = 0; y < 400; y += 2) {
+        for (var x = 0; x < 400; x += 2) {
+          final isOffTheAim = (x - 200).abs() > 12 || (y - 200).abs() > 12;
+          if (isOffTheAim && pixels.alphaAt(x, y) > 0) lit++;
+        }
+      }
+      return lit;
+    }
+
+    expect(await litPixels(',', sprinklersOn: false), 0);
+    expect(await litPixels('.', sprinklersOn: true), 0);
+    expect(await litPixels(',', sprinklersOn: true), greaterThan(50));
+  });
+
+  testWidgets('a blow reddens the view for a moment', (tester) async {
+    final world = watched(suspicion: 0);
+    expect((await view(tester, world)).alphaAt(40, 40), 0);
+    world.player.hurt(20);
+    final hurt = await view(tester, world);
+    expect(hurt.alphaAt(40, 40), greaterThan(0));
+    expect(hurt.redAt(40, 40), greaterThan(hurt.blueAt(40, 40)));
+    world.player.secondsSinceHurt = 1;
+    expect((await view(tester, world)).alphaAt(40, 40), 0);
+  });
+
+  testWidgets('the view comes back out of the dark after a detention', (
+    tester,
+  ) async {
+    final world = watched(suspicion: 0)..secondsSinceDetention = 0;
+    expect((await view(tester, world)).alphaAt(40, 40), 255);
+    world.secondsSinceDetention = 0.8;
+    expect(
+      (await view(tester, world)).alphaAt(40, 40),
+      inExclusiveRange(0, 255),
+    );
+    world.secondsSinceDetention = 5;
+    expect((await view(tester, world)).alphaAt(40, 40), 0);
+  });
 }
