@@ -55,7 +55,6 @@ class LevelSprites {
   static const double _burstSeconds = 0.22;
   static const double _starsSize = 0.3;
   static const double _slump = 0.9;
-  static const double _heightLyingAway = 0.36;
   static const double _headOutOfHisOwnSight = 0.3;
 
   static const double _hopHeight = 0.05;
@@ -78,10 +77,8 @@ class LevelSprites {
   /// A frame leaves room above the head of all but the tallest hunter.
   static const double _hunterFrameHeight = 0.84;
 
-  /// How much of a frame's width is empty to either side of whoever is in it.
-  static const double _emptySide = 0.24;
-  static final double _hunterFrameWidth =
-      _hunterFrameHeight * hunterFrameSize.aspectRatio;
+  static final double _cellsPerPixel =
+      _hunterFrameHeight / hunterFrameSize.height;
 
   final GameArt _art;
   final List<Rect> _items;
@@ -169,12 +166,8 @@ class LevelSprites {
       look,
       x,
       y,
-      sheet: _art.player(
-        look.view,
-        isCrouching: WalkerLook.isCrouched(player),
-      ),
+      sheet: _art.player(WalkerLook.postureOf(player), look.view),
       stretch: _stretchOfThrow(player.secondsSinceThrow),
-      lies: player.isCrawling ? _Lying.seenFrom(look.view) : null,
       lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
     );
     if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
@@ -328,9 +321,7 @@ class LevelSprites {
     );
   }
 
-  /// Taller is thinner, as if he were made of rubber. No picture of anybody
-  /// crawls, so one that [lies] is tipped over, or squashed as the length of
-  /// him looks from behind.
+  /// Taller is thinner, as if he were made of rubber.
   void _addWalker(
     WalkerLook look,
     double x,
@@ -338,41 +329,15 @@ class LevelSprites {
     required Paint sheet,
     double stretch = 1,
     double lift = 0,
-    _Lying? lies,
   }) {
     final frame = look.frame;
-    if (lies == _Lying.away) {
-      _addStanding(
-        frame,
-        x,
-        y,
-        width: _hunterFrameWidth,
-        height: _heightLyingAway,
-        isMirrored: look.isMirrored,
-        sheet: sheet,
-      );
-      return;
-    }
-    if (lies == _Lying.across) {
-      _addStanding(
-        frame.deflate(frame.width * _emptySide),
-        x,
-        y,
-        width: _hunterFrameHeight - 2 * _emptySide * _hunterFrameWidth,
-        height: _hunterFrameWidth * (1 - 2 * _emptySide),
-        isMirrored: look.isMirrored,
-        sheet: sheet,
-        isFaceDown: true,
-      );
-      return;
-    }
     _addStanding(
       frame,
       x,
       y,
-      width: _hunterFrameWidth / stretch,
-      height: _hunterFrameHeight * stretch,
-      foot: lift - hunterFootRoom * _hunterFrameHeight * stretch,
+      width: frame.width * _cellsPerPixel / stretch,
+      height: frame.height * _cellsPerPixel * stretch,
+      foot: lift - look.footRoom * _cellsPerPixel * stretch,
       isMirrored: look.isMirrored,
       sheet: sheet,
     );
@@ -518,7 +483,6 @@ class LevelSprites {
     bool isLit = false,
     double? depthSlack,
     Paint? sheet,
-    bool isFaceDown = false,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
@@ -529,7 +493,6 @@ class LevelSprites {
       ..frame = frame
       ..depth = depth
       ..isMirrored = isMirrored
-      ..isFaceDown = isFaceDown
       ..hasBody = true
       ..daylight = isLit ? 1 : math.sqrt(_daylight.brightnessAt(x, y))
       ..glow = glow
@@ -561,7 +524,6 @@ class LevelSprites {
       ..frame = _items[item.index]
       ..depth = depth
       ..isMirrored = false
-      ..isFaceDown = false
       ..hasBody = hasBody
       ..daylight = 1
       ..glow = glow
@@ -586,15 +548,4 @@ class LevelSprites {
           ? GamePalette.indoorHaze
           : _openHaze;
   }
-}
-
-/// How somebody on his front lies to whoever sees him.
-enum _Lying {
-  away,
-  across;
-
-  static _Lying seenFrom(WalkerView view) => switch (view) {
-    WalkerView.back || WalkerView.backDiagonal || WalkerView.front => away,
-    WalkerView.side || WalkerView.frontDiagonal => across,
-  };
 }

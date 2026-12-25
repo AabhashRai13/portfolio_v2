@@ -17,27 +17,46 @@ void main() {
       for (var frame = 0; frame < walkingFrames; frame++) walkingFrame(frame),
     ],
     heightOfHisMiddle: 0.5,
+    feetOnTheFloor: closeTo(hunterFootRoom, 4),
   );
 
-  _Sheet crouchOf(String asset) => (
+  _Sheet lowSheetOf(
+    String asset,
+    LowFrames low, {
+    required double heightOfHisMiddle,
+    required Matcher feetOnTheFloor,
+  }) => (
     asset: asset,
     framesAcross: 5,
     framesDown: 4,
     frames: [
-      for (var frame = 0; frame < crouchingFrames; frame++)
-        crouchingFrame(frame),
-      for (var frame = 0; frame < gettingDownFrames; frame++)
-        gettingDownFrame(frame / gettingDownFrames),
-      for (var frame = 0; frame < creepingFrames; frame++) creepingFrame(frame),
+      for (var frame = 0; frame < LowFrames.still; frame++)
+        low.keepingStill(frame),
+      for (var frame = 0; frame < LowFrames.gettingDown; frame++)
+        low.onTheWayDown(frame / LowFrames.gettingDown),
+      for (var frame = 0; frame < LowFrames.moving; frame++)
+        low.onTheMove(frame),
     ],
-    heightOfHisMiddle: 0.25,
+    heightOfHisMiddle: heightOfHisMiddle,
+    feetOnTheFloor: feetOnTheFloor,
   );
 
   final sheets = {
     for (final view in WalkerView.values) ...{
-      'Rice from the ${view.name}': walkOf(playerSheetAsset(view)),
-      'Rice, down low, from the ${view.name}': crouchOf(
-        playerCrouchingSheetAsset(view),
+      'Rice from the ${view.name}': walkOf(
+        playerSheetAsset(Posture.standing, view),
+      ),
+      'Rice, crouching, from the ${view.name}': lowSheetOf(
+        playerSheetAsset(Posture.crouching, view),
+        crouchFrames,
+        heightOfHisMiddle: 0.25,
+        feetOnTheFloor: closeTo(hunterFootRoom, 4),
+      ),
+      'Rice, crawling, from the ${view.name}': lowSheetOf(
+        playerSheetAsset(Posture.crawling, view),
+        crawlFrames,
+        heightOfHisMiddle: 0.45,
+        feetOnTheFloor: inInclusiveRange(1, crawlFrames.footRoom),
       ),
       for (final profile in HunterProfile.values)
         '${profile.fullName} from the ${view.name}': walkOf(
@@ -47,13 +66,14 @@ void main() {
   };
 
   Future<RenderedPixels> pixelsOf(WidgetTester tester, _Sheet sheet) async {
-    final width = hunterFrameSize.width.toInt() * sheet.framesAcross;
+    final frameSize = sheet.frames.first.size;
+    final width = frameSize.width.toInt() * sheet.framesAcross;
     final bytes = await tester.runAsync(() async {
       final file = await rootBundle.load(sheet.asset);
       final codec = await instantiateImageCodec(file.buffer.asUint8List());
       final image = (await codec.getNextFrame()).image;
       expect(image.width, width);
-      expect(image.height, hunterFrameSize.height * sheet.framesDown);
+      expect(image.height, frameSize.height * sheet.framesDown);
       final data = await image.toByteData();
       image.dispose();
       codec.dispose();
@@ -101,8 +121,8 @@ void main() {
         return 0;
       }
 
-      final feet = (frame.bottom - lowestSolidRow()) / frame.height;
-      expect(feet, closeTo(hunterFootRoom, 0.012));
+      final feet = frame.bottom - lowestSolidRow();
+      expect(feet, sheet.feetOnTheFloor);
     });
   }
 }
@@ -113,4 +133,5 @@ typedef _Sheet = ({
   int framesDown,
   List<Rect> frames,
   double heightOfHisMiddle,
+  Matcher feetOnTheFloor,
 });

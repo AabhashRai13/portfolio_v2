@@ -29,6 +29,8 @@ class Point {
   final double y;
 
   Point operator +(Point other) => Point(x + other.x, y + other.y);
+
+  Point operator *(double factor) => Point(x * factor, y * factor);
 }
 
 enum Cloth {

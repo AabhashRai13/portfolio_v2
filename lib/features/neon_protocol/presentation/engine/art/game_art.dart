@@ -30,8 +30,7 @@ class GameArt {
     required _Texture spriteLight,
     required _Texture props,
     required Map<HunterProfile, _WalkSheets> hunters,
-    required _WalkSheets player,
-    required _WalkSheets crouchingPlayer,
+    required Map<Posture, _WalkSheets> player,
     required _Texture lamp,
   }) : _walls = walls,
        _farWalls = walls.smoothed(),
@@ -50,13 +49,14 @@ class GameArt {
        _farProps = props.smoothed(),
        _hunters = hunters,
        _player = player,
-       _crouchingPlayer = crouchingPlayer,
        _lamp = lamp;
 
   /// The walk sheets come first, because only they can fail, and by then
   /// nothing else is made that would be left undisposed.
   static Future<GameArt> paint() async {
-    final [...hunters, player, crouchingPlayer] = await _everyWalk();
+    final sheets = await _everyWalk();
+    final hunters = sheets.take(HunterProfile.values.length);
+    final player = sheets.skip(HunterProfile.values.length);
     final sprites = SpriteSheet();
     paintItems(sprites);
     final spritePictures = sprites.finish();
@@ -106,8 +106,7 @@ class GameArt {
         tileModeDown: TileMode.decal,
       ),
       hunters: Map.fromIterables(HunterProfile.values, hunters),
-      player: player,
-      crouchingPlayer: crouchingPlayer,
+      player: Map.fromIterables(Posture.values, player),
       lamp: await _Texture.of(
         paintLamp(),
         lampFrameSize,
@@ -118,13 +117,13 @@ class GameArt {
     );
   }
 
-  /// The hunters' sheets and then the player's two, all loaded at once.
+  /// The hunters' sheets and then the player's, all loaded at once.
   static Future<List<_WalkSheets>> _everyWalk() => Future.wait(
     [
       for (final profile in HunterProfile.values)
         _walkSheets((view) => hunterSheetAsset(profile, view)),
-      _walkSheets(playerSheetAsset),
-      _walkSheets(playerCrouchingSheetAsset),
+      for (final posture in Posture.values)
+        _walkSheets((view) => playerSheetAsset(posture, view)),
     ],
     cleanUp: (sheets) => sheets.values.forEach(_dispose),
   );
@@ -157,8 +156,7 @@ class GameArt {
   final _Texture _props;
   final _Texture _farProps;
   final Map<HunterProfile, _WalkSheets> _hunters;
-  final _WalkSheets _player;
-  final _WalkSheets _crouchingPlayer;
+  final Map<Posture, _WalkSheets> _player;
   final _Texture _lamp;
 
   /// Crisp pixels up close; smoothed where several texels share a pixel.
@@ -179,8 +177,8 @@ class GameArt {
 
   Paint hunter(HunterProfile profile, WalkerView view) =>
       _hunters[profile]![view]!.paint;
-  Paint player(WalkerView view, {required bool isCrouching}) =>
-      (isCrouching ? _crouchingPlayer : _player)[view]!.paint;
+  Paint player(Posture posture, WalkerView view) =>
+      _player[posture]![view]!.paint;
 
   /// Only outdoor themes have one.
   Paint sky(LevelTheme theme) => _skies[theme]!.paint;
@@ -203,8 +201,7 @@ class GameArt {
       _props,
       _farProps,
       for (final sheets in _hunters.values) ...sheets.values,
-      ..._player.values,
-      ..._crouchingPlayer.values,
+      for (final sheets in _player.values) ...sheets.values,
       _lamp,
     ]) {
       texture.dispose();

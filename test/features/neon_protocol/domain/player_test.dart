@@ -146,22 +146,24 @@ void main() {
       expect(player.isCrouching, isFalse);
     });
 
-    test('takes a moment to get down and to get up', () {
+    test('gets down by way of a crouch, and up again the same way', () {
       final player = playerAt(5.5, 5.5);
-      void hold({required bool creep}) {
-        for (var frame = 0; frame < 30; frame++) {
-          player.move(PlayerIntent()..creep = creep, field, 1 / 60);
+      double lownessAfter(PlayerIntent intent, {int frames = 1}) {
+        for (var frame = 0; frame < frames; frame++) {
+          player.move(intent, field, 1 / 60);
         }
+        return player.lowness;
       }
 
-      player.move(PlayerIntent()..creep = true, field, 1 / 60);
-      expect(player.crouch, inExclusiveRange(0, 1));
-      hold(creep: true);
-      expect(player.crouch, 1);
-      player.move(PlayerIntent(), field, 1 / 60);
-      expect(player.crouch, inExclusiveRange(0, 1));
-      hold(creep: false);
-      expect(player.crouch, 0);
+      final creep = PlayerIntent()..creep = true;
+      final crawl = PlayerIntent()..crawl = true;
+      expect(lownessAfter(crawl), inExclusiveRange(0, 1));
+      expect(lownessAfter(crawl, frames: 14), inExclusiveRange(1, 2));
+      expect(lownessAfter(crawl, frames: 30), 2);
+      expect(lownessAfter(creep), inExclusiveRange(1, 2));
+      expect(lownessAfter(creep, frames: 30), 1);
+      expect(lownessAfter(PlayerIntent()), inExclusiveRange(0, 1));
+      expect(lownessAfter(PlayerIntent(), frames: 30), 0);
     });
 
     test('turns the way he looks for a throw, which costs him a ball', () {

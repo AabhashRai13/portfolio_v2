@@ -8,7 +8,12 @@ import 'package:vector_math/vector_math.dart';
 
 /// Which picture of somebody to show whoever looks at him from one place.
 class WalkerLook {
-  const WalkerLook(this.view, this.frame, {required this.isMirrored});
+  const WalkerLook(
+    this.view,
+    this.frame, {
+    required this.isMirrored,
+    this.footRoom = hunterFootRoom,
+  });
 
   factory WalkerLook.ofHunter(
     Hunter hunter, {
@@ -35,11 +40,17 @@ class WalkerLook {
     facing: player.heading,
     eyeX: eyeX,
     eyeY: eyeY,
-    frame: isCrouched(player)
-        ? _crouchedFrame(player, time)
-        : player.isMoving
-        ? _walkingFrame(player.bobPhase, Player.stride)
-        : _standingFrame(time),
+    frame: switch (postureOf(player)) {
+      Posture.standing =>
+        player.isMoving
+            ? _walkingFrame(player.bobPhase, Player.stride)
+            : _standingFrame(time),
+      Posture.crouching => _lowFrame(crouchFrames, player, time, from: 0),
+      Posture.crawling => _lowFrame(crawlFrames, player, time, from: 1),
+    },
+    footRoom: postureOf(player) == Posture.crawling
+        ? crawlFrames.footRoom
+        : hunterFootRoom,
   );
 
   factory WalkerLook._seen({
@@ -48,6 +59,7 @@ class WalkerLook {
     required double eyeX,
     required double eyeY,
     required Rect frame,
+    double footRoom = hunterFootRoom,
   }) {
     final toEye = math.atan2(eyeY - at.y, eyeX - at.x);
     final turnedFromEye = _betweenHalfTurns(facing - toEye);
@@ -56,6 +68,7 @@ class WalkerLook {
       view,
       frame,
       isMirrored: view.facesSideways && turnedFromEye > 0,
+      footRoom: footRoom,
     );
   }
 
@@ -65,21 +78,32 @@ class WalkerLook {
   final WalkerView view;
   final Rect frame;
 
+  /// How many pixels of the frame are below the floor where he is.
+  final double footRoom;
+
   /// Whether he faces left instead of right.
   final bool isMirrored;
 
-  /// Whether his picture is on the crouching sheets, where he also gets down
-  /// and up again.
-  static bool isCrouched(Player player) =>
-      player.crouch > 0 && !player.isCrawling;
+  /// Whose sheet has his picture, which also shows him getting that far down.
+  static Posture postureOf(Player player) => switch (player.lowness) {
+    0 => Posture.standing,
+    <= 1 => Posture.crouching,
+    _ => Posture.crawling,
+  };
 
-  static Rect _crouchedFrame(Player player, double time) {
-    if (player.crouch < 1) return gettingDownFrame(player.crouch);
+  static Rect _lowFrame(
+    LowFrames frames,
+    Player player,
+    double time, {
+    required double from,
+  }) {
+    final wayDown = player.lowness - from;
+    if (wayDown < 1) return frames.onTheWayDown(wayDown);
     if (!player.isMoving) {
-      return crouchingFrame((time * standingFramesPerSecond).floor());
+      return frames.keepingStill((time * standingFramesPerSecond).floor());
     }
-    return creepingFrame(
-      _frameOfWalk(player.bobPhase, Player.stride, creepingFrames),
+    return frames.onTheMove(
+      _frameOfWalk(player.bobPhase, Player.stride, LowFrames.moving),
     );
   }
 

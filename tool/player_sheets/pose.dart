@@ -80,6 +80,7 @@ class Pose {
     this.hipsAside = 0,
     this.footApart = 19,
     this.kneesOut = 0,
+    this.flatness = 0,
     this.nod = 0,
     this.glance = 0,
     this.blinks = false,
@@ -129,6 +130,57 @@ class Pose {
   factory Pose.gettingDown(double share) =>
       standing._blendedWith(crouching, share);
 
+  /// Flat on his front with his head up, looking one way and the other.
+  factory Pose.lying(double share) {
+    final breath = math.sin(share * 2 * math.pi);
+    return Pose(
+      hipHeight: flat.hipHeight,
+      hipsAhead: flat.hipsAhead,
+      lean: flat.lean - breath,
+      footApart: flat.footApart,
+      kneesOut: flat.kneesOut,
+      flatness: flat.flatness,
+      rightFoot: flat.rightFoot,
+      leftFoot: flat.leftFoot,
+      rightHand: flat.rightHand,
+      leftHand: flat.leftHand,
+      glance: 5 * math.cos(share * 2 * math.pi),
+      blinks: share == 0.75,
+    );
+  }
+
+  /// Pulls himself along on one elbow and pushes with the leg across from it,
+  /// which he draws up beside him first.
+  factory Pose.crawling(double share) {
+    final pull = math.cos(share * 2 * math.pi);
+    Hand handOf(double pull) => (
+      right: -6,
+      up: -62 + 12 * math.max(0, _liftOf(pull, share)),
+      ahead: 58 + 36 * pull,
+    );
+    Foot footOf(double pull) => (ahead: -208 - 20 * pull, up: 16, tip: 62);
+    return Pose(
+      hipHeight: flat.hipHeight + 3 * math.cos(share * 4 * math.pi),
+      hipsAhead: flat.hipsAhead,
+      hipsAside: 9 * math.sin(share * 2 * math.pi),
+      lean: flat.lean,
+      footApart: flat.footApart,
+      kneesOut: flat.kneesOut,
+      flatness: flat.flatness,
+      nod: 3 * math.cos(share * 4 * math.pi),
+      rightFoot: footOf(pull),
+      leftFoot: footOf(-pull),
+      rightHand: handOf(pull),
+      leftHand: handOf(-pull),
+    );
+  }
+
+  /// Partway from crouching to lying flat.
+  factory Pose.lyingDown(double share) => crouching._blendedWith(flat, share);
+
+  static double _liftOf(double pull, double share) =>
+      pull.sign * math.sin(share * 2 * math.pi);
+
   static const Pose standing = Pose(
     hipHeight: 219,
     hipsAhead: 0,
@@ -149,6 +201,19 @@ class Pose {
     leftFoot: (ahead: 34, up: 0, tip: 0),
     rightHand: (right: 10, up: -88, ahead: 34),
     leftHand: (right: 6, up: -84, ahead: 26),
+  );
+
+  static const Pose flat = Pose(
+    hipHeight: 54,
+    hipsAhead: -52,
+    lean: 80,
+    footApart: 38,
+    kneesOut: 1,
+    flatness: 1,
+    rightFoot: (ahead: -228, up: 16, tip: 62),
+    leftFoot: (ahead: -212, up: 16, tip: 62),
+    rightHand: (right: -10, up: -62, ahead: 62),
+    leftHand: (right: -10, up: -62, ahead: 84),
   );
 
   static const double _longestReach = 56;
@@ -185,6 +250,9 @@ class Pose {
 
   /// How far aside the knees give way, for each length that they go ahead.
   final double kneesOut;
+
+  /// From 0 on his feet to 1 on his front.
+  final double flatness;
   final Foot rightFoot;
   final Foot leftFoot;
 
@@ -208,7 +276,11 @@ class Pose {
     Joint(side * footApart, _ankleOffTheFloor + foot.up, foot.ahead),
     upper: _thigh,
     lower: _shin,
-    towards: Joint(side * kneesOut, 0.25, 1),
+    towards: Joint(
+      side * kneesOut,
+      0.25 * (1 - flatness),
+      1 - flatness,
+    ),
     tip: foot.tip,
   );
 
@@ -221,7 +293,7 @@ class Pose {
       shoulder + Joint(side * hand.right, hand.up, hand.ahead),
       upper: _upperArm,
       lower: _forearm,
-      towards: Joint(side * 0.7, -0.5, -1),
+      towards: Joint(side * (0.7 + flatness), -0.5, -1),
     );
   }
 
@@ -243,6 +315,7 @@ class Pose {
       lean: mix(lean, other.lean),
       footApart: mix(footApart, other.footApart),
       kneesOut: mix(kneesOut, other.kneesOut),
+      flatness: mix(flatness, other.flatness),
       rightFoot: mixFeet(rightFoot, other.rightFoot),
       leftFoot: mixFeet(leftFoot, other.leftFoot),
       rightHand: mixHands(rightHand, other.rightHand),

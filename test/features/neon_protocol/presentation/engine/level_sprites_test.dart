@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +10,6 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.da
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
@@ -100,7 +98,7 @@ void main() {
     final standing = followed(0).singleWhere((sprite) => !sprite.isFlat);
     expect(
       standing.sheet,
-      same(art.player(WalkerView.back, isCrouching: false)),
+      same(art.player(Posture.standing, WalkerView.back)),
     );
     expect(standing.frame, standingFrame(0));
 
@@ -248,28 +246,31 @@ void main() {
         )
         .singleWhere((sprite) => !sprite.isFlat);
     final upright = followed();
-    final height = upright.height;
+    final (height, width) = (upright.height, upright.width);
 
-    world.player
-      ..pace = Pace.creep
-      ..crouch = 1;
+    world.player.lowness = 1;
     final crouched = followed();
     expect(
       crouched.sheet,
-      same(art.player(WalkerView.back, isCrouching: true)),
+      same(art.player(Posture.crouching, WalkerView.back)),
     );
-    expect(crouched.frame, crouchingFrame(0));
+    expect(crouched.frame, crouchFrames.keepingStill(0));
 
-    world.player.pace = Pace.crawl;
+    world.player.lowness = 2;
+    final crawling = followed();
     expect(
-      followed().sheet,
-      same(art.player(WalkerView.back, isCrouching: false)),
+      crawling.sheet,
+      same(art.player(Posture.crawling, WalkerView.back)),
     );
-    expect(followed().height, lessThan(height * 0.6));
-    world.player.heading = math.pi / 2;
-    final crawlingAcross = followed();
-    expect(crawlingAcross.isFaceDown, isTrue);
-    expect(crawlingAcross.width, greaterThan(crawlingAcross.height));
+    expect(crawling.frame, crawlFrames.keepingStill(0));
+    expect(
+      crawling.height / height,
+      closeTo(crawlFrames.size.height / hunterFrameSize.height, 1e-6),
+    );
+    expect(
+      crawling.width / width,
+      closeTo(crawlFrames.size.width / hunterFrameSize.width, 1e-6),
+    );
   });
 
   group('running', () {

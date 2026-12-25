@@ -81,11 +81,11 @@ Its characters are walk sheets drawn in Claude Design, one PNG for each side a
 character is seen from: `<name>_<front|front_diag|side|back_diag|back>.png` in
 `assets/images/neon_protocol/`.
 
-The player's crouching sheets, `rice_crouch_*.png`, are drawn by a script that poses
-the same jointed figure. After changing a pose, draw them again (needs Chrome):
+The player's crouching and crawling sheets, `rice_crouch_*.png` and
+`rice_crawl_*.png`, are drawn by a script that poses the same jointed figure. After changing a pose, draw them again (needs Chrome):
 
 ```bash
-dart run tool/generate_crouch_sheets.dart
+dart run tool/generate_player_sheets.dart
 ```
 
 ## Contributing — blog contributions are *very* welcome 🎉

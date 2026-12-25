@@ -6,21 +6,14 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profi
 /// stands a little above its lower edge.
 const Size hunterFrameSize = Size(240, 360);
 
-/// How far above the lower edge his feet are, as a share of the height.
-const double hunterFootRoom = 0.043;
+/// How many pixels his feet are above the lower edge.
+const double hunterFootRoom = 15.5;
 
 const int standingFrames = 4;
 const int walkingFrames = 8;
 const double standingFramesPerSecond = 3;
 
 const int _framesPerRow = 4;
-
-/// What the player's crouching sheets hold, in this order.
-const int crouchingFrames = 4;
-const int gettingDownFrames = 4;
-const int creepingFrames = 12;
-
-const int _crouchingFramesPerRow = 5;
 
 /// The sides somebody was drawn from, from face to back. From the side and
 /// from the diagonals he faces right.
@@ -39,10 +32,19 @@ enum WalkerView {
   bool get facesSideways => this != front && this != back;
 }
 
-String playerSheetAsset(WalkerView view) => _sheetAsset('rice', view);
+/// How low the player keeps, with a sheet for each side of him in each.
+enum Posture {
+  standing('rice'),
+  crouching('rice_crouch'),
+  crawling('rice_crawl');
 
-String playerCrouchingSheetAsset(WalkerView view) =>
-    _sheetAsset('rice_crouch', view);
+  const Posture(this._sheetName);
+
+  final String _sheetName;
+}
+
+String playerSheetAsset(Posture posture, WalkerView view) =>
+    _sheetAsset(posture._sheetName, view);
 
 String hunterSheetAsset(HunterProfile profile, WalkerView view) =>
     _sheetAsset(EnumName(profile).name, view);
@@ -54,24 +56,40 @@ Rect standingFrame(int index) => _frame(index % standingFrames);
 
 Rect walkingFrame(int index) => _frame(standingFrames + index % walkingFrames);
 
-Rect crouchingFrame(int index) => _lowFrame(index % crouchingFrames);
-
-/// The [share] is how much of the way down he is, short of all of it.
-Rect gettingDownFrame(double share) =>
-    _lowFrame(crouchingFrames + (share * gettingDownFrames).floor());
-
-Rect creepingFrame(int index) => _lowFrame(
-  crouchingFrames + gettingDownFrames + index % creepingFrames,
-);
-
-Rect _frame(int index) => _frameOf(index, _framesPerRow);
-
-Rect _lowFrame(int index) => _frameOf(index, _crouchingFramesPerRow);
+Rect _frame(int index) => _frameOf(index, hunterFrameSize, _framesPerRow);
 
 /// Frames run from left to right and then down.
-Rect _frameOf(int index, int framesPerRow) =>
+Rect _frameOf(int index, Size size, int framesPerRow) =>
     Offset(
-      (index % framesPerRow) * hunterFrameSize.width,
-      (index ~/ framesPerRow) * hunterFrameSize.height,
+      (index % framesPerRow) * size.width,
+      (index ~/ framesPerRow) * size.height,
     ) &
-    hunterFrameSize;
+    size;
+
+const LowFrames crouchFrames = LowFrames(hunterFrameSize);
+
+/// Lying down he reaches out from where he is to every side, which leaves some
+/// of him nearer than that and so lower in the picture.
+const LowFrames crawlFrames = LowFrames(Size(320, 230), footRoom: 60);
+
+/// The frames of a sheet that shows the player crouching or crawling.
+class LowFrames {
+  const LowFrames(this.size, {this.footRoom = hunterFootRoom});
+
+  static const int still = 4;
+  static const int gettingDown = 4;
+  static const int moving = 12;
+  static const int _perRow = 5;
+
+  final Size size;
+  final double footRoom;
+
+  Rect keepingStill(int index) => _at(index % still);
+
+  /// The [share] is how much of the way down he is, short of all of it.
+  Rect onTheWayDown(double share) => _at(still + (share * gettingDown).floor());
+
+  Rect onTheMove(int index) => _at(still + gettingDown + index % moving);
+
+  Rect _at(int index) => _frameOf(index, size, _perRow);
+}

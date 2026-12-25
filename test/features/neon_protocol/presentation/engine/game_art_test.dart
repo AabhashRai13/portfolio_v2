@@ -6,8 +6,8 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunt
 import '../../helpers/served_assets.dart';
 
 void main() {
-  const playerSheets = 2;
-  final sheetsFromEachSide = HunterProfile.values.length + playerSheets;
+  final sheetsFromEachSide =
+      HunterProfile.values.length + Posture.values.length;
 
   testWidgets('every walk sheet is asked for before any has come', (
     tester,

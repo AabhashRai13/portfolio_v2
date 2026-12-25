@@ -4,50 +4,56 @@ import 'art.dart';
 import 'pose.dart';
 
 /// The sides he is drawn from. Along with where the front of him points on
-/// the page: [ahead] to the right, and [towards] whoever looks at it.
+/// the page: [ahead] to the right, and [towards] whoever looks at it. Somebody
+/// flat on the floor is looked down on, so what is nearer is also [lower].
 enum View {
-  front('front', ahead: 0, towards: 1),
-  frontDiagonal('front_diag', ahead: 0.75, towards: 0.66),
-  side('side', ahead: 0.94, towards: 0.34),
-  backDiagonal('back_diag', ahead: 0.75, towards: -0.66),
-  back('back', ahead: 0, towards: -1);
+  front('front', ahead: 0, towards: 1, lower: 0.42),
+  frontDiagonal('front_diag', ahead: 0.75, towards: 0.66, lower: 0.3),
+  side('side', ahead: 0.94, towards: 0.34, lower: 0.06),
+  backDiagonal('back_diag', ahead: 0.75, towards: -0.66, lower: 0.3),
+  back('back', ahead: 0, towards: -1, lower: 0.5);
 
-  const View(this.assetName, {required this.ahead, required this.towards});
+  const View(
+    this.assetName, {
+    required this.ahead,
+    required this.towards,
+    required this.lower,
+  });
 
   final String assetName;
   final double ahead;
   final double towards;
+  final double lower;
 
   bool get isFromBehind => towards < 0;
 
   bool get isStraight => ahead == 0;
-
-  Point flatten(Joint joint) =>
-      Point(-towards * joint.right + ahead * joint.ahead, -joint.up);
 
   double nearnessOf(Joint joint) => ahead * joint.right + towards * joint.ahead;
 }
 
 /// Draws him in a [Pose] from one side, with the floor under him at 0. He
 /// moves back as he bends forward, which keeps the middle of him in place.
-String drawFigure(View view, Pose pose) => placed(
-  _Figure(view, pose).draw(),
-  Point(-_backForEachDegree * pose.lean * view.ahead, 0),
-);
+String drawFigure(View view, Pose pose) {
+  final back = _backForEachDegree * pose.lean * (1 - pose.flatness);
+  return placed(_Figure(view, pose).draw(), Point(-back * view.ahead, 0));
+}
 
 const double _backForEachDegree = 0.7;
 
 class _Figure {
   _Figure(this._view, this._pose)
-    : _hips = _view.flatten(_pose.hips),
-      _leanOnPage = _pose.lean * math.pi / 180;
+    : _lean = _pose.lean * math.pi / 180,
+      _lower = _view.lower * _pose.flatness;
 
   static const double _seatShowsFrom = 12;
 
   final View _view;
   final Pose _pose;
-  final Point _hips;
-  final double _leanOnPage;
+  final double _lean;
+  final double _lower;
+
+  bool get _isLying => _pose.flatness > 0.5;
 
   String draw() {
     final [farLeg, nearLeg] = _farthestFirst([
@@ -56,6 +62,7 @@ class _Figure {
     final [farArm, nearArm] = _farthestFirst([
       for (final arm in _pose.arms) (nearness: _nearnessOf(arm), limb: arm),
     ]);
+    if (_isLying) return _drawLying(farLeg, nearLeg, farArm, nearArm);
     if (_view == View.back) {
       return [
         _head(),
@@ -102,6 +109,27 @@ class _Figure {
     ].join();
   }
 
+  String _drawLying(Limb farLeg, Limb nearLeg, Limb farArm, Limb nearArm) {
+    final showsFar = !_view.isStraight;
+    final legs = _leg(farLeg, isFar: showsFar) + _leg(nearLeg, isFar: false);
+    final farthestArm = _arm(farArm, isFar: showsFar);
+    final nearestArm = _arm(nearArm, isFar: false);
+    return switch (_view) {
+      View.front =>
+        legs + _pack() + _torso() + farthestArm + nearestArm + _head(),
+      View.back =>
+        _head() + farthestArm + nearestArm + legs + _seat() + _torso(),
+      View.backDiagonal =>
+        _head() + farthestArm + legs + _seat() + _torso() + nearestArm,
+      _ => _pack() + farthestArm + legs + _torso() + _head() + nearestArm,
+    };
+  }
+
+  Point _flatten(Joint joint) => Point(
+    -_view.towards * joint.right + _view.ahead * joint.ahead,
+    -joint.up + _lower * _view.nearnessOf(joint),
+  );
+
   double _nearnessOf(Limb limb) => _view.isStraight
       ? _view.nearnessOf(limb.middle)
       : _view.nearnessOf(limb.root);
@@ -119,32 +147,51 @@ class _Figure {
   /// Leaning over tips him along the page as far as he faces along it. The
   /// rest is seen end on, where the thickness of him makes up for most of the
   /// height he loses.
-  String _tippedOver(String art, {Point at = const Point(0, 0)}) {
-    final sine = math.sin(_leanOnPage);
-    final cosine = math.cos(_leanOnPage);
+  ({double across, double slant, double height, Point hem}) get _tip {
+    final (sine, cosine) = (math.sin(_lean), math.cos(_lean));
     final along = _view.ahead;
-    final height = cosine + (1 - along) * 0.16 * sine;
+    final thickness = (1 - along) * 0.16 * sine * (1 - _pose.flatness);
+    final seen = cosine - _lower * _view.towards * sine;
+    final height = math.max(
+      _view.isStraight ? _leastSeenOfHisFront : _leastSeenOfHisSide,
+      seen + thickness,
+    );
+    final shoulders = _flatten(
+      _pose.hips + Joint(0, cosine, sine) * _toTheShoulders,
+    );
+    return (
+      across: 1 - along * along * (1 - cosine),
+      slant: along * sine,
+      height: height,
+      hem: Point(
+        shoulders.x - along * sine * _toTheShoulders,
+        shoulders.y + (height - thickness) * _toTheShoulders,
+      ),
+    );
+  }
+
+  static const double _toTheShoulders = 146;
+  static const double _leastSeenOfHisFront = 0.42;
+  static const double _leastSeenOfHisSide = 0.12;
+
+  String _tippedOver(String art) {
+    final (:across, :slant, :height, :hem) = _tip;
     final matrix = [
-      1 - along * along * (1 - cosine),
-      along * sine,
-      -along * sine,
+      across,
+      slant,
+      -slant,
       height,
-      _hips.x + at.x,
-      _hips.y + at.y,
+      hem.x,
+      hem.y,
     ].map((value) => value.toStringAsFixed(3)).join(' ');
     return '<g transform="matrix($matrix)">$art</g>';
   }
 
   Point _onTorso(Point place) {
-    final sine = math.sin(_leanOnPage);
-    final cosine = math.cos(_leanOnPage);
-    final along = _view.ahead;
-    final height = cosine + (1 - along) * 0.16 * sine;
+    final (:across, :slant, :height, :hem) = _tip;
     return Point(
-      _hips.x +
-          place.x * (1 - along * along * (1 - cosine)) -
-          place.y * along * sine,
-      _hips.y + place.x * along * sine + place.y * height,
+      hem.x + place.x * across - place.y * slant,
+      hem.y + place.x * slant + place.y * height,
     );
   }
 
@@ -166,8 +213,9 @@ class _Figure {
   /// From behind it sinks between his shoulders.
   String _head() {
     final neck = _onTorso(Point(_view.isFromBehind ? 0 : 6, -184));
-    final bend = _leanOnPage / (40 * math.pi / 180);
-    final sink = (_view.isFromBehind ? 30 : 10) * bend;
+    final sink =
+        (_view.isFromBehind ? 0.75 : 0.25) * _pose.lean +
+        (_view == View.front ? 38 : 0) * _pose.flatness;
     final tilt = _pose.nod + _pose.lean * 0.22 * _view.ahead;
     final art = switch (_view) {
       View.front => frontHead(isBlinking: _pose.blinks),
@@ -182,16 +230,17 @@ class _Figure {
   String _seat() {
     final share = (_pose.lean / 40).clamp(0.0, 1.0);
     if (_pose.lean < _seatShowsFrom) return '';
+    final hips = _flatten(_pose.hips);
     return placed(
       _view == View.back ? backSeat : backDiagonalSeat,
-      Point(_hips.x, _hips.y + 6 * share),
+      Point(hips.x, hips.y + 6 * share),
     );
   }
 
   String _leg(Limb leg, {required bool isFar}) {
-    final hip = _view.flatten(leg.root);
-    final knee = _view.flatten(leg.middle);
-    final ankle = _view.flatten(leg.end);
+    final hip = _flatten(leg.root);
+    final knee = _flatten(leg.middle);
+    final ankle = _flatten(leg.end);
     final limb = drawLimb(
       hip,
       knee,
@@ -219,13 +268,15 @@ class _Figure {
 
   String _arm(Limb arm, {required bool isFar}) {
     final drawnShoulder = _onTorso(_shoulderOf(arm));
-    final shoulder = _view.flatten(arm.root);
+    final shoulder = _flatten(arm.root);
     final shift = Point(
       drawnShoulder.x - shoulder.x,
       drawnShoulder.y - shoulder.y,
     );
-    Point on(Joint joint) => _view.flatten(joint) + shift;
-    final (elbow, wrist) = (on(arm.middle), on(arm.end));
+    Point on(Joint joint, {required double loose}) =>
+        _flatten(joint) + shift * (1 - loose * _pose.flatness);
+    final elbow = on(arm.middle, loose: 0.5);
+    final wrist = on(arm.end, loose: 1);
     final along = math.atan2(wrist.y - elbow.y, wrist.x - elbow.x);
     final hand = placed(
       isFar ? farHand : nearHand,

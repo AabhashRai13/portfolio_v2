@@ -68,8 +68,9 @@ class Player {
   double secondsSinceHurt = double.infinity;
   Pace pace = Pace.walk;
 
-  /// How far down he has got, from 0 on his feet to 1.
-  double crouch = 0;
+  /// How far down he has got, from 0 on his feet through 1 in a crouch to 2
+  /// flat on the floor.
+  double lowness = 0;
 
   /// The way out from the wall that he has his back to, if he has.
   Vector2? leaningFrom;
@@ -175,15 +176,16 @@ class Player {
     leaveHiding();
     position = place;
     pace = Pace.walk;
-    crouch = 0;
+    lowness = 0;
     leaningFrom = null;
     headOut = 0;
     _isTuckedUnder = false;
   }
 
   void _getDownOrUp(double dt) {
+    final target = isCrawling ? 2 : (isCrouching ? 1 : 0);
     final change = dt / _secondsToGetDown;
-    crouch = (crouch + (isLow ? change : -change)).clamp(0, 1);
+    lowness += (target - lowness).clamp(-change, change);
   }
 
   void _breathe(double dt, {required bool holdsIt}) {

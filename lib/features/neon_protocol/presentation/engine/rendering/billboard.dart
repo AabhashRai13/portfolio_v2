@@ -26,8 +26,6 @@ class Billboard {
   bool isFlat = false;
   bool isMirrored = false;
 
-  /// Whether the picture is tipped over, with its head the way it faces.
-  bool isFaceDown = false;
   bool hasBody = true;
 
   /// How much daylight falls on it, from 0 to 1.

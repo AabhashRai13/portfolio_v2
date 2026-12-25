@@ -91,8 +91,7 @@ class SpriteRenderer {
       final risesOverWalls = sprite.isProp;
       if (_runs.count == 0 && !risesOverWalls) continue;
       if (sprite.hasBody) {
-        final addBody = sprite.isFaceDown ? _addFaceDown : _addRuns;
-        addBody(_bodies, sprite, _runs, columnWidth, sprite.bodyTint(fog));
+        _addRuns(_bodies, sprite, _runs, columnWidth, sprite.bodyTint(fog));
         if (risesOverWalls) {
           _addTopsOverWalls(
             _bodies,
@@ -161,39 +160,6 @@ class SpriteRenderer {
         u1: frame.left + (right - sprite.left) * texelsPerPixel,
         v1: frame.top + (bottom - sprite.top) * texelsPerRow,
         color: color,
-      );
-    }
-  }
-
-  /// A quarter turn puts the head at one side and the front at the bottom.
-  static void _addFaceDown(
-    QuadBatch batch,
-    Billboard sprite,
-    VisibleRuns runs,
-    double columnWidth,
-    int color,
-  ) {
-    final frame = sprite.frame;
-    final (atLeft, atRight) = sprite.isMirrored
-        ? (frame.top, frame.bottom)
-        : (frame.bottom, frame.top);
-    for (var run = 0; run < runs.count; run++) {
-      final left = math.max(sprite.left, runs.startOf(run) * columnWidth);
-      final right = math.min(sprite.right, runs.endOf(run) * columnWidth);
-      double rowAt(double x) =>
-          atLeft + (atRight - atLeft) * (x - sprite.left) / sprite.width;
-      batch.add(
-        left,
-        sprite.top,
-        right,
-        sprite.bottom,
-        u0: frame.left,
-        v0: rowAt(left),
-        u1: frame.left,
-        v1: rowAt(right),
-        uDown: frame.width,
-        color: color,
-        alongRow: true,
       );
     }
   }
