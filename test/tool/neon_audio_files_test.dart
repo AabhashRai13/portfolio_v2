@@ -65,6 +65,16 @@ void main() {
     });
   }
 
+  test('a step lands as it starts, whoever takes it', () {
+    const steps = [GameSound.ownStep, GameSound.staffStep, GameSound.rivalStep];
+    for (final file in steps.expand((step) => step.files)) {
+      final samples = _samplesOf(files[file]!);
+      final loudest = samples.map((sample) => sample.abs()).reduce(math.max);
+      final landsAt = samples.indexWhere((sample) => sample.abs() == loudest);
+      expect(landsAt / _rate, lessThan(0.05), reason: file);
+    }
+  });
+
   test('all start and end in silence', () {
     for (final bytes in files.values) {
       final samples = _samplesOf(bytes);

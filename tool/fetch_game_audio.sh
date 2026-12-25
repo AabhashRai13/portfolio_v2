@@ -66,9 +66,9 @@ fetch relief 618526 11526892
 fetch slam 48980 120830
 fetch birds 387964 1738686
 
-cut own_step_1 sneakers 4.92 0.3 0.08 -6
-cut own_step_2 sneakers 8.76 0.3 0.08 -6
-cut own_step_3 sneakers 19.18 0.3 0.08 -6
+cut own_step_1 sneakers 5.005 0.3 0.08 -6
+cut own_step_2 sneakers 8.875 0.3 0.08 -6
+cut own_step_3 sneakers 19.27 0.3 0.08 -6
 cut rival_step_1 trainers 1.69 0.3 0.08 -6
 cut rival_step_2 trainers 10.615 0.3 0.08 -6
 cut rival_step_3 trainers 12.135 0.3 0.08 -6
