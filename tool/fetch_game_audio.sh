@@ -19,24 +19,22 @@ fetch() {
     "$freesound/$(($2 / 1000))/$2_$3-hq.mp3"
 }
 
-# name, recording, second to start at, seconds to keep, seconds to die away
-# over, peak in dB
-cut() {
-  ffmpeg -v error -y -ss "$3" -t "$4" -i "$work/$2.mp3" \
-    -af "afade=t=in:d=0.004,areverse,afade=t=in:d=$5,areverse" \
-    -ac 1 -ar 22050 "$work/cut.wav"
-  write "$1" "$work/cut.wav" "$6"
-}
-
-# A cut that also comes in slowly, for what has no beginning of its own or
-# is better without it:
+# Keeps a piece of a recording, coming in slowly for what has no beginning of
+# its own or is better without it:
 # name, recording, second to start at, seconds to keep, seconds to come in
 # over, seconds to die away over, peak in dB
 swell() {
   ffmpeg -v error -y -ss "$3" -t "$4" -i "$work/$2.mp3" \
     -af "afade=t=in:d=$5,areverse,afade=t=in:d=$6,areverse" \
-    -ac 1 -ar 22050 "$work/swell.wav"
-  write "$1" "$work/swell.wav" "$7"
+    -ac 1 -ar 22050 "$work/piece.wav"
+  write "$1" "$work/piece.wav" "$7"
+}
+
+# A swell that comes in at once, for what begins with a knock:
+# name, recording, second to start at, seconds to keep, seconds to die away
+# over, peak in dB
+cut() {
+  swell "$1" "$2" "$3" "$4" 0.004 "$5" "$6"
 }
 
 # Brings the loudest moment of a sound to the given peak.
