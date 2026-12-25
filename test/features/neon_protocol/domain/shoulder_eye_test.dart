@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -33,6 +34,31 @@ void main() {
         Player(position: Vector2(6.5, 5.5))..pitch = 0.3,
       );
       expect(up.pitch, closeTo(level.pitch + 0.3, 1e-9));
+    });
+  });
+
+  group('goes down with him:', () {
+    double heightAt(Pace pace) => settledBehind(
+      Player(position: Vector2(6.5, 5.5))..pace = pace,
+    ).height;
+
+    test('lower for a crouch and lowest for a crawl', () {
+      expect(heightAt(Pace.creep), lessThan(heightAt(Pace.walk)));
+      expect(heightAt(Pace.crawl), lessThan(heightAt(Pace.creep)));
+    });
+
+    test('a crouch still shows what is beyond the desk he is behind', () {
+      expect(heightAt(Pace.creep), greaterThan(TileType.lowHeight));
+      expect(heightAt(Pace.crawl), lessThan(TileType.lowHeight));
+    });
+
+    test('into his own eyes round a corner', () {
+      final player = Player(position: Vector2(6.5, 5.5))
+        ..headOut = 1
+        ..headReach = Vector2(0, 0.4);
+      final eye = settledBehind(player);
+      expect(eye.x, closeTo(6.5, 1e-6));
+      expect(eye.y, closeTo(5.9, 1e-6));
     });
   });
 

@@ -12,6 +12,7 @@ Vector2 moveCircle(
   Vector2 position,
   Vector2 delta, {
   required double radius,
+  bool isCrawling = false,
 }) {
   assert(radius > 0 && radius < 0.5, 'A body must fit inside one cell');
   final steps = math.max(1, (delta.length / (radius / 2)).ceil());
@@ -19,7 +20,7 @@ Vector2 moveCircle(
   final end = position.clone();
   for (var i = 0; i < steps; i++) {
     end.add(step);
-    _pushOutOfWalls(grid, end, radius);
+    _pushOutOfWalls(grid, end, radius, isCrawling: isCrawling);
   }
   return end;
 }
@@ -30,24 +31,39 @@ bool overlapsCell(Vector2 position, double radius, int x, int y) =>
 
 /// Leaves the nearest wall first. Beside a long wall that is the cell straight
 /// ahead, so the seams between its cells never catch the body.
-void _pushOutOfWalls(LevelGrid grid, Vector2 position, double radius) {
+void _pushOutOfWalls(
+  LevelGrid grid,
+  Vector2 position,
+  double radius, {
+  required bool isCrawling,
+}) {
   const mostWallsAtOnce = 3;
   for (var i = 0; i < mostWallsAtOnce; i++) {
-    final contact = _nearestWallPoint(grid, position, radius);
+    final contact = _nearestWallPoint(
+      grid,
+      position,
+      radius,
+      isCrawling: isCrawling,
+    );
     if (contact == null) return;
     final away = position - contact;
     position.setFrom(contact + away.normalized() * radius);
   }
 }
 
-Vector2? _nearestWallPoint(LevelGrid grid, Vector2 position, double radius) {
+Vector2? _nearestWallPoint(
+  LevelGrid grid,
+  Vector2 position,
+  double radius, {
+  required bool isCrawling,
+}) {
   Vector2? nearest;
   var distance = radius;
   final lastX = (position.x + radius).floor();
   final lastY = (position.y + radius).floor();
   for (var y = (position.y - radius).floor(); y <= lastY; y++) {
     for (var x = (position.x - radius).floor(); x <= lastX; x++) {
-      if (!grid.blocks(x, y)) continue;
+      if (!grid.blocks(x, y, isCrawling: isCrawling)) continue;
       final point = _nearestPointOf(x, y, position);
       final gap = point.distanceTo(position);
       if (gap >= distance) continue;

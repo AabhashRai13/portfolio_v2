@@ -1,10 +1,12 @@
+import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/furniture.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:vector_math/vector_math.dart';
 
-/// What a crouching player keeps out of sight with: the low things left
-/// about the school, which he ducks behind, and the walls he presses to.
+/// What keeps a player out of sight: the furniture and the low things left
+/// about the school, which he gets down behind, and the walls he leans on.
 class Cover {
   Cover(this._grid, List<PlacedProp> props)
     : _props = [
@@ -13,25 +15,31 @@ class Cover {
       ];
 
   static const double _reachOfAProp = 0.8;
+  static const double _reachOfFurniture = Player.radius + 0.3;
 
   /// Whoever stands this near looks over it.
   static const double _tooNearToHideFrom = 1.3;
 
   /// Cosine of how far to one side of the prop a watcher may stand.
   static const double _spread = 0.5;
-  static const double _reachOfAWall = Player.radius + 0.15;
   static const double _visibilityAgainstAWall = 0.6;
+
+  static const double _eyesOfAHunter = 0.75;
+  static const double _topOfACrouch = 0.42;
+  static const double _topOfACrawl = 0.2;
 
   final LevelGrid _grid;
   final List<Vector2> _props;
 
   bool isUsedBy(Player player) =>
-      player.isCrouching &&
-      (propBeside(player) != null || wallBehind(player) != null);
+      player.isTuckedUnder ||
+      player.isLeaning ||
+      propBeside(player) != null ||
+      _isBesideFurniture(player);
 
-  /// The nearest prop that a crouching player is down beside.
+  /// The nearest prop that a player who keeps low is down beside.
   Vector2? propBeside(Player player) {
-    if (!player.isCrouching) return null;
+    if (!player.isLow) return null;
     Vector2? nearest;
     var distance = _reachOfAProp;
     for (final prop in _props) {
@@ -43,10 +51,35 @@ class Cover {
     return nearest;
   }
 
-  /// Whether a prop that the player is down beside stands between him and
-  /// whoever looks from [from].
-  bool hides(Player player, Vector2 from) {
-    if (!player.isCrouching) return false;
+  bool _isBesideFurniture(Player player) {
+    if (!player.isLow) return false;
+    final Vector2(:x, :y) = player.position;
+    return const [(1, 0), (-1, 0), (0, 1), (0, -1)].any((way) {
+      final besideX = (x + way.$1 * _reachOfFurniture).floor();
+      final besideY = (y + way.$2 * _reachOfFurniture).floor();
+      return _grid.tileAt(besideX, besideY).isLow;
+    });
+  }
+
+  /// Whether something low stands between a player who is down and whoever
+  /// looks from [from]. [at] is the part of him that is looked at.
+  bool hides(Player player, Vector2 from, {Vector2? at}) {
+    if (!player.isLow) return false;
+    return _isBehindFurniture(player, from, at ?? player.position) ||
+        _isBehindAProp(player, from);
+  }
+
+  /// The furniture hides whatever is below the line from a hunter's eyes over
+  /// its far edge, so it is worth staying close to and worth lying flat behind.
+  bool _isBehindFurniture(Player player, Vector2 from, Vector2 at) {
+    final edge = endOfLastLowTile(_grid, from, at);
+    if (edge == null) return false;
+    final top = player.isCrawling ? _topOfACrawl : _topOfACrouch;
+    final sightOverEdge = _eyesOfAHunter + (top - _eyesOfAHunter) * edge;
+    return sightOverEdge < TileType.lowHeight;
+  }
+
+  bool _isBehindAProp(Player player, Vector2 from) {
     final toWatcher = from - player.position;
     if (toWatcher.length < _tooNearToHideFrom) return false;
     toWatcher.normalize();
@@ -59,30 +92,7 @@ class Cover {
     });
   }
 
-  /// The way out from the nearest wall that a crouching player is pressed
-  /// to, as a direction.
-  Vector2? wallBehind(Player player) {
-    if (!player.isCrouching) return null;
-    final at = player.position;
-    Vector2? away;
-    var distance = _reachOfAWall;
-    for (var y = at.y.floor() - 1; y <= at.y.floor() + 1; y++) {
-      for (var x = at.x.floor() - 1; x <= at.x.floor() + 1; x++) {
-        if (!_grid.blocks(x, y)) continue;
-        final nearest = Vector2(
-          at.x.clamp(x, x + 1).toDouble(),
-          at.y.clamp(y, y + 1).toDouble(),
-        );
-        final gap = nearest.distanceTo(at);
-        if (gap == 0 || gap >= distance) continue;
-        away = (at - nearest)..normalize();
-        distance = gap;
-      }
-    }
-    return away;
-  }
-
   /// How much slower than usual a player is made out.
   double visibilityShare(Player player) =>
-      wallBehind(player) == null ? 1 : _visibilityAgainstAWall;
+      player.isLeaning ? _visibilityAgainstAWall : 1;
 }

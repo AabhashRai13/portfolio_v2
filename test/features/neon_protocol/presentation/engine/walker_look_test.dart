@@ -137,6 +137,37 @@ void main() {
       expect(frameAfter(Player.stride * 2), walkingFrame(0));
     });
 
+    test('gets down in a few pictures, creeps, and gets up again', () {
+      final player = Player(position: Vector2(5.5, 5.5));
+      Rect frameAfter(PlayerIntent intent, {double seconds = 1 / 60}) {
+        for (var frame = 0; frame < seconds * 60; frame++) {
+          player.move(intent, field, 1 / 60);
+        }
+        return WalkerLook.ofPlayer(player, eyeX: 0, eyeY: 5.5, time: 0).frame;
+      }
+
+      final down = PlayerIntent()..creep = true;
+      expect(frameAfter(down), gettingDownFrame(0));
+      expect(frameAfter(down, seconds: 0.1), gettingDownFrame(0.6));
+      expect(frameAfter(down, seconds: 1), crouchingFrame(0));
+
+      final creeping = {
+        for (var step = 0; step < 90; step++)
+          frameAfter(
+            PlayerIntent()
+              ..creep = true
+              ..forward = 1,
+          ),
+      };
+      expect(creeping, {
+        for (var frame = 0; frame < creepingFrames; frame++)
+          creepingFrame(frame),
+      });
+
+      expect(frameAfter(PlayerIntent()), gettingDownFrame(0.9));
+      expect(frameAfter(PlayerIntent(), seconds: 1), standingFrame(0));
+    });
+
     test('shows his back while he walks ahead', () {
       expect(lookAfter(PlayerIntent()..forward = 1).view, WalkerView.back);
     });

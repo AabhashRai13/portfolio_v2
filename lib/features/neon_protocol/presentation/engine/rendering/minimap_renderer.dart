@@ -168,6 +168,9 @@ class MinimapRenderer {
     TileType.locker ||
     TileType.playhouse ||
     TileType.bush => const Color(0xFF5E8DB8),
+    TileType.table => const Color(0xFF8F7550),
+    TileType.cabinet => const Color(0xFFA89878),
+    TileType.hatch => const Color(0xFFD08A4E),
     TileType.door => GamePalette.pencil,
     TileType.exit =>
       world.isExitOpen ? GamePalette.exitGreen : GamePalette.slateLight,

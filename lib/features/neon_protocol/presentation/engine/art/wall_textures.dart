@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressi
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/furniture_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hallway_textures.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/low_furniture_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/pixel_painter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/room_textures.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
@@ -63,6 +64,7 @@ enum WallTexture {
   hallPortrait(paintHallWall, paintPortrait),
   hallTrophies(paintHallWall, paintTrophies),
   hallNoticeboard(paintHallWall, paintNoticeboard),
+  hallRota(paintHallWall, paintRota),
   hallPillar(paintBrickPillar),
   hallFirePoint(paintHallWall, paintFirePoint),
   brickDrain(_paintBrick, paintDrainpipe),
@@ -81,6 +83,7 @@ enum WallTexture {
   staffRadiator(paintStaffWall, paintRadiator),
   staffClock(paintStaffWall, paintClock),
   staffNoticeboard(paintStaffWall, paintNoticeboard),
+  staffRota(paintStaffWall, paintRota),
   staffPigeonholes(paintStaffWall, paintPigeonholes),
   staffConfiscated(paintStaffWall, paintConfiscatedShelf),
   staffCoats(paintStaffWall, paintCoatPegs),
@@ -111,7 +114,21 @@ enum WallTexture {
   shedInside(paintShedInside),
   shedShelves(paintShedShelves),
   shedTools(paintShedTools),
-  shedKeys(paintShedKeys);
+  shedKeys(paintShedKeys),
+  hallHatch(paintHallWall, paintHatch),
+  assemblyHatch(paintAssemblyWall, paintHatch),
+  libraryHatch(paintLibraryWall, paintHatch),
+  staffHatch(paintStaffWall, paintHatch),
+  classHatch(paintClassWall, paintHatch),
+  officeHatch(paintOfficeWall, paintHatch),
+  brickHatch(_paintBrick, paintHatch),
+  classDesks(paintClassDesks),
+  readingTable(paintReadingTable),
+  picnicTable(paintPicnicTable),
+  lowBookcase(paintLowBookcase),
+  lowCupboard(paintLowCupboard),
+  vaultingBox(paintVaultingBox),
+  planter(paintPlanter);
 
   const WallTexture(this._paint, [this._hung]);
 
@@ -159,6 +176,9 @@ enum WallTexture {
       TileType.fireExtinguisher => fireExtinguisher,
       TileType.emptyBracket => emptyBracket,
       TileType.door => _doorNamed(decor),
+      TileType.hatch => _hatchInto(facing),
+      TileType.table => _tableIn(facing),
+      TileType.cabinet => _cabinetIn(facing),
       TileType.brickWall when (x * 5 + y * 3) % 6 == 0 => brickDrain,
       TileType.brickWall || TileType.floor || TileType.exit => brick,
     };
@@ -191,6 +211,7 @@ enum WallTexture {
           WallDecor.portrait => hallPortrait,
           WallDecor.trophies => hallTrophies,
           WallDecor.noticeboard => hallNoticeboard,
+          WallDecor.rota => hallRota,
           WallDecor.pillar => hallPillar,
           WallDecor.firePoint => hallFirePoint,
           _ => hallWall,
@@ -235,6 +256,7 @@ enum WallTexture {
       WallDecor.radiator => staffRadiator,
       WallDecor.clock => staffClock,
       WallDecor.noticeboard => staffNoticeboard,
+      WallDecor.rota => staffRota,
       WallDecor.pigeonholes => staffPigeonholes,
       WallDecor.confiscatedShelf => staffConfiscated,
       WallDecor.coatPegs => staffCoats,
@@ -295,6 +317,29 @@ enum WallTexture {
           WallDecor.shedKeys => shedKeys,
           _ => shedInside,
         };
+
+  static WallTexture _hatchInto(AreaKind? room) => switch (room) {
+    AreaKind.hallway => hallHatch,
+    AreaKind.hall => assemblyHatch,
+    AreaKind.library => libraryHatch,
+    AreaKind.staffRoom => staffHatch,
+    AreaKind.classroom => classHatch,
+    AreaKind.office => officeHatch,
+    _ => brickHatch,
+  };
+
+  static WallTexture _tableIn(AreaKind? room) => switch (room) {
+    AreaKind.classroom => classDesks,
+    AreaKind.playground || AreaKind.yard || AreaKind.lawn => picnicTable,
+    _ => readingTable,
+  };
+
+  static WallTexture _cabinetIn(AreaKind? room) => switch (room) {
+    AreaKind.library => lowBookcase,
+    AreaKind.hall => vaultingBox,
+    AreaKind.playground || AreaKind.yard || AreaKind.lawn => planter,
+    _ => lowCupboard,
+  };
 
   static WallTexture _doorNamed(WallDecor? decor) => switch (decor) {
     WallDecor.hallDoor => hallDoor,

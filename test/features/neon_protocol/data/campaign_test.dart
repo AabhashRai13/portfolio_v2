@@ -9,11 +9,15 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/rice_remarks.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
+import 'package:vector_math/vector_math.dart';
 
 void main() {
   test('the whole school is one level', () {
@@ -95,27 +99,192 @@ void main() {
       expect(world.danger, 0);
     });
 
-    test('every hunter keeps moving about his part of the school', () {
-      final world = GameWorld(school, random: math.Random(1));
-      final homes = [
-        for (final hunter in world.hunters) hunter.position.clone(),
-      ];
-      final furthest = List<double>.filled(world.hunters.length, 0);
-      for (var i = 0; i < 60 * 90; i++) {
-        world.step(step, PlayerIntent());
-        for (final (index, hunter) in world.hunters.indexed) {
-          furthest[index] = math.max(
-            furthest[index],
-            hunter.position.distanceTo(homes[index]),
+    void sendStroudOn(GameWorld world, Round round) {
+      final index = world.hunters.indexWhere(
+        (hunter) => hunter.profile == HunterProfile.stroud,
+      );
+      world.hunters[index] = Hunter(
+        profile: HunterProfile.stroud,
+        position: world.hunters[index].home.clone(),
+        grid: world.grid,
+        round: round,
+      );
+    }
+
+    test('nobody chases a player who stands still in the hall for the first '
+        'minute, whichever round Mr Stroud is on', () {
+      const cells = [(x: 3, y: 3), (x: 4, y: 3), (x: 4, y: 5), (x: 6, y: 8)];
+      for (final round in school.rounds[HunterProfile.stroud]!) {
+        for (final (:x, :y) in cells) {
+          for (var seed = 1; seed <= 4; seed++) {
+            final world = GameWorld(school, random: math.Random(seed));
+            sendStroudOn(world, round);
+            world.player.position = Vector2(x + 0.5, y + 0.5);
+            while (world.elapsed < 60) {
+              world.step(step, PlayerIntent());
+              expect(
+                world.takeEvents().map((event) => event.type),
+                isNot(contains(GameEventType.chaseBegan)),
+                reason: 'at $x, $y on $round with seed $seed',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('what the rota says of each round is true of it', () {
+      String? areaOf(Cell stop) => school.areaAt(stop.x, stop.y)?.name;
+
+      for (final (index, round)
+          in school.rounds[HunterProfile.stroud]!.indexed) {
+        final words = rotaRemark(stroudsRound: index).words;
+        final visitsStaffRoom = round.any(
+          (stop) => areaOf(stop) == 'Staff room',
+        );
+        final visitsLibrary = round.any((stop) => areaOf(stop) == 'Library');
+        expect(visitsLibrary, !visitsStaffRoom);
+        expect(
+          words,
+          contains(
+            visitsStaffRoom ? 'the staff room' : 'the corridor and the library',
+          ),
+        );
+      }
+      for (final (index, round)
+          in school.rounds[HunterProfile.grimsby]!.indexed) {
+        final words = rotaRemark(grimsbysRound: index).words;
+        final outOfHisOffice = round.where(
+          (stop) => areaOf(stop) != 'Head’s office',
+        );
+        final staysWest = outOfHisOffice.every((stop) => stop.x < 12);
+        final goesEast = outOfHisOffice.any(
+          (stop) => areaOf(stop) == 'Room 2',
+        );
+        expect(goesEast, !staysWest);
+        expect(
+          words,
+          contains(
+            staysWest ? 'the west corridors' : 'the east corridor and Room 2',
+          ),
+        );
+      }
+    });
+
+    test('every hunter keeps going round his part of the school', () {
+      const hall = (x: 2, y: 2);
+      for (var seed = 1; seed <= 8; seed++) {
+        final world = GameWorld(school, random: math.Random(seed));
+        world.player.position = Vector2(hall.x + 0.5, hall.y + 0.5);
+        final stopsLeft = {
+          for (final hunter in world.hunters) hunter: hunter.round.toSet(),
+        };
+        for (var i = 0; i < 60 * 90; i++) {
+          world.step(step, PlayerIntent());
+          for (final MapEntry(key: hunter, value: stops) in stopsLeft.entries) {
+            if (hunter.state != HunterState.waiting) continue;
+            stops.remove((
+              x: hunter.position.x.floor(),
+              y: hunter.position.y.floor(),
+            ));
+          }
+        }
+        for (final MapEntry(key: hunter, value: stops) in stopsLeft.entries) {
+          expect(
+            stops,
+            isEmpty,
+            reason: '${hunter.profile.fullName} with seed $seed',
           );
         }
       }
-      for (final (index, hunter) in world.hunters.indexed) {
-        expect(
-          furthest[index],
-          inInclusiveRange(2, 14),
-          reason: hunter.profile.fullName,
-        );
+    });
+  });
+
+  group('the rounds', () {
+    final grid = LevelGrid.parse(school.rows);
+
+    test('every hunter in the school has two rounds', () {
+      expect(school.rounds.keys, unorderedEquals(HunterProfile.values));
+      expect(school.rounds.values, everyElement(hasLength(2)));
+    });
+
+    test('each round has three to five stops', () {
+      for (final round in school.rounds.values.expand((rounds) => rounds)) {
+        expect(round.length, inInclusiveRange(3, 5));
+      }
+    });
+
+    test('every stop is open floor that its hunter can walk to', () {
+      for (final spawn in grid.spawns.whereType<HunterSpawn>()) {
+        final way = FlowField(grid, passesDoors: true)
+          ..rebuild(spawn.x, spawn.y);
+        for (final (:x, :y) in school.rounds[spawn.profile]!.expand(
+          (round) => round,
+        )) {
+          final reason = '${spawn.profile.fullName} at $x, $y';
+          expect(grid.blocks(x, y), isFalse, reason: reason);
+          expect(grid.doorAt(x, y), isNull, reason: reason);
+          expect(way.distanceAt(x, y), isNonNegative, reason: reason);
+        }
+      }
+    });
+
+    test('a world picks one of the rounds', () {
+      final picked = <Round>{};
+      for (var seed = 0; seed < 20; seed++) {
+        for (final hunter in GameWorld(
+          school,
+          random: math.Random(seed),
+        ).hunters) {
+          expect(school.rounds[hunter.profile], contains(hunter.round));
+          picked.add(hunter.round);
+        }
+      }
+      expect(picked, hasLength(10));
+    });
+  });
+
+  group('places to hide', () {
+    final grid = LevelGrid.parse(school.rows);
+
+    test('every room and both grounds have something to get down behind', () {
+      final covered = {
+        for (final (x, y) in _cellsOf(grid))
+          if (grid.tileAt(x, y).isLow) school.areaAt(x, y)?.name,
+      };
+      expect(
+        covered,
+        containsAll([
+          'Main corridor',
+          'Assembly hall',
+          'Library',
+          'Staff room',
+          'Room 1',
+          'Head’s office',
+          'Room 2',
+          'Playground',
+          'Front yard',
+        ]),
+      );
+    });
+
+    test('every hatch joins two places that no hunter walks between', () {
+      final hatches = _cellsOf(
+        grid,
+      ).where((cell) => grid.tileAt(cell.$1, cell.$2) == TileType.hatch);
+      expect(hatches, hasLength(4));
+      for (final (x, y) in hatches) {
+        final across = [(x - 1, y), (x + 1, y)];
+        final down = [(x, y - 1), (x, y + 1)];
+        bool isOpen((int, int) cell) => !grid.blocks(cell.$1, cell.$2);
+        final ends = across.every(isOpen) ? across : down;
+        expect(ends.every(isOpen), isTrue, reason: 'hatch $x, $y');
+        final [from, to] = [
+          for (final (x, y) in ends) school.areaAt(x, y)?.name,
+        ];
+        expect(from, isNot(to), reason: 'hatch $x, $y');
+        expect(grid.blocks(x, y), isTrue);
+        expect(grid.blocks(x, y, isCrawling: true), isFalse);
       }
     });
   });
@@ -228,7 +397,7 @@ void main() {
         final start = grid.spawns.whereType<PlayerSpawn>().single;
         final field = FlowField(grid)..rebuild(start.x, start.y);
         for (final (x, y) in _cellsOf(grid)) {
-          if (grid.tileAt(x, y).isWall) continue;
+          if (grid.blocks(x, y)) continue;
           expect(field.distanceAt(x, y), isNonNegative, reason: 'cell $x, $y');
         }
       });

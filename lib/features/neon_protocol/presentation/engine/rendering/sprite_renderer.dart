@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/billboard.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/furniture_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/level_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
@@ -71,11 +72,13 @@ class SpriteRenderer {
     Float32List depth,
     List<bool> wallsUnderRoof,
     int columns,
-    double time,
-  ) {
+    double time, {
+    FurnitureRenderer? furniture,
+  }) {
     final fog = DistanceFog.of(world.level.theme);
     final columnWidth = size.width / columns;
     for (final sprite in _sprites.inSight(world, camera, time)) {
+      if (!sprite.isFlat) furniture?.drawBeyond(canvas, sprite.depth);
       final first = math.max(0, (sprite.left / columnWidth).floor());
       final last = math.min(columns, (sprite.right / columnWidth).ceil());
       if (first >= last) continue;
@@ -88,7 +91,8 @@ class SpriteRenderer {
       final risesOverWalls = sprite.isProp;
       if (_runs.count == 0 && !risesOverWalls) continue;
       if (sprite.hasBody) {
-        _addRuns(_bodies, sprite, _runs, columnWidth, sprite.bodyTint(fog));
+        final addBody = sprite.isFaceDown ? _addFaceDown : _addRuns;
+        addBody(_bodies, sprite, _runs, columnWidth, sprite.bodyTint(fog));
         if (risesOverWalls) {
           _addTopsOverWalls(
             _bodies,
@@ -109,6 +113,7 @@ class SpriteRenderer {
         _glows.draw(canvas, _art.spriteLight);
       }
     }
+    furniture?.drawBeyond(canvas, 0);
   }
 
   Paint _artOf(Billboard sprite) {
@@ -156,6 +161,39 @@ class SpriteRenderer {
         u1: frame.left + (right - sprite.left) * texelsPerPixel,
         v1: frame.top + (bottom - sprite.top) * texelsPerRow,
         color: color,
+      );
+    }
+  }
+
+  /// A quarter turn puts the head at one side and the front at the bottom.
+  static void _addFaceDown(
+    QuadBatch batch,
+    Billboard sprite,
+    VisibleRuns runs,
+    double columnWidth,
+    int color,
+  ) {
+    final frame = sprite.frame;
+    final (atLeft, atRight) = sprite.isMirrored
+        ? (frame.top, frame.bottom)
+        : (frame.bottom, frame.top);
+    for (var run = 0; run < runs.count; run++) {
+      final left = math.max(sprite.left, runs.startOf(run) * columnWidth);
+      final right = math.min(sprite.right, runs.endOf(run) * columnWidth);
+      double rowAt(double x) =>
+          atLeft + (atRight - atLeft) * (x - sprite.left) / sprite.width;
+      batch.add(
+        left,
+        sprite.top,
+        right,
+        sprite.bottom,
+        u0: frame.left,
+        v0: rowAt(left),
+        u1: frame.left,
+        v1: rowAt(right),
+        uDown: frame.width,
+        color: color,
+        alongRow: true,
       );
     }
   }

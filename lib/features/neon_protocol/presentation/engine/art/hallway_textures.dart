@@ -346,14 +346,16 @@ void _paintShield(PixelPainter pixels, double left, double top) => pixels
   ..box(left + 1, top + 1, 6, 4, SchoolColors.wood)
   ..box(left + 2, top + 2, 4, 2, SchoolColors.metalLight);
 
+void _paintCorkboard(PixelPainter pixels) => pixels
+  ..box(5, 5, 55, 30, SchoolColors.shadow.withValues(alpha: 0.22))
+  ..box(4, 4, 56, 30, SchoolColors.woodShade)
+  ..box(4, 4, 56, 1, SchoolColors.woodLight)
+  ..box(6, 6, 52, 26, SchoolColors.cork)
+  ..box(6, 6, 52, 1, SchoolColors.corkShade);
+
 void paintNoticeboard(PixelPainter pixels) {
-  pixels
-    ..box(5, 5, 55, 30, SchoolColors.shadow.withValues(alpha: 0.22))
-    ..box(4, 4, 56, 30, SchoolColors.woodShade)
-    ..box(4, 4, 56, 1, SchoolColors.woodLight)
-    ..box(6, 6, 52, 26, SchoolColors.cork)
-    ..box(6, 6, 52, 1, SchoolColors.corkShade)
-    ..box(8, 8, 17, 14, SchoolColors.paper);
+  _paintCorkboard(pixels);
+  pixels.box(8, 8, 17, 14, SchoolColors.paper);
   for (var column = 0; column < 4; column++) {
     for (var row = 0; row < 3; row++) {
       final busy = (column * 3 + row * 5) % 4;
@@ -398,6 +400,34 @@ void paintNoticeboard(PixelPainter pixels) {
     (16.0, 24.0, SchoolColors.playBlue),
   ]) {
     pixels.box(x, y, 2, 2, color);
+  }
+}
+
+/// Which teacher is on duty where. There is only room to hint at the places,
+/// so Rice reads them out.
+void paintRota(PixelPainter pixels) {
+  _paintCorkboard(pixels);
+  pixels
+    ..box(4, 0, 56, 7, SchoolColors.posterNavy)
+    ..centredText(32, 1, 'DUTY', SchoolColors.paper)
+    ..box(8, 9, 48, 21, SchoolColors.paper)
+    ..box(8, 19, 48, 1, SchoolColors.paperShade)
+    ..box(39, 9, 1, 21, SchoolColors.paperShade);
+  _paintDuty(pixels, 'STROUD', 12, wordsOfThePlace: const [6, 5]);
+  _paintDuty(pixels, 'GRIMSBY', 22, wordsOfThePlace: const [4, 7]);
+}
+
+void _paintDuty(
+  PixelPainter pixels,
+  String teacher,
+  double y, {
+  required List<double> wordsOfThePlace,
+}) {
+  pixels.text(10, y, teacher, SchoolColors.ink);
+  var x = 41.0;
+  for (final width in wordsOfThePlace) {
+    pixels.box(x, y + 2, width, 2, SchoolColors.posterNavy);
+    x += width + 1;
   }
 }
 

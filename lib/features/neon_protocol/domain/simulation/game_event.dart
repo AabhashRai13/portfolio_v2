@@ -1,7 +1,9 @@
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:vector_math/vector_math.dart';
 
 enum GameEventType {
   footstep,
+  ownFootstep,
   ballThrown,
   ballBounced,
   ballHit,
@@ -11,10 +13,19 @@ enum GameEventType {
   doorOpened,
   hidden,
   leftHiding,
-  suspicionRaised,
+  heardSomething,
+  sawSomething,
+  chaseBegan,
+  lostSight,
+  checksHidingPlace,
+  gaveUp,
+  foundNothing,
+  cameRound,
+  noticed,
+  chased,
+  allClear,
   whistleBlown,
   shouted,
-  chaseBegan,
   weaponSwung,
   stoneShot,
   playerHurt,
@@ -25,8 +36,11 @@ enum GameEventType {
 }
 
 class GameEvent {
-  const GameEvent(this.type, this.position);
+  const GameEvent(this.type, this.position, {this.hunter});
 
   final GameEventType type;
   final Vector2 position;
+
+  /// Whoever it is about, where that is one of the hunters.
+  final HunterProfile? hunter;
 }

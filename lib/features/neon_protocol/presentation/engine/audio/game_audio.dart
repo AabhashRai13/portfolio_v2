@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flame_audio/flame_audio.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 import 'package:vector_math/vector_math.dart';
@@ -11,7 +12,12 @@ import 'package:vector_math/vector_math.dart';
 abstract interface class SoundPlayer {
   Future<void> load(GameSound sound);
 
-  Future<void> play(GameSound sound, double volume);
+  /// The [balance] runs from -1, all on the left, to 1, all on the right.
+  Future<void> play(
+    GameSound sound,
+    double volume, {
+    double balance = 0,
+  });
 
   /// Only changes the volume if the loop is playing already.
   Future<void> startLoop(GameSound sound, double volume);
@@ -33,11 +39,28 @@ class GameAudio {
        _now = now ?? _runningClock();
 
   static const Duration _shortestRepeat = Duration(milliseconds: 40);
+  static const Duration _shortestCueRepeat = Duration(seconds: 2);
   static const double _cellsToHalfVolume = 6;
   static const double _mostVariation = 0.25;
+  static const double _mostBalance = 0.8;
+  static const double _ownFootstepLoudness = 0.5;
+
+  /// Closer than this, a sound draws in to the middle.
+  static const double _cellsToFullBalance = 1;
+
   static const Set<GameSound> _varied = {
     GameSound.footstep,
+    GameSound.footstepLow,
+    GameSound.footstepStub,
+    GameSound.footstepSlink,
     GameSound.ballBounce,
+  };
+
+  /// These tell the player how he stands, and come from nowhere in the school.
+  static const Set<GameSound> _cues = {
+    GameSound.noticed,
+    GameSound.chased,
+    GameSound.allClear,
   };
 
   final SoundPlayer _player;
@@ -45,7 +68,7 @@ class GameAudio {
   final Duration Function() _now;
   final Set<GameSound> _requested = {};
   final Set<GameSound> _loaded = {};
-  final Map<GameSound, Duration> _lastPlayed = {};
+  final Map<_Source, Duration> _lastPlayed = {};
   double _volume = 1;
   bool _isPaused = false;
   bool _isDisposed = false;
@@ -66,21 +89,47 @@ class GameAudio {
     GameSound.values.where(_requested.add).forEach(_load);
   }
 
-  void onEvent(GameEvent event, {Vector2? heardFrom}) {
+  /// The [bearing] is in radians clockwise from where the listener looks.
+  void onEvent(GameEvent event, {Vector2? heardFrom, double bearing = 0}) {
     final sound = soundFor(event);
     if (sound == null) return;
+    if (_cues.contains(sound)) return play(sound);
+    if (event.type == GameEventType.ownFootstep) {
+      return play(sound, loudness: _ownFootstepLoudness);
+    }
     final distance = heardFrom?.distanceTo(event.position) ?? 0;
-    play(sound, loudness: 1 / (1 + distance / _cellsToHalfVolume));
+    play(
+      sound,
+      loudness: 1 / (1 + distance / _cellsToHalfVolume),
+      balance:
+          math.sin(bearing) *
+          _mostBalance *
+          math.min(1, distance / _cellsToFullBalance),
+      walker: event.type == GameEventType.footstep ? event.hunter : null,
+    );
   }
 
-  void play(GameSound sound, {double loudness = 1}) {
-    if (_volume == 0 || !_loaded.contains(sound) || _isTooSoon(sound)) return;
-    _lastPlayed[sound] = _now();
+  /// The steps of one [walker] never hold up those of another.
+  void play(
+    GameSound sound, {
+    double loudness = 1,
+    double balance = 0,
+    HunterProfile? walker,
+  }) {
+    final source = (sound: sound, walker: walker);
+    if (_volume == 0 || !_loaded.contains(sound) || _isTooSoon(source)) return;
+    _lastPlayed[source] = _now();
     final variation = _varied.contains(sound)
         ? 1 - _random.nextDouble() * _mostVariation
         : 1;
     unawaited(
-      _succeeds(() => _player.play(sound, _volume * loudness * variation)),
+      _succeeds(
+        () => _player.play(
+          sound,
+          _volume * loudness * variation,
+          balance: balance,
+        ),
+      ),
     );
   }
 
@@ -108,9 +157,12 @@ class GameAudio {
     if (sound == GameSound.ambience) _updateAmbience();
   }
 
-  bool _isTooSoon(GameSound sound) {
-    final lastPlayed = _lastPlayed[sound];
-    return lastPlayed != null && _now() - lastPlayed < _shortestRepeat;
+  bool _isTooSoon(_Source source) {
+    final lastPlayed = _lastPlayed[source];
+    final shortest = _cues.contains(source.sound)
+        ? _shortestCueRepeat
+        : _shortestRepeat;
+    return lastPlayed != null && _now() - lastPlayed < shortest;
   }
 
   void _updateAmbience() {
@@ -140,13 +192,18 @@ class GameAudio {
   }
 }
 
+typedef _Source = ({GameSound sound, HunterProfile? walker});
+
 /// Makes all its players while loading: each costs the browser an audio context
 /// and a few milliseconds, too much to spend while playing.
 class FlameSoundPlayer implements SoundPlayer {
   static const Duration _betweenPlayers = Duration(milliseconds: 20);
-  static const Set<GameSound> _overlapping = {
-    GameSound.footstep,
-    GameSound.ballBounce,
+
+  /// The player and Mr Stroud share a footstep, and a ball can bounce again
+  /// before its last bounce has died away.
+  static const Map<GameSound, int> _overlapping = {
+    GameSound.footstep: 2,
+    GameSound.ballBounce: 2,
   };
 
   /// Every player not yet released.
@@ -164,7 +221,7 @@ class FlameSoundPlayer implements SoundPlayer {
       final [player] = await _makePlayers(file, 1, ReleaseMode.loop);
       _loop = _Loop(player);
     } else {
-      final count = _overlapping.contains(sound) ? 2 : 1;
+      final count = _overlapping[sound] ?? 1;
       _effects[sound] = _Effect(
         await _makePlayers(file, count, ReleaseMode.stop),
       );
@@ -172,8 +229,11 @@ class FlameSoundPlayer implements SoundPlayer {
   }
 
   @override
-  Future<void> play(GameSound sound, double volume) async =>
-      _effects[sound]?.play(volume);
+  Future<void> play(
+    GameSound sound,
+    double volume, {
+    double balance = 0,
+  }) async => _effects[sound]?.play((volume: volume, balance: balance));
 
   @override
   Future<void> startLoop(GameSound sound, double volume) async =>
@@ -229,6 +289,8 @@ class FlameSoundPlayer implements SoundPlayer {
   ]);
 }
 
+typedef _Mix = ({double volume, double balance});
+
 class _Effect {
   _Effect(List<AudioPlayer> players)
     : _voices = Queue.of(players.map(_Voice.new));
@@ -236,10 +298,10 @@ class _Effect {
   /// The one that started longest ago comes first.
   final Queue<_Voice> _voices;
 
-  Future<void> play(double volume) {
+  Future<void> play(_Mix mix) {
     final voice = _voices.removeFirst();
     _voices.add(voice);
-    return voice.play(volume);
+    return voice.play(mix);
   }
 }
 
@@ -252,11 +314,11 @@ class _Voice {
   final AudioPlayer _player;
   bool _isStarting = false;
 
-  Future<void> play(double volume) async {
+  Future<void> play(_Mix mix) async {
     if (_isStarting) return;
     _isStarting = true;
     try {
-      await _startOver(volume).timeout(_patience, onTimeout: _mute);
+      await _startOver(mix).timeout(_patience, onTimeout: _mute);
     } finally {
       _isStarting = false;
     }
@@ -265,9 +327,11 @@ class _Voice {
   /// The start may still go ahead, long after what it was for.
   Future<void> _mute() => _player.setVolume(0);
 
-  Future<void> _startOver(double volume) async {
+  /// Some browsers refuse a balance, and play all the same.
+  Future<void> _startOver(_Mix mix) async {
     await _player.stop();
-    await _player.setVolume(volume);
+    await _player.setVolume(mix.volume);
+    await GameAudio._succeeds(() => _player.setBalance(mix.balance));
     await _player.resume();
   }
 }

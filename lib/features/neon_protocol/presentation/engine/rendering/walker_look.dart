@@ -35,7 +35,9 @@ class WalkerLook {
     facing: player.heading,
     eyeX: eyeX,
     eyeY: eyeY,
-    frame: player.isMoving
+    frame: isCrouched(player)
+        ? _crouchedFrame(player, time)
+        : player.isMoving
         ? _walkingFrame(player.bobPhase, Player.stride)
         : _standingFrame(time),
   );
@@ -66,6 +68,21 @@ class WalkerLook {
   /// Whether he faces left instead of right.
   final bool isMirrored;
 
+  /// Whether his picture is on the crouching sheets, where he also gets down
+  /// and up again.
+  static bool isCrouched(Player player) =>
+      player.crouch > 0 && !player.isCrawling;
+
+  static Rect _crouchedFrame(Player player, double time) {
+    if (player.crouch < 1) return gettingDownFrame(player.crouch);
+    if (!player.isMoving) {
+      return crouchingFrame((time * standingFramesPerSecond).floor());
+    }
+    return creepingFrame(
+      _frameOfWalk(player.bobPhase, Player.stride, creepingFrames),
+    );
+  }
+
   /// Each view is shown to whoever stands nearest to where it was drawn from.
   static WalkerView _viewTurned(double radiansFromEye) =>
       WalkerView.values[(radiansFromEye / _betweenViews).round()];
@@ -74,8 +91,11 @@ class WalkerLook {
       (radians + math.pi) % (2 * math.pi) - math.pi;
 
   /// The walk takes two strides, one with each foot.
+  static int _frameOfWalk(double walked, double stride, int frames) =>
+      (walked / (stride * 2) * frames).floor();
+
   static Rect _walkingFrame(double walked, double stride) =>
-      walkingFrame((walked / (stride * 2) * walkingFrames).floor());
+      walkingFrame(_frameOfWalk(walked, stride, walkingFrames));
 
   static Rect _standingFrame(double time) =>
       standingFrame((time * standingFramesPerSecond).floor());

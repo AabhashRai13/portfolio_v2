@@ -65,25 +65,50 @@ void main() {
     expect(cover.hides(player, Vector2(7.5, 2.5)), isFalse);
   });
 
-  group('a wall', () {
+  group('a row of desks', () {
+    final room = LevelGrid.parse([
+      '#########',
+      '#P......#',
+      '#...t...#',
+      '#...t...#',
+      '#########',
+    ]);
+    final cover = Cover(room, const []);
+    final beyond = Vector2(7.5, 2.5);
+
+    Player at(double x, Pace pace) =>
+        Player(position: Vector2(x, 2.5))..pace = pace;
+
+    test('hides whoever keeps low behind it, and nobody who stands', () {
+      expect(cover.hides(at(3.7, Pace.creep), beyond), isTrue);
+      expect(cover.hides(at(3.7, Pace.crawl), beyond), isTrue);
+      expect(cover.hides(at(3.7, Pace.walk), beyond), isFalse);
+      expect(cover.isUsedBy(at(3.7, Pace.creep)), isTrue);
+      expect(cover.isUsedBy(at(3.7, Pace.walk)), isFalse);
+    });
+
+    test('hides nobody from his own side of it', () {
+      expect(cover.hides(at(3.7, Pace.creep), Vector2(1.5, 2.5)), isFalse);
+    });
+
+    test('hides one who lies flat from further back than one who crouches', () {
+      expect(cover.hides(at(1.3, Pace.creep), beyond), isFalse);
+      expect(cover.hides(at(1.3, Pace.crawl), beyond), isTrue);
+    });
+
+    test('is looked over by a hunter right up against it', () {
+      expect(cover.hides(at(2.5, Pace.creep), Vector2(5.2, 2.5)), isFalse);
+    });
+  });
+
+  test('a player with his back to a wall is harder to make out', () {
     final cover = Cover(yard, const []);
-
-    test('is pressed to by a player who crouches right against it', () {
-      final player = playerAt(1.25, 2.5, crouching: true);
-      expect(cover.wallBehind(player), Vector2(1, 0));
-      expect(cover.isUsedBy(player), isTrue);
-      expect(cover.visibilityShare(player), lessThan(1));
-    });
-
-    test('does nothing for one who stands, or crouches out in the open', () {
-      expect(
-        cover.wallBehind(playerAt(1.25, 2.5, crouching: false)),
-        isNull,
-      );
-      final inTheOpen = playerAt(4.5, 2.5, crouching: true);
-      expect(cover.wallBehind(inTheOpen), isNull);
-      expect(cover.visibilityShare(inTheOpen), 1);
-    });
+    final player = playerAt(1.25, 2.5, crouching: false);
+    expect(cover.visibilityShare(player), 1);
+    expect(cover.isUsedBy(player), isFalse);
+    player.leaningFrom = Vector2(1, 0);
+    expect(cover.visibilityShare(player), lessThan(1));
+    expect(cover.isUsedBy(player), isTrue);
   });
 
   group('in a level', () {
@@ -126,19 +151,6 @@ void main() {
     test('a hunter sees over the bin until the player gets down', () {
       expect(isSeen(creeping: false), isTrue);
       expect(isSeen(creeping: true), isFalse);
-    });
-
-    test('a player who holds still against a wall turns his back to it', () {
-      final world = GameWorld(levelOf(['#####', '#P..#', '#####']))
-        ..hunters.clear();
-      world.player
-        ..position = Vector2(1.5, 1.25)
-        ..heading = 0;
-      final creeping = PlayerIntent()..creep = true;
-      for (var i = 0; i < 60; i++) {
-        world.step(_step, creeping);
-      }
-      expect(world.player.heading, closeTo(math.pi / 2, 0.01));
     });
   });
 }

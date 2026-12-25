@@ -2,7 +2,8 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 
-/// The slats of the hiding place that the player is looking out between.
+/// The slats of the hiding place that the player is looking out between, or
+/// the underside of what he lies under.
 class HidingView {
   /// Odd, to leave a gap at eye level, and few, to leave it tall enough to show
   /// which way a hunter across the room is facing.
@@ -15,6 +16,24 @@ class HidingView {
     ..color = SchoolColors.metal.withValues(alpha: 0.45);
   final Paint _dimness = Paint()
     ..color = SchoolColors.shadow.withValues(alpha: 0.1);
+
+  static const double _undersideShare = 0.17;
+  static const double _legShare = 0.045;
+
+  /// Looks out from the floor, with an edge overhead and a leg to each side.
+  void renderUnderneath(Canvas canvas, Size size) {
+    final edge = size.height * _undersideShare;
+    final leg = size.width * _legShare;
+    canvas
+      ..drawRect(Offset.zero & size, _dimness)
+      ..drawRect(Rect.fromLTWH(0, 0, size.width, edge), _slat)
+      ..drawRect(Rect.fromLTWH(0, edge, size.width, edge * 0.05), _litEdge)
+      ..drawRect(Rect.fromLTWH(0, edge, leg, size.height), _slat)
+      ..drawRect(
+        Rect.fromLTWH(size.width - leg, edge, leg, size.height),
+        _slat,
+      );
+  }
 
   void render(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, _dimness);

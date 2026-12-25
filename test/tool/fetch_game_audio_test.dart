@@ -98,7 +98,7 @@ void main() {
     File('${sounds.path}/dropped.wav').writeAsStringSync('committed');
     final result = fetch(gone: 'nothing');
     expect(result.exitCode, 0, reason: '${result.stderr}');
-    expect(namesIn(sounds), hasLength(15));
+    expect(namesIn(sounds), hasLength(21));
     expect(namesIn(sounds), isNot(contains('dropped.wav')));
     expect(File('${sounds.path}/door.wav').readAsStringSync(), 'wav\n');
     expect(namesIn(temporary), isEmpty);

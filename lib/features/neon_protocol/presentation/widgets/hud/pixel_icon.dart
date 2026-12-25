@@ -135,6 +135,29 @@ class PixelArt {
     {'#': _outline, 'c': GamePalette.chalk},
   );
 
+  /// Somebody bent low, on his toes.
+  static const creeper = PixelArt(
+    [
+      '................',
+      '.........cccc...',
+      '........cccccc..',
+      '........cccccc..',
+      '........cccccc..',
+      '....cccc.cccc...',
+      '..ccccccc.......',
+      '.ccccccccccccc..',
+      '.cccccccc..ccc..',
+      '.ccccccc........',
+      '.cccccccccc.....',
+      '..cccccccccc....',
+      '..ccc....ccc....',
+      '.ccc.....ccc....',
+      '.cc......cc.....',
+      'cccc.....cccc...',
+    ],
+    {'c': GamePalette.chalk},
+  );
+
   static const pin = PixelArt(
     [
       '.aaaaa.',

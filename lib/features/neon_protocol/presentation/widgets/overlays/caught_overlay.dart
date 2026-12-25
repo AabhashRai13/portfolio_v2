@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/story_text.dart';
 
@@ -27,6 +26,11 @@ class CaughtOverlay extends StatelessWidget {
       title: _titleFor(catcher, detentions),
       width: 380,
       ignoresFirstPresses: true,
+      actions: {
+        'Try again': controller.retry,
+        if (controller.hasCheckpoint) 'Start over': controller.restartLevel,
+        'Quit to menu': controller.quitToMenu,
+      },
       children: [
         StoryText(
           [
@@ -35,12 +39,6 @@ class CaughtOverlay extends StatelessWidget {
             _advice,
           ].join('\n\n'),
         ),
-        const SizedBox(height: 24),
-        MenuButtons({
-          'Try again': controller.retry,
-          if (controller.hasCheckpoint) 'Start over': controller.restartLevel,
-          'Quit to menu': controller.quitToMenu,
-        }),
       ],
     );
   }

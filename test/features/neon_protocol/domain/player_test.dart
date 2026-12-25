@@ -146,6 +146,24 @@ void main() {
       expect(player.isCrouching, isFalse);
     });
 
+    test('takes a moment to get down and to get up', () {
+      final player = playerAt(5.5, 5.5);
+      void hold({required bool creep}) {
+        for (var frame = 0; frame < 30; frame++) {
+          player.move(PlayerIntent()..creep = creep, field, 1 / 60);
+        }
+      }
+
+      player.move(PlayerIntent()..creep = true, field, 1 / 60);
+      expect(player.crouch, inExclusiveRange(0, 1));
+      hold(creep: true);
+      expect(player.crouch, 1);
+      player.move(PlayerIntent(), field, 1 / 60);
+      expect(player.crouch, inExclusiveRange(0, 1));
+      hold(creep: false);
+      expect(player.crouch, 0);
+    });
+
     test('turns the way he looks for a throw, which costs him a ball', () {
       final player = playerAt(5.5, 5.5)
         ..balls = 2

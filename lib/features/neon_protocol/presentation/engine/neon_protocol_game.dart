@@ -16,16 +16,19 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/hunter_voices.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/auto_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/hiding_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/line_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/load_error.dart';
 
 class NeonProtocolGame extends FlameGame with KeyboardEvents {
@@ -50,10 +53,13 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final NeonProtocolController controller;
   final GameInput input;
   final GameAudio audio;
+  final HudAreas hudAreas = HudAreas();
 
   late final GameWorld _backdrop = _backdropOf(controller.firstLevel);
   late final Future<GameArt> _art = GameArt.paint();
   final CameraView _view = CameraView();
+  final HunterVoices _voices = HunterVoices();
+  final LineRenderer _lines = LineRenderer();
   final MinimapRenderer _minimap = MinimapRenderer();
   final ScreenEffects _effects = ScreenEffects();
   final HidingView _hidingView = HidingView();
@@ -116,6 +122,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   @override
   void onRemove() {
     _whatIsDrawn.removeListener(_runOnlyDuringPlay);
+    _lines.dispose();
     _minimap.dispose();
     _effects.dispose();
     _renderers?.scene.dispose();
@@ -162,6 +169,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _dressing = SceneDressing.of(world.level, world.grid);
     _time = 0;
     _widening = 0;
+    _voices.clear();
   }
 
   @override
@@ -204,10 +212,23 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       scene.wallsUnderRoof,
       detail.rayCount,
       _time,
+      furniture: scene.furniture,
     );
     if (world.player.isHiding) _hidingView.render(canvas, size);
+    if (world.player.isTuckedUnder) _hidingView.renderUnderneath(canvas, size);
     if (!identical(world, _backdrop)) {
       _effects.render(canvas, size, world);
+      if (!ScreenEffects.isDark(world)) {
+        _lines.render(
+          canvas,
+          size,
+          world,
+          _view,
+          _voices,
+          world.elapsed,
+          keptClear: hudAreas.all,
+        );
+      }
       _minimap
         ..visible = input.minimapVisible.value
         ..render(canvas, size, world);
@@ -261,8 +282,16 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     }
   }
 
-  void _present(GameEvent event) =>
-      audio.onEvent(event, heardFrom: _world!.player.position);
+  void _present(GameEvent event) {
+    final world = _world!;
+    final player = world.player;
+    audio.onEvent(
+      event,
+      heardFrom: player.position,
+      bearing: player.bearingOf(event.position - player.position),
+    );
+    _voices.hear(event, at: world.elapsed);
+  }
 
   @override
   KeyEventResult onKeyEvent(

@@ -18,6 +18,12 @@ class LevelDressing {
   /// Where the level is looked at from behind the menu, and which way, in
   /// radians. Left out, that is where the player starts.
   final ({double x, double y, double angle})? menuView;
+
+  Set<({int x, int y})> cellsWith(WallDecor decor) => {
+    for (final (y, row) in rows.indexed)
+      for (var x = 0; x < row.length; x++)
+        if (row[x] == decor.letter) (x: x, y: y),
+  };
 }
 
 /// A strip light, by the middle of it.
@@ -45,6 +51,7 @@ enum WallDecor {
   portrait('g'),
   trophies('h'),
   noticeboard('b'),
+  rota('U'),
   pillar('p'),
   firePoint('f'),
   quietSign('q'),

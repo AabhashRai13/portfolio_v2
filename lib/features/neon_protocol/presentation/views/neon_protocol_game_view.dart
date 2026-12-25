@@ -13,6 +13,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/ga
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/pointer_lock.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/neon_protocol_game.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_load_status.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/game_hud.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/briefing_overlay.dart';
@@ -188,23 +189,27 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      Listener(
-        onPointerDown: _onPointerDown,
-        onPointerMove: _input.onPointerMove,
-        onPointerUp: _input.onPointerUp,
-        onPointerCancel: _input.onPointerUp,
-        child: _gameWidget,
-      ),
-      ListenableBuilder(
-        listenable: Listenable.merge([_controller, _isTouched]),
-        builder: (context, _) =>
-            _isTouched.value && _controller.screen == GameScreen.playing
-            ? TouchControls(controller: _controller, input: _input)
-            : const SizedBox.shrink(),
-      ),
-    ],
+  Widget build(BuildContext context) => HudAreasScope(
+    areas: _game.hudAreas,
+    child: Stack(
+      key: _game.hudAreas.canvasKey,
+      fit: StackFit.expand,
+      children: [
+        Listener(
+          onPointerDown: _onPointerDown,
+          onPointerMove: _input.onPointerMove,
+          onPointerUp: _input.onPointerUp,
+          onPointerCancel: _input.onPointerUp,
+          child: _gameWidget,
+        ),
+        ListenableBuilder(
+          listenable: Listenable.merge([_controller, _isTouched]),
+          builder: (context, _) =>
+              _isTouched.value && _controller.screen == GameScreen.playing
+              ? TouchControls(controller: _controller, input: _input)
+              : const SizedBox.shrink(),
+        ),
+      ],
+    ),
   );
 }

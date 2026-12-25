@@ -1,0 +1,245 @@
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+
+/// The changes of mind that a hunter speaks up about.
+enum HunterMoment {
+  heardSomething,
+  sawSomething,
+  chaseBegan,
+  lostSight,
+  checksHidingPlace,
+  gaveUp,
+  foundNothing,
+  cameRound;
+
+  static HunterMoment? of(GameEventType type) => switch (type) {
+    GameEventType.heardSomething => heardSomething,
+    GameEventType.sawSomething => sawSomething,
+    GameEventType.chaseBegan => chaseBegan,
+    GameEventType.lostSight => lostSight,
+    GameEventType.checksHidingPlace => checksHidingPlace,
+    GameEventType.gaveUp => gaveUp,
+    GameEventType.foundNothing => foundNothing,
+    GameEventType.cameRound => cameRound,
+    _ => null,
+  };
+}
+
+/// What each of the five says, in his own way of putting it.
+abstract final class HunterLines {
+  static List<String> of(HunterProfile hunter, HunterMoment moment) =>
+      switch (hunter) {
+        HunterProfile.grimsby => _grimsby(moment),
+        HunterProfile.stroud => _stroud(moment),
+        HunterProfile.moose => _moose(moment),
+        HunterProfile.slink => _slink(moment),
+        HunterProfile.stub => _stub(moment),
+      };
+
+  static List<String> _grimsby(HunterMoment moment) => switch (moment) {
+    HunterMoment.heardSomething => const [
+      'Is somebody there?',
+      'I heard that.',
+      'Footsteps. In my corridor.',
+    ],
+    HunterMoment.sawSomething => const [
+      'You there. Stand still.',
+      'Who is that boy?',
+      'Is that a pupil?',
+    ],
+    HunterMoment.chaseBegan => const [
+      'Rice. My office.',
+      'Do not run from me, boy.',
+      'Stay where you are, Rice.',
+    ],
+    HunterMoment.lostSight => const [
+      'He cannot have gone far.',
+      'Now where has he got to?',
+      'He was here a moment ago.',
+    ],
+    HunterMoment.checksHidingPlace => const [
+      'Let us see what is in here.',
+      'I do hope this is empty.',
+      'I can hear you breathing, boy.',
+    ],
+    HunterMoment.gaveUp => const [
+      'He will keep until morning.',
+      'Very well. Later, then.',
+      'It can wait.',
+    ],
+    HunterMoment.foundNothing => const [
+      'Nothing. Hm.',
+      'I must have imagined it.',
+      'The building is settling.',
+    ],
+    HunterMoment.cameRound => const [
+      'Somebody will answer for that.',
+      'I shall remember that, Rice.',
+    ],
+  };
+
+  static List<String> _stroud(HunterMoment moment) => switch (moment) {
+    HunterMoment.heardSomething => const [
+      'Who’s out of lessons?',
+      'What was that?',
+      'Who’s there? Show yourself.',
+    ],
+    HunterMoment.sawSomething => const [
+      'You, boy! Stay there!',
+      'Is that Rice?',
+      'Oi! Which form are you?',
+    ],
+    HunterMoment.chaseBegan => const [
+      'Rice! Stop right there!',
+      'Come here, lad!',
+      'Don’t you run, Rice!',
+    ],
+    HunterMoment.lostSight => const [
+      'Where’s he gone?',
+      'He was just here.',
+      'Come out, lad.',
+    ],
+    HunterMoment.checksHidingPlace => const [
+      'In there, are you?',
+      'Let’s have this open.',
+      'Last chance, lad.',
+    ],
+    HunterMoment.gaveUp => const [
+      'I’ll have him tomorrow.',
+      'Back to it, then.',
+      'He’ll turn up.',
+    ],
+    HunterMoment.foundNothing => const [
+      'Nobody here.',
+      'Must have been the pipes.',
+      'Right. As you were.',
+    ],
+    HunterMoment.cameRound => const [
+      'Right. Who did that?',
+      'That’s a detention, that is.',
+    ],
+  };
+
+  static List<String> _moose(HunterMoment moment) => switch (moment) {
+    HunterMoment.heardSomething => const [
+      'Oi.',
+      'What’s that?',
+      'Eh?',
+    ],
+    HunterMoment.sawSomething => const [
+      'Who’s that?',
+      'That him?',
+      'You. Stop.',
+    ],
+    HunterMoment.chaseBegan => const [
+      'Rice!',
+      'Come here, you.',
+      'Got you.',
+    ],
+    HunterMoment.lostSight => const [
+      'Where’d he go?',
+      'Lost him.',
+      'Where is he?',
+    ],
+    HunterMoment.checksHidingPlace => const [
+      'In here?',
+      'Bet he’s in there.',
+      'Knock knock.',
+    ],
+    HunterMoment.gaveUp => const [
+      'Forget it.',
+      'He’s gone.',
+      'Not worth it.',
+    ],
+    HunterMoment.foundNothing => const [
+      'Nothing.',
+      'Huh.',
+      'Whatever.',
+    ],
+    HunterMoment.cameRound => const ['Ow.', 'My head.'],
+  };
+
+  static List<String> _slink(HunterMoment moment) => switch (moment) {
+    HunterMoment.heardSomething => const [
+      'I heard that, Rice.',
+      'Somebody’s creeping about.',
+      'Now what was that?',
+    ],
+    HunterMoment.sawSomething => const [
+      'Well, well. Who’s that?',
+      'I see you.',
+      'Is that our boy?',
+    ],
+    HunterMoment.chaseBegan => const [
+      'There you are.',
+      'Hold still, Rice.',
+      'Run, then. I like it.',
+    ],
+    HunterMoment.lostSight => const [
+      'Clever. Where are you?',
+      'He’s hiding. They always hide.',
+      'Oh, he’s good.',
+    ],
+    HunterMoment.checksHidingPlace => const [
+      'I know this trick.',
+      'Breathe out, Rice.',
+      'Shall I look in here?',
+    ],
+    HunterMoment.gaveUp => const [
+      'Another time, Rice.',
+      'I can wait.',
+      'Enjoy it while it lasts.',
+    ],
+    HunterMoment.foundNothing => const [
+      'Nothing. For now.',
+      'Rats, probably.',
+      'Hm. Empty.',
+    ],
+    HunterMoment.cameRound => const [
+      'Lucky, Rice. Very lucky.',
+      'You’ll pay for that one.',
+    ],
+  };
+
+  static List<String> _stub(HunterMoment moment) => switch (moment) {
+    HunterMoment.heardSomething => const [
+      'Lads? Something moved.',
+      'Who’s there? I’m not alone!',
+      'Did you hear that? Lads?',
+    ],
+    HunterMoment.sawSomething => const [
+      'Lads! I think it’s him!',
+      'Oi! You!',
+      'Hang on. Who’s that?',
+    ],
+    HunterMoment.chaseBegan => const [
+      'He’s here! Over here!',
+      'Get him!',
+      'It’s Rice! It’s Rice!',
+    ],
+    HunterMoment.lostSight => const [
+      'He was right here, I swear!',
+      'Where’d he go? Lads?',
+      'He’s gone! How’s he gone?',
+    ],
+    HunterMoment.checksHidingPlace => const [
+      'I bet he’s in there!',
+      'Right. I’m going to look.',
+      'You in there? Say no.',
+    ],
+    HunterMoment.gaveUp => const [
+      'He’s legged it.',
+      'I never saw nothing.',
+      'Wasn’t me that lost him.',
+    ],
+    HunterMoment.foundNothing => const [
+      'Lads? Never mind.',
+      'Just the wind. Probably.',
+      'False alarm!',
+    ],
+    HunterMoment.cameRound => const [
+      'Who did that? Not funny!',
+      'I’m telling Moose.',
+    ],
+  };
+}

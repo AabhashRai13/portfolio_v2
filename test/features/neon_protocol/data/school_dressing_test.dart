@@ -71,6 +71,13 @@ void main() {
     }
   });
 
+  test('the rota hangs beside the staff room door', () {
+    final (:x, :y) = dressing.cellsWith(WallDecor.rota).single;
+    expect((x, y), (22, 12));
+    expect(dressing.rows[y][x - 1], WallDecor.staffDoor.letter);
+    expect(school.areaAt(x, y + 1)?.name, 'Main corridor');
+  });
+
   test('every lamp hangs over open floor under a roof', () {
     for (final lamp in dressing.lamps) {
       final alongX = lamp.runsNorth ? 0.0 : CeilingLamp.length / 2;

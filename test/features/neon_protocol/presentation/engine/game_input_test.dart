@@ -70,7 +70,7 @@ void main() {
       expect(intent().forward, 0);
     });
 
-    testWidgets('letters and arrows walk, Shift runs, Space and C creep', (
+    testWidgets('letters and arrows walk, Shift runs, Space creeps', (
       tester,
     ) async {
       controller.startNewGame();
@@ -89,12 +89,42 @@ void main() {
       }
       hold(LogicalKeyboardKey.shiftLeft);
       expect(intent().run, isTrue);
-      for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.keyC]) {
+      hold(LogicalKeyboardKey.space);
+      expect((intent().creep, intent().holdBreath), (true, true));
+      letGo(LogicalKeyboardKey.space);
+      expect((intent().creep, intent().holdBreath), (false, false));
+    });
+
+    testWidgets('C and X keep him down until they are pressed again', (
+      tester,
+    ) async {
+      controller.startNewGame();
+      void press(LogicalKeyboardKey key) {
         hold(key);
-        expect(intent().creep, isTrue);
         letGo(key);
-        expect(intent().creep, isFalse);
       }
+
+      (bool, bool) stance() => (intent().creep, intent().crawl);
+
+      press(LogicalKeyboardKey.keyC);
+      expect(stance(), (true, false));
+      expect(intent().holdBreath, isFalse);
+      press(LogicalKeyboardKey.keyX);
+      expect(stance(), (false, true));
+      press(LogicalKeyboardKey.keyX);
+      expect(stance(), (false, false));
+
+      press(LogicalKeyboardKey.keyC);
+      press(LogicalKeyboardKey.shiftLeft);
+      expect(stance(), (false, false), reason: 'nobody runs bent double');
+    });
+
+    testWidgets('Q leans once for each press', (tester) async {
+      controller.startNewGame();
+      hold(LogicalKeyboardKey.keyQ);
+      expect(intent().lean, isTrue);
+      controller.tick(1 / 60);
+      expect(intent().lean, isFalse);
     });
 
     testWidgets('two keys for one action are let go one by one', (
@@ -121,14 +151,28 @@ void main() {
     ) async {
       controller.startNewGame();
       hold(LogicalKeyboardKey.arrowRight);
-      input.beforeStep(0.5);
-      expect(intent().turn, closeTo(1.2, 1e-9));
+      input.beforeStep(0.05);
+      expect(intent().turn, closeTo(0.12, 1e-9));
       hold(LogicalKeyboardKey.arrowLeft);
-      input.beforeStep(0.5);
-      expect(intent().turn, closeTo(1.2, 1e-9));
+      input.beforeStep(0.05);
+      expect(intent().turn, closeTo(0.12, 1e-9));
       letGo(LogicalKeyboardKey.arrowRight);
-      input.beforeStep(0.25);
-      expect(intent().turn, closeTo(0.6, 1e-9));
+      input.beforeStep(0.025);
+      expect(intent().turn, closeTo(0.06, 1e-9));
+    });
+
+    testWidgets('a stall turns no further than the longest step', (
+      tester,
+    ) async {
+      double turnedIn(double seconds) {
+        intent().clearOneShots();
+        input.beforeStep(seconds);
+        return intent().turn;
+      }
+
+      controller.startNewGame();
+      hold(LogicalKeyboardKey.arrowRight);
+      expect(turnedIn(1), turnedIn(0.05));
     });
 
     testWidgets('the use key acts once per press', (tester) async {

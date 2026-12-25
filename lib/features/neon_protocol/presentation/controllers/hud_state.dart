@@ -8,6 +8,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dar
 /// How much noise the player's feet make.
 enum Noise {
   still,
+  crawling,
   creeping,
   walking,
   running;
@@ -15,7 +16,8 @@ enum Noise {
   factory Noise.of(Player player) {
     if (!player.isMoving) return still;
     return switch (player.pace) {
-      Pace.creep => creeping,
+      Pace.crawl => crawling,
+      Pace.creep || Pace.sidle => creeping,
       Pace.walk => walking,
       Pace.run => running,
     };
@@ -35,6 +37,9 @@ class HudState extends Equatable {
     required this.interaction,
     this.location,
     this.isInCover = false,
+    this.isWorthLeaning = false,
+    this.isListenedFor = false,
+    this.breath = breathSteps,
     this.time = '0:00',
     this.health = healthSteps,
     this.detentions,
@@ -53,6 +58,9 @@ class HudState extends Equatable {
     noise: Noise.of(world.player),
     isHiding: world.player.isHiding,
     isInCover: world.cover.isUsedBy(world.player),
+    isWorthLeaning: world.isWorthLeaning,
+    isListenedFor: world.isListenedFor,
+    breath: (world.player.breath * breathSteps).ceil(),
     balls: world.player.balls,
     items: [
       for (final errand in world.level.errands)
@@ -71,6 +79,7 @@ class HudState extends Equatable {
   /// little change in it.
   static const int suspicionSteps = 6;
   static const int healthSteps = 5;
+  static const int breathSteps = 6;
 
   final String objective;
   final String? location;
@@ -86,8 +95,14 @@ class HudState extends Equatable {
   final Noise noise;
   final bool isHiding;
 
-  /// Crouched behind something, or against a wall.
+  /// Down behind or under something, or with his back to a wall.
   final bool isInCover;
+  final bool isWorthLeaning;
+
+  /// Whether to hold his breath in his hiding place, and how much of it he
+  /// has left, from 0 to [breathSteps].
+  final bool isListenedFor;
+  final int breath;
   final int balls;
   final List<ErrandItem> items;
   final Awareness awareness;
@@ -107,6 +122,9 @@ class HudState extends Equatable {
     noise,
     isHiding,
     isInCover,
+    isWorthLeaning,
+    isListenedFor,
+    breath,
     balls,
     items,
     awareness,

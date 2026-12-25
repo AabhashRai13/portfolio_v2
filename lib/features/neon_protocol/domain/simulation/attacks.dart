@@ -33,10 +33,15 @@ class Stone {
 
   bool get isSpent => _flown >= _furthest;
 
-  void fly(double dt, LevelGrid grid) {
+  /// Goes over the furniture, unless the player has got [behindFurniture].
+  void fly(double dt, LevelGrid grid, {required bool behindFurniture}) {
     position.add(_velocity * dt);
     _flown += speed * dt;
-    if (grid.blocks(position.x.floor(), position.y.floor())) _flown = _furthest;
+    final (x, y) = (position.x.floor(), position.y.floor());
+    final isStopped = behindFurniture
+        ? grid.blocks(x, y)
+        : grid.blocksFlight(x, y);
+    if (isStopped) _flown = _furthest;
   }
 
   bool strikes(Player player) =>
@@ -126,7 +131,7 @@ class Attacks {
     void Function(Blow blow) onBlow,
   ) {
     for (final stone in stones) {
-      stone.fly(dt, _grid);
+      stone.fly(dt, _grid, behindFurniture: player.isLow);
     }
     stones.removeWhere((stone) {
       if (stone.isSpent) return true;

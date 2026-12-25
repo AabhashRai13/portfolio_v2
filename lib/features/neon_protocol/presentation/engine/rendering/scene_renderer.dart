@@ -14,10 +14,12 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/daylight.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/floor_light.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/furniture_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/quad_batch.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sky_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/wall_columns.dart';
 
 /// Draws the walls, the ground and the sky or ceiling of a level as the player
 /// sees them, in the light that falls on each.
@@ -41,8 +43,9 @@ class SceneRenderer {
     RenderDetail.high.rayCount,
     false,
   );
-  final _WallColumns _nearWalls = _WallColumns();
-  final _WallColumns _farWalls = _WallColumns();
+  final WallColumns _nearWalls = WallColumns(RenderDetail.high.rayCount);
+  final WallColumns _farWalls = WallColumns(RenderDetail.high.rayCount);
+  late final FurnitureRenderer _furniture = FurnitureRenderer(_art);
   final _Rows _ceiling = _Rows();
 
   /// The rows of each kind of ground that the level has, apart under a roof
@@ -66,6 +69,9 @@ class SceneRenderer {
   /// Distance to the wall in each column, infinite where there is none. Only
   /// the first [RenderDetail.rayCount] entries belong to the last frame.
   Float32List get depth => _depth;
+
+  /// Waiting to be drawn in between the people and things of the last frame.
+  FurnitureRenderer get furniture => _furniture;
 
   /// Whether a ceiling meets the wall in each column. Means nothing where
   /// [depth] is infinite.
@@ -93,6 +99,7 @@ class SceneRenderer {
     _addWalls(size.width, camera, detail.rayCount);
     _farWalls.draw(canvas, _art.walls(isShrunk: true));
     _nearWalls.draw(canvas, _art.walls(isShrunk: false));
+    _furniture.collect(size.width, grid, camera, detail.rayCount, _depth);
   }
 
   void dispose() {
@@ -107,6 +114,7 @@ class SceneRenderer {
     _daylight = Daylight.of(grid, theme, lamps: dressing.lamps);
     _fog = DistanceFog.of(theme);
     _haze = GamePalette.haze(theme);
+    _furniture.enter(theme, _daylight, _fog, _haze, dressing);
     _floorLight?.dispose();
     _floorLight = FloorLight.of(grid, _daylight, dressing);
     _surfaces = [
@@ -456,51 +464,4 @@ class _Rows {
   /// Room for every row and for the pieces at the edges of the roofs.
   static QuadBatch _create() =>
       QuadBatch(RenderDetail.high.floorRows * SceneRenderer._rowSegments * 2);
-}
-
-/// Wall columns with the haze in front of them, which leaves out whatever the
-/// wall's texture leaves see-through.
-class _WallColumns {
-  final QuadBatch _lit = QuadBatch(RenderDetail.high.rayCount);
-  final QuadBatch _hazy = QuadBatch(RenderDetail.high.rayCount);
-
-  void add(
-    double left,
-    double top,
-    double right,
-    double bottom, {
-    required double u,
-    required double v,
-    required int light,
-    required int haze,
-  }) {
-    _addTo(_lit, left, top, right, bottom, u, v, light);
-    _addTo(_hazy, left, top, right, bottom, u, v, haze);
-  }
-
-  void draw(Canvas canvas, Paint walls) {
-    _lit.draw(canvas, walls);
-    _hazy.draw(canvas, walls, colorBlend: BlendMode.dstIn);
-  }
-
-  static void _addTo(
-    QuadBatch batch,
-    double left,
-    double top,
-    double right,
-    double bottom,
-    double u,
-    double v,
-    int color,
-  ) => batch.add(
-    left,
-    top,
-    right,
-    bottom,
-    u0: u,
-    v0: v,
-    u1: u,
-    v1: v + textureSize,
-    color: color,
-  );
 }

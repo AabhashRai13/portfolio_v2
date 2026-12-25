@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -17,6 +18,15 @@ class ShoulderEye {
   static const double _toTheRight = 0.4;
   static const double _heightBehind = 0.74;
   static const double _heightUpClose = 0.93;
+
+  /// How far the eye comes down with a player who gets down.
+  static const double _downWithACrouch = 0.16;
+  static const double _downWithACrawl = 0.42;
+  static const double _downPerSecond = 1.6;
+  static const double _headHeight = 0.68;
+  static const double _headHeightCrouching = 0.42;
+  static const double _headHeightTuckedUnder = 0.2;
+  static const double _underPerSecond = 6;
 
   /// Radians.
   static const double _lookDown = 0.17;
@@ -62,6 +72,8 @@ class ShoulderEye {
 
   double _back = 0;
   double _aside = 0;
+  double _down = 0;
+  double _under = 0;
   final RayHit _hit = RayHit();
 
   /// How far behind the player the eye is, along the way he looks.
@@ -74,6 +86,7 @@ class ShoulderEye {
   void follow(Player player, LevelGrid grid, double dt) {
     final ahead = Vector2(math.cos(player.angle), math.sin(player.angle));
     final right = Vector2(-ahead.y, ahead.x);
+    _down = _approach(_down, _downWith(player), _downPerSecond * dt);
     _stepBack(grid, player.position, -ahead, right, dt);
     final behindHim = player.position - ahead * _back;
     _stepAside(grid, behindHim, right, dt);
@@ -81,8 +94,37 @@ class ShoulderEye {
     x = place.x;
     y = place.y;
     final closeness = 1 - _back / furthestBack;
-    height = _heightBehind + (_heightUpClose - _heightBehind) * closeness;
-    pitch = player.pitch - _lookDown;
+    height =
+        _heightBehind + (_heightUpClose - _heightBehind) * closeness - _down;
+    pitch = player.pitch - _lookDown * (1 - _down / _heightBehind);
+    _under = _approach(
+      _under,
+      player.isTuckedUnder ? 1 : 0,
+      _underPerSecond * dt,
+    );
+    _joinHisEyes(player);
+  }
+
+  static double _downWith(Player player) {
+    if (player.isCrawling) return _downWithACrawl;
+    return player.isCrouching ? _downWithACrouch : 0;
+  }
+
+  /// Looks out of his own eyes where he has his head round a corner or lies
+  /// under something, which leaves no room behind him.
+  void _joinHisEyes(Player player) {
+    final share = math.max(player.headOut, _under);
+    if (share == 0) return;
+    final head = player.position + player.headReach * player.headOut;
+    final headHeight = _under > 0
+        ? _headHeightTuckedUnder
+        : player.isCrouching
+        ? _headHeightCrouching
+        : _headHeight;
+    x += (head.x - x) * share;
+    y += (head.y - y) * share;
+    height += (headHeight - height) * share;
+    pitch += (player.pitch - pitch) * share;
   }
 
   /// Comes in fast and goes back out slowly, and is never left beyond the
@@ -205,6 +247,7 @@ class ShoulderEye {
   /// In lengths of [direction], and endless where no wall is near enough
   /// to matter.
   double _clearAlong(LevelGrid grid, Vector2 from, Vector2 direction) {
+    final furthest = _furthestWallThatMatters / direction.length;
     final isBlocked = castRay(
       grid,
       from.x,
@@ -212,9 +255,22 @@ class ShoulderEye {
       direction.x,
       direction.y,
       _hit,
-      maxDistance: _furthestWallThatMatters / direction.length,
+      maxDistance: furthest,
     );
-    return isBlocked ? _hit.distance : double.infinity;
+    var clear = isBlocked ? _hit.distance : double.infinity;
+    final isOverFurniture = _heightBehind - _down > TileType.lowHeight;
+    if (isOverFurniture || !grid.hasLowTiles) return clear;
+    eachLowTileOn(
+      grid,
+      from.x,
+      from.y,
+      direction.x,
+      direction.y,
+      (_, _, entry, _, {required crossedVertical}) =>
+          clear = math.min(clear, entry),
+      maxDistance: furthest,
+    );
+    return clear;
   }
 
   static double _approach(double from, double to, double atMost) =>

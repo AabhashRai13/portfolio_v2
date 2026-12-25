@@ -31,6 +31,10 @@ class ScreenEffects {
   Gradient? _edge;
   Size? _edgeSize;
 
+  /// Whether the view is still coming back after a detention.
+  static bool isDark(GameWorld world) =>
+      world.secondsSinceDetention < _secondsOutOfDetention;
+
   void render(Canvas canvas, Size size, GameWorld world) {
     if (_isUnderSprinklers(world)) _drawWater(canvas, size, world.elapsed);
     _drawEdge(canvas, size, world.danger);

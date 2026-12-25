@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// How well a level went, in the marks a school gives.
 enum Grade {
   aPlus('A+'),
@@ -19,23 +21,51 @@ class ReportCard {
     required this.seconds,
     required this.timesCaught,
     required this.grade,
+    this.punctuality,
+    this.conduct,
+    this.stealth,
+    this.chases,
+    this.blowsTaken,
+    this.comment,
   });
 
-  /// The time sets the grade against the level's [parSeconds], and every
-  /// time the player was caught on the way takes one grade off it.
+  /// Marked in three subjects, which count the same towards the grade. Every
+  /// time he was caught then takes one off it.
   factory ReportCard.of({
     required double seconds,
-    required int timesCaught,
     required double parSeconds,
+    required int timesCaught,
+    int blowsTaken = 0,
+    int chases = 0,
+    int detentions = 0,
+    int teachersHit = 0,
+    int alarmsSounded = 0,
   }) {
-    final forTime = _slowestFor.indexWhere(
-      (share) => seconds <= parSeconds * share,
-    );
-    final earned = (forTime < 0 ? Grade.d.index : forTime) + timesCaught;
+    final punctuality = _markForTime(seconds, parSeconds);
+    final trouble = blowsTaken + alarmsSounded + teachersHit;
+    final conduct = _markForTrouble(trouble);
+    final stealth = _markForChases(chases);
     return ReportCard(
       seconds: seconds,
       timesCaught: timesCaught,
-      grade: Grade.values[earned.clamp(0, Grade.d.index)],
+      grade: _lowered(
+        _average([punctuality, conduct, stealth]),
+        by: timesCaught,
+      ),
+      punctuality: punctuality,
+      conduct: conduct,
+      stealth: stealth,
+      chases: chases,
+      blowsTaken: blowsTaken,
+      comment: _commentOn(
+        punctuality: punctuality,
+        conduct: conduct,
+        stealth: stealth,
+        detentions: detentions,
+        hitATeacher: teachersHit > 0,
+        soundedTheAlarm: alarmsSounded > 0,
+        wentUnseen: chases + trouble + timesCaught == 0,
+      ),
     );
   }
 
@@ -46,12 +76,89 @@ class ReportCard {
   final int timesCaught;
   final Grade grade;
 
+  /// A card kept from before there were subjects has only its [grade].
+  final Grade? punctuality;
+  final Grade? conduct;
+  final Grade? stealth;
+  final int? chases;
+  final int? blowsTaken;
+  final String? comment;
+
   /// A higher grade first, and then a shorter time.
   bool isBetterThan(ReportCard other) =>
       grade.isBetterThan(other.grade) ||
       grade == other.grade && seconds < other.seconds;
 
   String get time => stopwatchTime(seconds);
+
+  static Grade _markForTime(double seconds, double parSeconds) {
+    final mark = _slowestFor.indexWhere(
+      (share) => seconds <= parSeconds * share,
+    );
+    return mark < 0 ? Grade.d : Grade.values[mark];
+  }
+
+  static Grade _markForTrouble(int trouble) => switch (trouble) {
+    0 => Grade.aPlus,
+    1 => Grade.a,
+    2 => Grade.b,
+    3 || 4 => Grade.c,
+    _ => Grade.d,
+  };
+
+  static Grade _markForChases(int chases) => switch (chases) {
+    0 => Grade.aPlus,
+    1 => Grade.a,
+    2 => Grade.b,
+    3 => Grade.c,
+    _ => Grade.d,
+  };
+
+  static Grade _average(List<Grade> marks) {
+    final total = marks.fold(0, (sum, mark) => sum + mark.index);
+    return Grade.values[(total / marks.length).round()];
+  }
+
+  static Grade _lowered(Grade grade, {required int by}) =>
+      Grade.values[math.min(grade.index + by, Grade.d.index)];
+
+  /// The first that fits.
+  static String _commentOn({
+    required Grade punctuality,
+    required Grade conduct,
+    required Grade stealth,
+    required int detentions,
+    required bool hitATeacher,
+    required bool soundedTheAlarm,
+    required bool wentUnseen,
+  }) {
+    if (hitATeacher) {
+      return 'Rice has a strong throwing arm and poor judgement about where '
+          'to point it.';
+    }
+    if (soundedTheAlarm) return 'The fire drill was not on the timetable.';
+    if (detentions >= 2) {
+      return 'Two detentions in one afternoon is a school record. It is not '
+          'one we display.';
+    }
+    if (wentUnseen) {
+      return 'Rice was not seen all afternoon. Neither was his homework.';
+    }
+    if (_isPoor(stealth)) {
+      return 'Rice was seen by everybody, repeatedly. He is not cut out for '
+          'hide and seek.';
+    }
+    if (_isPoor(conduct)) {
+      return 'Rice is asked to settle his differences with St Aldric’s off '
+          'school grounds.';
+    }
+    if (punctuality == Grade.aPlus) {
+      return 'Rice left the premises faster than he has ever arrived at them.';
+    }
+    return 'Rice must apply himself. Preferably somewhere else.';
+  }
+
+  static bool _isPoor(Grade mark) => mark == Grade.c || mark == Grade.d;
 }
 
 /// Minutes and seconds, as on a stopwatch.

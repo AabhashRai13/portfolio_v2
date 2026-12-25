@@ -3,14 +3,18 @@ import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/input/game_input.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/pixel_icon.dart';
 
 /// What the buttons show, for the prompts and help that name them.
 abstract final class TouchIcons {
   static const IconData pause = Icons.pause_sharp;
   static const IconData throwBall = Icons.sports_soccer_sharp;
   static const IconData run = Icons.directions_run_sharp;
-  static const IconData creep = Icons.volume_off_sharp;
+  static const PixelArt creep = PixelArt.creeper;
+  static const IconData crawl = Icons.airline_seat_flat_sharp;
+  static const IconData lean = Icons.align_horizontal_left_sharp;
   static const IconData use = Icons.touch_app_sharp;
 }
 
@@ -42,7 +46,7 @@ class TouchControls extends StatelessWidget {
           alignment: Alignment.topLeft,
           child: _TouchButton(
             label: 'Pause',
-            icon: TouchIcons.pause,
+            face: const _Glyph(TouchIcons.pause),
             onPress: (_) => controller.pause(),
           ),
         ),
@@ -68,8 +72,18 @@ class TouchControls extends StatelessWidget {
       _pressedButtons(),
       const SizedBox(height: _gap),
       _fromTheRight([
-        _heldButton('Creep', TouchIcons.creep, HeldAction.creep, size: 72),
-        _heldButton('Run', TouchIcons.run, HeldAction.run),
+        _heldButton(
+          'Creep',
+          PixelIcon(TouchIcons.creep, scale: 2, tint: _ink),
+          HeldAction.creep,
+          size: 72,
+        ),
+        _heldButton('Run', const _Glyph(TouchIcons.run), HeldAction.run),
+        _TouchButton(
+          label: 'Crawl',
+          face: const _Glyph(TouchIcons.crawl),
+          onPress: (_) => input.toggleCrawl(),
+        ),
       ]),
     ],
   );
@@ -80,13 +94,19 @@ class TouchControls extends StatelessWidget {
       if ((hud?.balls ?? 0) > 0)
         _TouchButton(
           label: 'Throw',
-          icon: TouchIcons.throwBall,
+          face: const _Glyph(TouchIcons.throwBall),
           onPress: (_) => input.throwBall(),
+        ),
+      if (hud?.isWorthLeaning ?? false)
+        _TouchButton(
+          label: 'Lean',
+          face: const _Glyph(TouchIcons.lean),
+          onPress: (_) => input.lean(),
         ),
       if (hud?.interaction != null)
         _TouchButton(
           label: 'Use',
-          icon: TouchIcons.use,
+          face: const _Glyph(TouchIcons.use),
           onPress: (_) => input.interact(),
         ),
     ]),
@@ -103,29 +123,39 @@ class TouchControls extends StatelessWidget {
 
   Widget _heldButton(
     String label,
-    IconData icon,
+    Widget face,
     HeldAction action, {
     double size = buttonSize,
   }) => _TouchButton(
     label: label,
-    icon: icon,
+    face: face,
     size: size,
     onPress: (pointer) => input.hold(pointer, action),
     onRelease: input.release,
   );
 }
 
+class _Glyph extends StatelessWidget {
+  const _Glyph(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(icon, size: TouchControls.buttonSize * 0.46, color: _ink);
+}
+
 class _TouchButton extends StatefulWidget {
   const _TouchButton({
     required this.label,
-    required this.icon,
+    required this.face,
     required this.onPress,
     this.onRelease,
     this.size = TouchControls.buttonSize,
   });
 
   final String label;
-  final IconData icon;
+  final Widget face;
   final double size;
   final ValueChanged<int> onPress;
   final ValueChanged<int>? onRelease;
@@ -157,29 +187,27 @@ class _TouchButtonState extends State<_TouchButton> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: widget.label,
-    child: Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: _press,
-      onPointerMove: _releaseOutside,
-      onPointerUp: _release,
-      onPointerCancel: _release,
-      child: DecoratedBox(
-        decoration: _plate(
-          shape: BeveledRectangleBorder(
-            side: _edge,
-            borderRadius: const BorderRadius.all(Radius.circular(9)),
+  Widget build(BuildContext context) => HudArea(
+    child: Semantics(
+      button: true,
+      label: widget.label,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _press,
+        onPointerMove: _releaseOutside,
+        onPointerUp: _release,
+        onPointerCancel: _release,
+        child: DecoratedBox(
+          decoration: _plate(
+            shape: BeveledRectangleBorder(
+              side: _edge,
+              borderRadius: const BorderRadius.all(Radius.circular(9)),
+            ),
+            isPressed: _pointer != null,
           ),
-          isPressed: _pointer != null,
-        ),
-        child: SizedBox.square(
-          dimension: widget.size,
-          child: Icon(
-            widget.icon,
-            size: widget.size * 0.46,
-            color: GamePalette.chalk.withValues(alpha: 0.85),
+          child: SizedBox.square(
+            dimension: widget.size,
+            child: Center(child: widget.face),
           ),
         ),
       ),
@@ -231,27 +259,29 @@ class _StickState extends State<_Stick> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Move',
-    child: Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: _grab,
-      onPointerMove: _follow,
-      onPointerUp: _letGo,
-      onPointerCancel: _letGo,
-      child: DecoratedBox(
-        decoration: _plate(shape: CircleBorder(side: _edge)),
-        child: SizedBox.square(
-          dimension: _radius * 2,
-          child: Center(
-            child: Transform.translate(
-              offset: _push * (_radius - _thumbRadius),
-              child: DecoratedBox(
-                decoration: _plate(
-                  shape: CircleBorder(side: _edge),
-                  isPressed: true,
+  Widget build(BuildContext context) => HudArea(
+    child: Semantics(
+      label: 'Move',
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _grab,
+        onPointerMove: _follow,
+        onPointerUp: _letGo,
+        onPointerCancel: _letGo,
+        child: DecoratedBox(
+          decoration: _plate(shape: CircleBorder(side: _edge)),
+          child: SizedBox.square(
+            dimension: _radius * 2,
+            child: Center(
+              child: Transform.translate(
+                offset: _push * (_radius - _thumbRadius),
+                child: DecoratedBox(
+                  decoration: _plate(
+                    shape: CircleBorder(side: _edge),
+                    isPressed: true,
+                  ),
+                  child: const SizedBox.square(dimension: _thumbRadius * 2),
                 ),
-                child: const SizedBox.square(dimension: _thumbRadius * 2),
               ),
             ),
           ),
@@ -260,6 +290,8 @@ class _StickState extends State<_Stick> {
     ),
   );
 }
+
+final Color _ink = GamePalette.chalk.withValues(alpha: 0.85);
 
 final BorderSide _edge = BorderSide(
   color: GamePalette.pencil.withValues(alpha: 0.55),

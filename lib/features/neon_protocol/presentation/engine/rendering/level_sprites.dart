@@ -42,6 +42,9 @@ class LevelSprites {
   static const double _alarmSize = 0.17;
   static const double _alarmFoot = 0.72;
 
+  /// How high above the floor the mark over an alert hunter reaches.
+  static const double alarmTop = _alarmFoot + _alarmSize;
+
   static const double _throwSeconds = 0.3;
   static const double _throwReach = 0.14;
   static const double _swooshSeconds = 0.16;
@@ -52,7 +55,8 @@ class LevelSprites {
   static const double _burstSeconds = 0.22;
   static const double _starsSize = 0.3;
   static const double _slump = 0.9;
-  static const double _shownCrouching = 0.66;
+  static const double _heightLyingAway = 0.36;
+  static const double _headOutOfHisOwnSight = 0.3;
 
   static const double _hopHeight = 0.05;
   static const double _drawnUpToStrike = 1.08;
@@ -73,6 +77,9 @@ class LevelSprites {
 
   /// A frame leaves room above the head of all but the tallest hunter.
   static const double _hunterFrameHeight = 0.84;
+
+  /// How much of a frame's width is empty to either side of whoever is in it.
+  static const double _emptySide = 0.24;
   static final double _hunterFrameWidth =
       _hunterFrameHeight * hunterFrameSize.aspectRatio;
 
@@ -94,7 +101,7 @@ class LevelSprites {
     if (!identical(world.grid, _grid)) _enter(world);
     _camera = camera;
     _inSight.clear();
-    if (!world.player.isHiding) _addPlayer(world, time);
+    if (_isPlayerInView(world.player)) _addPlayer(world, time);
     for (final hunter in world.hunters) {
       _addHunter(hunter, time);
     }
@@ -138,8 +145,13 @@ class LevelSprites {
     return null;
   }
 
-  /// Only an eye that follows the player has him in front of it. Pressed to
-  /// a wall, he stands right up against it.
+  /// Only an eye that follows the player has him in front of it.
+  static bool _isPlayerInView(Player player) =>
+      !player.isHiding &&
+      !player.isTuckedUnder &&
+      player.headOut < _headOutOfHisOwnSight;
+
+  /// With his back to a wall, he stands right up against it.
   void _addPlayer(GameWorld world, double time) {
     final player = world.player;
     final look = WalkerLook.ofPlayer(
@@ -148,7 +160,7 @@ class LevelSprites {
       eyeY: _camera.y,
       time: time,
     );
-    final awayFromWall = world.cover.wallBehind(player);
+    final awayFromWall = player.leaningFrom;
     final lean = awayFromWall == null ? 0.0 : _leanOnAWall;
     final x = player.position.x - (awayFromWall?.x ?? 0) * lean;
     final y = player.position.y - (awayFromWall?.y ?? 0) * lean;
@@ -157,9 +169,12 @@ class LevelSprites {
       look,
       x,
       y,
-      sheet: _art.player(look.view),
+      sheet: _art.player(
+        look.view,
+        isCrouching: WalkerLook.isCrouched(player),
+      ),
       stretch: _stretchOfThrow(player.secondsSinceThrow),
-      shown: player.isCrouching ? _shownCrouching : 1,
+      lies: player.isCrawling ? _Lying.seenFrom(look.view) : null,
       lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
     );
     if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
@@ -314,27 +329,50 @@ class LevelSprites {
   }
 
   /// Taller is thinner, as if he were made of rubber. No picture of anybody
-  /// crouches, so only so much of him is [shown] from the head down, which
-  /// sits him on the floor.
+  /// crawls, so one that [lies] is tipped over, or squashed as the length of
+  /// him looks from behind.
   void _addWalker(
     WalkerLook look,
     double x,
     double y, {
     required Paint sheet,
     double stretch = 1,
-    double shown = 1,
     double lift = 0,
+    _Lying? lies,
   }) {
     final frame = look.frame;
+    if (lies == _Lying.away) {
+      _addStanding(
+        frame,
+        x,
+        y,
+        width: _hunterFrameWidth,
+        height: _heightLyingAway,
+        isMirrored: look.isMirrored,
+        sheet: sheet,
+      );
+      return;
+    }
+    if (lies == _Lying.across) {
+      _addStanding(
+        frame.deflate(frame.width * _emptySide),
+        x,
+        y,
+        width: _hunterFrameHeight - 2 * _emptySide * _hunterFrameWidth,
+        height: _hunterFrameWidth * (1 - 2 * _emptySide),
+        isMirrored: look.isMirrored,
+        sheet: sheet,
+        isFaceDown: true,
+      );
+      return;
+    }
     _addStanding(
-      Rect.fromLTWH(frame.left, frame.top, frame.width, frame.height * shown),
+      frame,
       x,
       y,
       width: _hunterFrameWidth / stretch,
-      height: _hunterFrameHeight * stretch * shown,
-      foot:
-          lift +
-          (shown < 1 ? 0 : -hunterFootRoom * _hunterFrameHeight * stretch),
+      height: _hunterFrameHeight * stretch,
+      foot: lift - hunterFootRoom * _hunterFrameHeight * stretch,
       isMirrored: look.isMirrored,
       sheet: sheet,
     );
@@ -353,8 +391,11 @@ class LevelSprites {
 
   void _addPickup(Pickup pickup, double time) {
     final (x, y) = (pickup.position.x, pickup.position.y);
+    final rest = _grid!.tileAt(x.floor(), y.floor()).isLow
+        ? TileType.lowHeight
+        : 0.0;
     if (pickup.type == PickupType.ball) {
-      _addBall(x, y, height: 0);
+      _addBall(x, y, height: rest);
       _addFloorLight(x, y, 0.7, SchoolColors.itemLight, 0.25);
       return;
     }
@@ -367,7 +408,7 @@ class LevelSprites {
       y,
       width: _itemSize * math.max(_thinnestTurn, turn.abs()),
       height: _itemSize,
-      foot: 0.13 + 0.025 * math.sin(time * 1.8 + y),
+      foot: rest + 0.13 + 0.025 * math.sin(time * 1.8 + y),
       isMirrored: turn < 0,
       glow: 0.6,
     );
@@ -477,6 +518,7 @@ class LevelSprites {
     bool isLit = false,
     double? depthSlack,
     Paint? sheet,
+    bool isFaceDown = false,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
@@ -487,6 +529,7 @@ class LevelSprites {
       ..frame = frame
       ..depth = depth
       ..isMirrored = isMirrored
+      ..isFaceDown = isFaceDown
       ..hasBody = true
       ..daylight = isLit ? 1 : math.sqrt(_daylight.brightnessAt(x, y))
       ..glow = glow
@@ -518,6 +561,7 @@ class LevelSprites {
       ..frame = _items[item.index]
       ..depth = depth
       ..isMirrored = false
+      ..isFaceDown = false
       ..hasBody = hasBody
       ..daylight = 1
       ..glow = glow
@@ -542,4 +586,15 @@ class LevelSprites {
           ? GamePalette.indoorHaze
           : _openHaze;
   }
+}
+
+/// How somebody on his front lies to whoever sees him.
+enum _Lying {
+  away,
+  across;
+
+  static _Lying seenFrom(WalkerView view) => switch (view) {
+    WalkerView.back || WalkerView.backDiagonal || WalkerView.front => away,
+    WalkerView.side || WalkerView.frontDiagonal => across,
+  };
 }

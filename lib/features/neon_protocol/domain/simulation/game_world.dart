@@ -2,12 +2,14 @@ import 'dart:math' as math;
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/changes_of_mind.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/checkpoint.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart';
@@ -22,8 +24,10 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dar
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/rice_remarks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/shoulder_eye.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/wall_lean.dart';
 import 'package:vector_math/vector_math.dart';
 
 export 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart'
@@ -35,13 +39,24 @@ enum WorldStatus { running, caught, escaped }
 enum Awareness { unnoticed, suspicious, spotted, chased }
 
 class GameWorld {
-  GameWorld(this.level, {math.Random? random})
-    : grid = LevelGrid.parse(
-        level.rows,
-        isIndoors: !level.theme.isOutdoors,
-      ),
-      _random = random ?? math.Random() {
-    final population = LevelPopulation(grid);
+  GameWorld(LevelDefinition level, {math.Random? random})
+    : this._(level, random: random);
+
+  GameWorld._(
+    this.level, {
+    Map<HunterProfile, int> roundsGiven = const {},
+    math.Random? random,
+  }) : grid = LevelGrid.parse(
+         level.rows,
+         isIndoors: !level.theme.isOutdoors,
+       ),
+       _random = random ?? math.Random() {
+    final population = LevelPopulation(
+      grid,
+      rounds: level.rounds,
+      roundsGiven: roundsGiven,
+      random: _random,
+    );
     player = population.player;
     hunters = population.hunters;
     pickups = population.pickups;
@@ -50,26 +65,53 @@ class GameWorld {
   }
 
   /// The level again for a player who was [caught] in it. He goes on from
-  /// his last checkpoint, and the clock and the count of catches run on.
-  /// Without a checkpoint he starts afresh.
+  /// his last checkpoint, and the clock and the counts for his report run on.
+  /// Without a checkpoint he starts afresh. Either way he does not repeat
+  /// what he has said already, and the hunters keep the rounds that he has
+  /// learned.
   factory GameWorld.retrying(GameWorld caught, {math.Random? random}) {
-    final world = GameWorld(caught.level, random: random);
+    final world = GameWorld._(
+      caught.level,
+      roundsGiven: {
+        for (final hunter in caught.hunters) hunter.profile: ?hunter.roundIndex,
+      },
+      random: random,
+    )..met.addAll(caught.met);
     final checkpoint = caught.checkpoint;
     if (checkpoint == null) return world;
     return world
       .._goOnFrom(checkpoint)
       ..elapsed = caught.elapsed
-      ..timesCaught = caught.timesCaught;
+      ..timesCaught = caught.timesCaught
+      ..detentionsInAll = caught.detentionsInAll
+      ..blowsTaken = caught.blowsTaken
+      ..chases = caught.chases
+      ..teachersHit = caught.teachersHit
+      ..alarmsSounded = caught.alarmsSounded;
   }
 
-  static const double _longestStep = 0.05;
+  /// In seconds. A longer frame moves the world no further than this.
+  static const double longestStep = 0.05;
   static const double _pickupReach = 0.6;
+
+  /// Across the edge of the desk that something lies on.
+  static const double _reachOntoFurniture = 0.9;
   static const double _doorLoudness = 4;
   static const double _ballLoudness = 8;
   static const double _callLoudness = 16;
   static const double _hearingRange = 7;
+  static const int _mostHuntersHeard = 3;
   static const double _secondsOnAir = 8;
   static const double _secondsOfARemark = 3;
+  static const double _secondsOfTheRota = 5;
+
+  /// How many cells away Rice can tell who somebody is.
+  static const double _recognisingRange = 10;
+
+  /// Radians to either side of where Rice faces. The screen shows less than
+  /// he sees.
+  static const double _halfHisView = 1;
+  static const double _halfTheScreen = 0.5;
 
   /// Heard all over the school.
   static const double _alarmLoudness = 60;
@@ -99,6 +141,13 @@ class GameWorld {
   late final Cover cover = Cover(grid, propsOf(level, grid));
   double elapsed = 0;
   int timesCaught = 0;
+
+  /// Those that he walked away from. The ones that finish him are part of
+  /// being caught.
+  int blowsTaken = 0;
+  int chases = 0;
+  int teachersHit = 0;
+  int alarmsSounded = 0;
   WorldStatus status = WorldStatus.running;
 
   /// Set whenever an errand is done.
@@ -107,16 +156,28 @@ class GameWorld {
   /// How many the player has been given since he last started or tried
   /// again.
   int detentions = 0;
+  int detentionsInAll = 0;
   double secondsSinceDetention = double.infinity;
+
+  /// Those whom Rice has already had something to say about.
+  final Set<HunterProfile> met = {};
 
   /// Whoever ended it, once the player is caught.
   HunterProfile? caughtBy;
 
   final math.Random _random;
-  late final Fixtures _fixtures = Fixtures(grid);
+  late final Fixtures _fixtures = Fixtures(
+    grid,
+    rotas: level.dressing.cellsWith(WallDecor.rota),
+  );
   late final HunterBrain _brain = HunterBrain(grid, _random, haze, cover);
+  late final WallLean _lean = WallLean(grid);
   late final Attacks _attacks = Attacks(grid);
+  final ChangesOfMind _changesOfMind = ChangesOfMind();
   HunterProfile? _lastToHurtHim;
+
+  /// Since the attempt began, or since he last drank them off.
+  int _blowsHeStillFeels = 0;
   Vector2? _ringingAlarm;
   double _nextRing = 0;
   final List<Noise> _noises = [];
@@ -138,8 +199,11 @@ class GameWorld {
       isExitOpen ? objective : remainingErrands.first.title ?? objective;
 
   /// The name of the part of the level that the player is in, if it has one.
-  String? get location =>
-      level.areaAt(player.position.x.floor(), player.position.y.floor())?.name;
+  /// A hiding place in a wall counts as part of where he got in from.
+  String? get location {
+    final place = player.hidingEntrance ?? player.position;
+    return level.areaAt(place.x.floor(), place.y.floor())?.name;
+  }
 
   Message? get message => elapsed < _messageEnds ? _lastMessage : null;
 
@@ -149,7 +213,23 @@ class GameWorld {
   bool get _canBeDetained =>
       level.detention != null && detentions < detentionsAllowed;
 
-  Interaction? get availableInteraction => _fixtures.availableTo(player);
+  /// The rota has to wait for whoever is speaking.
+  Interaction? get availableInteraction {
+    final interaction = _fixtures.availableTo(player);
+    final mustWait = interaction == Interaction.readRota && message != null;
+    return mustWait ? null : interaction;
+  }
+
+  /// Whether there is a wall to lean on, and somebody about to keep out of
+  /// the way of.
+  bool get isWorthLeaning =>
+      !player.isLeaning && _lean.isInReachOf(player) && hunters.any(isAwareOf);
+
+  /// Whether somebody stands at a hiding place with an ear to it while the
+  /// player is in one.
+  bool get isListenedFor =>
+      player.isHiding &&
+      hunters.any((hunter) => hunter.state == HunterState.listening);
 
   /// How close the player is to being recognised, from 0 to 1.
   double get danger =>
@@ -157,8 +237,13 @@ class GameWorld {
 
   ReportCard get report => ReportCard.of(
     seconds: elapsed,
-    timesCaught: timesCaught,
     parSeconds: level.parSeconds,
+    timesCaught: timesCaught,
+    blowsTaken: blowsTaken,
+    chases: chases,
+    detentions: detentionsInAll,
+    teachersHit: teachersHit,
+    alarmsSounded: alarmsSounded,
   );
 
   Awareness get awareness {
@@ -171,13 +256,11 @@ class GameWorld {
   }
 
   /// Whether the player can see this hunter or hear his footsteps.
-  bool isAwareOf(Hunter hunter) {
-    final distance = hunter.position.distanceTo(player.position);
-    if (distance <= _hearingRange) return true;
-    final isInView =
-        player.bearingOf(hunter.position - player.position).abs() < 1;
-    return isInView && hasLineOfSight(grid, player.position, hunter.position);
-  }
+  bool isAwareOf(Hunter hunter) => _isInEarshot(hunter) || _isInView(hunter);
+
+  bool _isInView(Hunter hunter, {double within = _halfHisView}) =>
+      player.bearingOf(hunter.position - player.position).abs() < within &&
+      hasLineOfSight(grid, player.position, hunter.position);
 
   List<GameEvent> takeEvents() {
     if (_events.isEmpty) return const [];
@@ -188,7 +271,7 @@ class GameWorld {
 
   void step(double dt, PlayerIntent intent) {
     if (status != WorldStatus.running) return;
-    final time = math.min(dt, _longestStep);
+    final time = math.min(dt, longestStep);
     elapsed += time;
     _noises
       ..clear()
@@ -207,28 +290,44 @@ class GameWorld {
     _updateAttacks(time);
     _collectPickups();
     _endIfDecided();
+    _remarkOnWhatHeSees();
+    _tellChangesOfMind();
     intent.clearOneShots();
   }
 
-  void _movePlayer(PlayerIntent intent, double dt) {
-    player.move(intent, grid, dt);
-    final muffling = haze.loudnessShare(underRoof: _isUnderRoof(player));
-    _makeNoise(player.position, player.loudness * muffling);
-    _pressToTheWall(dt);
+  void _tellChangesOfMind() {
+    final wasPursued = _changesOfMind.isPursuitOn;
+    _changesOfMind.tell(
+      hunters,
+      playerPosition: player.position,
+      events: _events,
+    );
+    if (!wasPursued && _changesOfMind.isPursuitOn) chases++;
   }
 
-  /// A player who holds still against a wall turns his back to it.
-  void _pressToTheWall(double dt) {
-    if (player.isMoving) return;
-    final away = cover.wallBehind(player);
-    if (away != null) player.turnBodyTowards(math.atan2(away.y, away.x), dt);
+  void _movePlayer(PlayerIntent intent, double dt) {
+    final steps = player.bobPhase ~/ Player.stride;
+    if (intent.lean) _lean.toggle(player);
+    player.move(
+      intent,
+      grid,
+      dt,
+      guidedAlong: player.isLeaning ? _lean.guide(player, intent, dt) : null,
+      mustCrouch: _lean.isBehindLowThing(player),
+    );
+    final hasStepped = player.bobPhase ~/ Player.stride > steps;
+    if (hasStepped && player.loudness > 0) {
+      _emit(GameEventType.ownFootstep, player.position);
+    }
+    final muffling = haze.loudnessShare(underRoof: _isUnderRoof(player));
+    _makeNoise(player.position, player.loudness * muffling);
   }
 
   bool _isUnderRoof(Player player) =>
       grid.isRoofed(player.position.x.floor(), player.position.y.floor());
 
   void _throwBall() {
-    if (player.balls == 0 || player.isHiding) return;
+    if (player.balls == 0 || player.isHiding || player.isTuckedUnder) return;
     final target = eye.targetOf(player, grid, hunters);
     player.throwBall();
     balls.add(
@@ -245,6 +344,7 @@ class GameWorld {
   void _interact() {
     switch (_fixtures.operate(player)) {
       case Interaction.hide:
+        _lean.letGo(player);
         for (final hunter in hunters) {
           _brain.noticeHiding(hunter, player);
         }
@@ -264,15 +364,35 @@ class GameWorld {
       case Interaction.useExtinguisher:
         _burstExtinguisher();
       case Interaction.drink:
+        _blowsHeStillFeels = 0;
         _emit(GameEventType.itemTaken, _fixtures.facedCentre);
+      case Interaction.readRota:
+        _readTheRota();
       case null:
         break;
     }
   }
 
+  void _readTheRota() {
+    if (message != null) return;
+    _say(
+      rotaRemark(
+        stroudsRound: _roundOf(HunterProfile.stroud),
+        grimsbysRound: _roundOf(HunterProfile.grimsby),
+      ),
+      seconds: _secondsOfTheRota,
+    );
+  }
+
+  int? _roundOf(HunterProfile profile) => hunters
+      .where((hunter) => hunter.profile == profile)
+      .firstOrNull
+      ?.roundIndex;
+
   /// Brings everybody to where the player stood, and the water down on all
   /// of them.
   void _soundAlarm() {
+    alarmsSounded++;
     haze.startSprinklers();
     _ringingAlarm = _fixtures.facedCentre;
     _nextRing = elapsed;
@@ -339,6 +459,7 @@ class GameWorld {
     ball.glanceOff(struck.position);
     if (struck.isStunned) return;
     _brain.stun(struck);
+    if (struck.profile.isStaff) teachersHit++;
     _makeNoise(struck.position, _ballLoudness);
     _emit(GameEventType.ballHit, struck.position);
     _say(_remarkOnHitting(struck.profile), seconds: _secondsOfARemark);
@@ -355,14 +476,11 @@ class GameWorld {
     }
   }
 
-  /// Only the nearest hunter's steps are heard, so that they tell the player
-  /// where the closest danger is.
   void _updateHunters(double dt) {
-    final nearest = _nearestHunter();
     for (final hunter in hunters) {
-      final wasAlert = hunter.isAlert;
-      final wasChasing = hunter.isChasing;
-      final steps = hunter.walked ~/ Hunter.stride;
+      hunter.remember();
+    }
+    for (final hunter in hunters) {
       _brain.update(
         hunter,
         player: player,
@@ -370,17 +488,19 @@ class GameWorld {
         noises: _noises,
         dt: dt,
       );
-      final hasStepped = hunter.walked ~/ Hunter.stride > steps;
-      if (hasStepped && identical(hunter, nearest)) {
-        _emit(GameEventType.footstep, hunter.position);
-      }
-      if (hunter.isAlert && !wasAlert) {
-        _emit(GameEventType.suspicionRaised, hunter.position);
-      }
-      if (hunter.isChasing && !wasChasing) {
-        _emit(GameEventType.chaseBegan, hunter.position);
-      }
       if (hunter.profile.callsTheOthers) _callOnFirstSight(hunter);
+    }
+    _tellFootsteps();
+  }
+
+  /// Only the nearest walkers' steps are heard, so that they tell the player
+  /// where the closest danger is.
+  void _tellFootsteps() {
+    if (!hunters.any((hunter) => hunter.hasTakenAStep)) return;
+    final walkers = hunters.where((hunter) => hunter.hasMoved);
+    for (final hunter in _nearestInEarshot(walkers)) {
+      if (!hunter.hasTakenAStep) continue;
+      _emit(GameEventType.footstep, hunter.position, hunter: hunter.profile);
     }
   }
 
@@ -399,22 +519,22 @@ class GameWorld {
 
   void _hurt(Blow blow) {
     player.hurt(blow.damage);
+    blowsTaken++;
+    _blowsHeStillFeels++;
     _lastToHurtHim = blow.by;
     _emit(GameEventType.playerHurt, player.position);
   }
 
-  Hunter? _nearestHunter() {
-    Hunter? nearest;
-    for (final hunter in hunters) {
-      if (nearest == null || _distanceTo(hunter) < _distanceTo(nearest)) {
-        nearest = hunter;
-      }
-    }
-    return nearest;
+  Iterable<Hunter> _nearestInEarshot(Iterable<Hunter> walkers) {
+    final nearestFirst = walkers.where(_isInEarshot).toList()
+      ..sort((a, b) => _distanceTo(a).compareTo(_distanceTo(b)));
+    return nearestFirst.take(_mostHuntersHeard);
   }
 
+  bool _isInEarshot(Hunter hunter) => _distanceTo(hunter) <= _hearingRange;
+
   double _distanceTo(Hunter hunter) =>
-      hunter.position.distanceToSquared(player.position);
+      hunter.position.distanceTo(player.position);
 
   /// Once for each search, however often he loses sight of the player.
   void _callOnFirstSight(Hunter hunter) {
@@ -435,9 +555,17 @@ class GameWorld {
     if (player.isHiding) return;
     for (final pickup in pickups) {
       if (pickup.collected) continue;
-      if (pickup.position.distanceTo(player.position) > _pickupReach) continue;
+      if (!_isInReach(pickup)) continue;
       pickup.type == PickupType.ball ? _takeBall(pickup) : _takeItem(pickup);
     }
+  }
+
+  bool _isInReach(Pickup pickup) {
+    final Vector2(:x, :y) = pickup.position;
+    final reach = grid.tileAt(x.floor(), y.floor()).isLow
+        ? _reachOntoFurniture
+        : _pickupReach;
+    return pickup.position.distanceTo(player.position) <= reach;
   }
 
   void _takeBall(Pickup ball) {
@@ -483,6 +611,22 @@ class GameWorld {
     eye.settle(player, grid);
   }
 
+  /// Whatever he has to say waits until nobody else is speaking.
+  void _remarkOnWhatHeSees() {
+    if (status != WorldStatus.running) return;
+    if (message != null || player.isHiding) return;
+    final stranger = hunters.where(_isSeenForTheFirstTime).firstOrNull;
+    if (stranger == null) return;
+    met.add(stranger.profile);
+    _say(remarkOnSeeing(stranger.profile), seconds: _secondsOfARemark);
+  }
+
+  bool _isSeenForTheFirstTime(Hunter hunter) =>
+      !met.contains(hunter.profile) &&
+      !hunter.state.isEngaged &&
+      _distanceTo(hunter) <= _recognisingRange &&
+      _isInView(hunter, within: _halfTheScreen);
+
   void _say(Message message, {required double seconds}) {
     _lastMessage = message;
     _messageEnds = elapsed + seconds;
@@ -490,10 +634,9 @@ class GameWorld {
 
   void _endIfDecided() {
     final (x, y) = (player.position.x.floor(), player.position.y.floor());
-    final holder = hunters
-        .where((hunter) => _brain.catches(hunter, player))
-        .firstOrNull;
+    final holder = hunters.where(_keepsHoldOfHim).firstOrNull;
     if (player.health <= 0) {
+      blowsTaken -= _blowsHeStillFeels;
       _end(_lastToHurtHim);
     } else if (holder != null) {
       _punish(holder);
@@ -502,9 +645,16 @@ class GameWorld {
     }
   }
 
+  /// The rivals leave it to what they brought with them, and only fetch a
+  /// hidden player out.
+  bool _keepsHoldOfHim(Hunter hunter) =>
+      (player.isHiding ||
+          player.isTuckedUnder ||
+          hunter.profile.punishment != Punishment.beating) &&
+      _brain.catches(hunter, player);
+
   /// The Head expels on the spot and a teacher gives detention while he has
-  /// the patience. The rivals leave it to what they brought with them, and
-  /// only fetch a hidden player out.
+  /// the patience.
   void _punish(Hunter holder) {
     switch (holder.profile.punishment) {
       case Punishment.expulsion:
@@ -514,7 +664,7 @@ class GameWorld {
       case Punishment.detention:
         _end(holder.profile);
       case Punishment.beating:
-        if (player.isHiding) _dragOut(holder);
+        _dragOut(holder);
     }
   }
 
@@ -530,17 +680,19 @@ class GameWorld {
   void _detain(Hunter teacher) {
     final (:x, :y) = level.detention!;
     detentions++;
+    detentionsInAll++;
     timesCaught++;
     elapsed += _secondsInDetention;
     secondsSinceDetention = 0;
     player
-      ..leaveHiding()
-      ..position = Vector2(x + 0.5, y + 0.5)
+      ..standAt(Vector2(x + 0.5, y + 0.5))
       ..pitch = 0;
     eye.settle(player, grid);
     for (final hunter in hunters) {
       _brain.sendBack(hunter);
     }
+    _changesOfMind.forget(hunters);
+    _calls.clear();
     teacher.position = teacher.home.clone();
     stones.clear();
     _say(
@@ -555,7 +707,11 @@ class GameWorld {
       : 'Detention again. Once more and it is the Head’s office.';
 
   void _dragOut(Hunter rival) {
-    player.leaveHiding();
+    if (player.isTuckedUnder) {
+      player.standAt(rival.position.clone());
+    } else {
+      player.leaveHiding();
+    }
     eye.settle(player, grid);
     _brain.setOn(rival, player);
     _hurt((by: rival.profile, damage: _hurtOfBeingDraggedOut));
@@ -566,6 +722,9 @@ class GameWorld {
     if (loudness > 0) _noises.add((position: position, loudness: loudness));
   }
 
-  void _emit(GameEventType type, Vector2 position) =>
-      _events.add(GameEvent(type, position.clone()));
+  void _emit(
+    GameEventType type,
+    Vector2 position, {
+    HunterProfile? hunter,
+  }) => _events.add(GameEvent(type, position.clone(), hunter: hunter));
 }

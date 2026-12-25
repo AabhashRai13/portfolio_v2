@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -97,7 +98,10 @@ void main() {
       time,
     );
     final standing = followed(0).singleWhere((sprite) => !sprite.isFlat);
-    expect(standing.sheet, same(art.player(WalkerView.back)));
+    expect(
+      standing.sheet,
+      same(art.player(WalkerView.back, isCrouching: false)),
+    );
     expect(standing.frame, standingFrame(0));
 
     world.step(1 / 60, PlayerIntent()..forward = 1);
@@ -226,7 +230,7 @@ void main() {
     expect(puffs(), 0);
   });
 
-  testWidgets('a crouching player shows from the head down, on the floor', (
+  testWidgets('a player who is down has pictures of his own for it', (
     tester,
   ) async {
     await openLevel(tester);
@@ -244,14 +248,28 @@ void main() {
         )
         .singleWhere((sprite) => !sprite.isFlat);
     final upright = followed();
-    final (height, top, frame) = (upright.height, upright.top, upright.frame);
+    final height = upright.height;
 
-    world.player.pace = Pace.creep;
+    world.player
+      ..pace = Pace.creep
+      ..crouch = 1;
     final crouched = followed();
-    expect(crouched.height, lessThan(height * 0.8));
-    expect(crouched.top, greaterThan(top));
-    expect(crouched.frame.top, frame.top);
-    expect(crouched.frame.height, lessThan(frame.height));
+    expect(
+      crouched.sheet,
+      same(art.player(WalkerView.back, isCrouching: true)),
+    );
+    expect(crouched.frame, crouchingFrame(0));
+
+    world.player.pace = Pace.crawl;
+    expect(
+      followed().sheet,
+      same(art.player(WalkerView.back, isCrouching: false)),
+    );
+    expect(followed().height, lessThan(height * 0.6));
+    world.player.heading = math.pi / 2;
+    final crawlingAcross = followed();
+    expect(crawlingAcross.isFaceDown, isTrue);
+    expect(crawlingAcross.width, greaterThan(crawlingAcross.height));
   });
 
   group('running', () {

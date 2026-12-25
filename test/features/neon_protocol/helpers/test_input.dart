@@ -9,6 +9,8 @@ final Map<LogicalKeyboardKey, PhysicalKeyboardKey> _physicalKeys = {
   LogicalKeyboardKey.keyE: PhysicalKeyboardKey.keyE,
   LogicalKeyboardKey.keyM: PhysicalKeyboardKey.keyM,
   LogicalKeyboardKey.keyC: PhysicalKeyboardKey.keyC,
+  LogicalKeyboardKey.keyQ: PhysicalKeyboardKey.keyQ,
+  LogicalKeyboardKey.keyX: PhysicalKeyboardKey.keyX,
   LogicalKeyboardKey.keyR: PhysicalKeyboardKey.keyR,
   LogicalKeyboardKey.digit1: PhysicalKeyboardKey.digit1,
   LogicalKeyboardKey.arrowUp: PhysicalKeyboardKey.arrowUp,

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -27,6 +28,7 @@ class ThrownBall {
   static const double handHeight = 0.45;
   static const double radius = 0.1;
   static const double _shortestThrow = 0.5;
+  static const double _clearsFurniture = TileType.lowHeight - 0.1;
   static const double _gravity = 6;
   static const double _bounce = 0.45;
   static const double _slowestRoll = 0.6;
@@ -43,7 +45,10 @@ class ThrownBall {
   /// Above the floor, in cells.
   double height = handHeight;
 
-  bool get isAtRest => height <= 0 && _velocity.length < _slowestRoll;
+  /// What it would come to rest on here: the floor, or the top of a desk.
+  double _ground = 0;
+
+  bool get isAtRest => height <= _ground && _velocity.length < _slowestRoll;
 
   /// Whether the ball struck anything hard enough to be heard.
   bool update(double dt, LevelGrid grid) {
@@ -94,14 +99,22 @@ class ThrownBall {
       height = 0.95;
       _climb = -_climb.abs() * _bounce;
     }
-    if (height > 0) return false;
+    final isOverFurniture = grid
+        .tileAt(position.x.floor(), position.y.floor())
+        .isLow;
+    _ground = isOverFurniture ? TileType.lowHeight : 0;
+    if (height > _ground) return false;
     final isHardLanding = _climb < -1;
-    height = 0;
+    height = _ground;
     _climb = isHardLanding ? -_climb * _bounce : 0;
     _velocity *= isHardLanding ? _bounce : math.exp(-3 * dt);
     return isHardLanding;
   }
 
-  static bool _isBlocked(LevelGrid grid, double x, double y) =>
-      grid.blocks(x.floor(), y.floor());
+  /// Only a ball that has come down low runs into the furniture.
+  bool _isBlocked(LevelGrid grid, double x, double y) {
+    final (cellX, cellY) = (x.floor(), y.floor());
+    return grid.blocksFlight(cellX, cellY) ||
+        height < _clearsFurniture && grid.tileAt(cellX, cellY).isLow;
+  }
 }

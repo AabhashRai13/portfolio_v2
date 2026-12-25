@@ -78,6 +78,7 @@ class FloorLight {
     }
     _paintSunPatches(canvas, grid);
     _paintWallShadows(canvas, grid);
+    _paintShadeUnderFurniture(canvas, grid);
     final picture = recorder.endRecording();
     final image = picture.toImageSync(
       (grid.width * _texelsPerCell).toInt(),
@@ -319,6 +320,20 @@ class FloorLight {
             );
           }
         }
+      }
+    }
+  }
+
+  /// Little light gets under the furniture.
+  static void _paintShadeUnderFurniture(Canvas canvas, LevelGrid grid) {
+    final shade = Paint()
+      ..blendMode = BlendMode.multiply
+      ..color = _castShadow
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.06);
+    for (var y = 0; y < grid.height; y++) {
+      for (var x = 0; x < grid.width; x++) {
+        if (!grid.tileAt(x, y).isLow) continue;
+        canvas.drawRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1), shade);
       }
     }
   }

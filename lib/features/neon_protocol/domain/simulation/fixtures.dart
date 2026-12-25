@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/collision.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/door.dart';
@@ -16,30 +17,22 @@ enum Interaction {
   soundAlarm,
   useExtinguisher,
   drink,
+  readRota,
 }
 
-/// The doors, hiding places and fire points that the player can use.
+/// The doors, hiding places, fire points and rotas that the player can use.
 class Fixtures {
-  Fixtures(this._grid);
+  Fixtures(this._grid, {Set<Cell> rotas = const {}}) : _rotas = rotas;
 
   static const double _reach = 1.4;
 
   final LevelGrid _grid;
+  final Set<Cell> _rotas;
   final RayHit _faced = RayHit();
 
   Interaction? availableTo(Player player) {
     if (player.isHiding) return Interaction.leaveHiding;
-    final reachesFixture = castRay(
-      _grid,
-      player.position.x,
-      player.position.y,
-      math.cos(player.angle),
-      math.sin(player.angle),
-      _faced,
-      maxDistance: _reach,
-      movingDoorsAreShut: true,
-    );
-    if (!reachesFixture) return null;
+    if (!_reachesWhatHeFaces(player)) return null;
     return switch (_faced.tile) {
       TileType(isHidingPlace: true) => Interaction.hide,
       TileType.fireAlarm => Interaction.soundAlarm,
@@ -47,9 +40,23 @@ class Fixtures {
       TileType.waterFountain when player.health < Player.fullHealth =>
         Interaction.drink,
       TileType.door when !_facedDoor.isOpening => Interaction.openDoor,
+      _ when _rotas.contains(_facedCell) => Interaction.readRota,
       _ => null,
     };
   }
+
+  Cell get _facedCell => (x: _faced.cellX, y: _faced.cellY);
+
+  bool _reachesWhatHeFaces(Player player) => castRay(
+    _grid,
+    player.position.x,
+    player.position.y,
+    math.cos(player.angle),
+    math.sin(player.angle),
+    _faced,
+    maxDistance: _reach,
+    movingDoorsAreShut: true,
+  );
 
   /// The middle of the door or hiding place that was last looked at.
   Vector2 get facedCentre => Vector2(_faced.cellX + 0.5, _faced.cellY + 0.5);
@@ -73,7 +80,7 @@ class Fixtures {
         _replaceFaced(TileType.emptyBracket);
       case Interaction.drink:
         player.recover();
-      case null:
+      case Interaction.readRota || null:
         break;
     }
     return interaction;

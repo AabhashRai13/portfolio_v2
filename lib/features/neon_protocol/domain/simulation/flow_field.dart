@@ -25,7 +25,16 @@ class FlowField {
   final Int32List _distances;
   final Int32List _queue;
 
+  /// Whether it leads to something that can only be stood beside.
+  bool get endsAtAnObstacle => _endsAtAnObstacle;
+  bool _endsAtAnObstacle = false;
+
+  /// The middle of the cell that it leads to.
+  final Vector2 goal = Vector2.zero();
+
   void rebuild(int targetX, int targetY) {
+    _endsAtAnObstacle = _isShut(targetX, targetY);
+    goal.setValues(targetX + 0.5, targetY + 0.5);
     _distances.fillRange(0, _distances.length, _unreachable);
     final target = targetY * _grid.width + targetX;
     _distances[target] = 0;

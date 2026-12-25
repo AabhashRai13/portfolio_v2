@@ -2,23 +2,174 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 
 void main() {
-  ReportCard cardFor(double seconds, {int timesCaught = 0}) => ReportCard.of(
+  const par = 100.0;
+
+  ReportCard cardFor(
+    double seconds, {
+    int timesCaught = 0,
+    int blowsTaken = 0,
+    int chases = 0,
+    int detentions = 0,
+    int teachersHit = 0,
+    int alarmsSounded = 0,
+  }) => ReportCard.of(
     seconds: seconds,
+    parSeconds: par,
     timesCaught: timesCaught,
-    parSeconds: 100,
+    blowsTaken: blowsTaken,
+    chases: chases,
+    detentions: detentions,
+    teachersHit: teachersHit,
+    alarmsSounded: alarmsSounded,
   );
 
-  test('the grade falls as the time goes past par', () {
+  test('punctuality falls as the time goes past par', () {
     expect(
-      [60, 100, 150, 225, 226].map((seconds) => cardFor(seconds * 1).grade),
-      [Grade.aPlus, Grade.a, Grade.b, Grade.c, Grade.d],
+      [
+        for (final share in [0.6, 1, 1.5, 2.25, 2.26])
+          cardFor(par * share).punctuality,
+      ],
+      Grade.values,
     );
   });
 
-  test('every time caught takes a grade off, down to a D', () {
-    expect(cardFor(60, timesCaught: 1).grade, Grade.a);
-    expect(cardFor(100, timesCaught: 2).grade, Grade.c);
-    expect(cardFor(150, timesCaught: 9).grade, Grade.d);
+  test('a slow run that nobody saw still earns an A', () {
+    final card = cardFor(par * 3);
+    expect(
+      (card.punctuality, card.conduct, card.stealth),
+      (Grade.d, Grade.aPlus, Grade.aPlus),
+    );
+    expect(card.grade, Grade.a);
+  });
+
+  test('the top grade needs par as well', () {
+    expect(cardFor(par / 2).grade, Grade.aPlus);
+    expect(cardFor(par).grade, Grade.aPlus);
+    expect(cardFor(par * 2).grade, Grade.a);
+  });
+
+  test('a catch takes a grade off the whole card, not off conduct', () {
+    final caughtOnce = cardFor(par, timesCaught: 1);
+    expect((caughtOnce.conduct, caughtOnce.grade), (Grade.aPlus, Grade.a));
+    expect(cardFor(par, timesCaught: 2).grade, Grade.b);
+  });
+
+  test('sounding the alarm and hitting a teacher are trouble', () {
+    expect(cardFor(par, alarmsSounded: 1).conduct, Grade.a);
+    expect(cardFor(par, teachersHit: 1).conduct, Grade.a);
+    expect(
+      cardFor(par, alarmsSounded: 1, teachersHit: 1).conduct,
+      Grade.b,
+    );
+  });
+
+  test('a blow walked away from is trouble', () {
+    expect(cardFor(par, blowsTaken: 1).conduct, Grade.a);
+  });
+
+  test('conduct falls as the trouble adds up', () {
+    expect(
+      [
+        for (var blows = 0; blows <= 6; blows++)
+          cardFor(par, blowsTaken: blows).conduct,
+      ],
+      const [
+        Grade.aPlus,
+        Grade.a,
+        Grade.b,
+        Grade.c,
+        Grade.c,
+        Grade.d,
+        Grade.d,
+      ],
+    );
+  });
+
+  test('the card never falls below D', () {
+    expect(cardFor(par, timesCaught: 9).grade, Grade.d);
+    expect(
+      cardFor(par * 3, timesCaught: 9, chases: 9, blowsTaken: 9).grade,
+      Grade.d,
+    );
+  });
+
+  test('the card keeps the counts that it shows', () {
+    final card = cardFor(par, timesCaught: 1, chases: 2, blowsTaken: 3);
+    expect((card.timesCaught, card.chases, card.blowsTaken), (1, 2, 3));
+  });
+
+  test('only chases count against stealth', () {
+    expect(
+      [
+        for (var chases = 0; chases <= 4; chases++)
+          cardFor(par, chases: chases).stealth,
+      ],
+      Grade.values,
+    );
+    expect(cardFor(par, chases: 9).stealth, Grade.d);
+    expect(
+      cardFor(
+        par * 3,
+        timesCaught: 2,
+        blowsTaken: 3,
+        detentions: 2,
+        teachersHit: 1,
+        alarmsSounded: 1,
+      ).stealth,
+      Grade.aPlus,
+    );
+  });
+
+  test('the worst in every subject is a D', () {
+    expect(cardFor(par * 3, blowsTaken: 5, chases: 4).grade, Grade.d);
+  });
+
+  test('the comment is the first that fits', () {
+    const onHittingATeacher =
+        'Rice has a strong throwing arm and poor judgement about where to '
+        'point it.';
+    const onTheAlarm = 'The fire drill was not on the timetable.';
+    const onDetentions =
+        'Two detentions in one afternoon is a school record. It is not one '
+        'we display.';
+    const onBeingSeen =
+        'Rice was seen by everybody, repeatedly. He is not cut out for hide '
+        'and seek.';
+    for (final (card, comment) in [
+      (cardFor(par, teachersHit: 1), onHittingATeacher),
+      (
+        cardFor(par, teachersHit: 1, alarmsSounded: 1),
+        onHittingATeacher,
+      ),
+      (cardFor(par, alarmsSounded: 1), onTheAlarm),
+      (cardFor(par, timesCaught: 2, detentions: 2), onDetentions),
+      (cardFor(par, timesCaught: 2, detentions: 2, chases: 4), onDetentions),
+      (
+        cardFor(par / 2),
+        'Rice was not seen all afternoon. Neither was his homework.',
+      ),
+      (
+        cardFor(par, timesCaught: 1),
+        'Rice must apply himself. Preferably somewhere else.',
+      ),
+      (cardFor(par, chases: 3), onBeingSeen),
+      (cardFor(par, chases: 4, timesCaught: 3), onBeingSeen),
+      (
+        cardFor(par / 2, blowsTaken: 3),
+        'Rice is asked to settle his differences with St Aldric’s off school '
+            'grounds.',
+      ),
+      (
+        cardFor(par / 2, chases: 1),
+        'Rice left the premises faster than he has ever arrived at them.',
+      ),
+      (
+        cardFor(par, chases: 1, timesCaught: 1, detentions: 1),
+        'Rice must apply himself. Preferably somewhere else.',
+      ),
+    ]) {
+      expect(card.comment, comment);
+    }
   });
 
   test('a higher grade is better, and then a shorter time', () {

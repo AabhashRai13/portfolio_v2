@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
 
-typedef PlayedSound = ({GameSound sound, double volume});
+typedef PlayedSound = ({
+  GameSound sound,
+  double volume,
+  double balance,
+});
 
 class FakeSoundPlayer implements SoundPlayer {
   /// Loads wait for this when given.
@@ -18,7 +22,7 @@ class FakeSoundPlayer implements SoundPlayer {
   int disposals = 0;
 
   List<GameSound> get playedSounds => [
-    for (final (:sound, volume: _) in played) sound,
+    for (final sound in played) sound.sound,
   ];
 
   @override
@@ -29,8 +33,13 @@ class FakeSoundPlayer implements SoundPlayer {
   }
 
   @override
-  Future<void> play(GameSound sound, double volume) async =>
-      played.add((sound: sound, volume: volume));
+  Future<void> play(
+    GameSound sound,
+    double volume, {
+    double balance = 0,
+  }) async => played.add(
+    (sound: sound, volume: volume, balance: balance),
+  );
 
   @override
   Future<void> startLoop(GameSound sound, double volume) async =>
@@ -63,7 +72,11 @@ class BrokenSoundPlayer implements SoundPlayer {
   Future<void> load(GameSound sound) => _fail();
 
   @override
-  Future<void> play(GameSound sound, double volume) => _fail();
+  Future<void> play(
+    GameSound sound,
+    double volume, {
+    double balance = 0,
+  }) => _fail();
 
   @override
   Future<void> startLoop(GameSound sound, double volume) => _fail();

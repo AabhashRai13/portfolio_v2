@@ -40,10 +40,12 @@ class FakeAudioPlatform {
 
   /// The last volume of each player.
   final Map<String, double> volumes = {};
+  final Map<String, double> balances = {};
 
   /// Answers with something that is no sound to loads after this many.
   int? soundLoads;
   bool refusesToPlay = false;
+  bool refusesBalance = false;
   bool isSlow = false;
 
   /// As in Safari, for a player started without a press.
@@ -96,6 +98,9 @@ class FakeAudioPlatform {
         _answerLoad(id);
       case 'setVolume':
         volumes[id] = arguments['volume']! as double;
+      case 'setBalance':
+        if (refusesBalance) throw PlatformException(code: 'NotSupportedError');
+        balances[id] = arguments['balance']! as double;
       case 'resume':
         await _start(id);
     }

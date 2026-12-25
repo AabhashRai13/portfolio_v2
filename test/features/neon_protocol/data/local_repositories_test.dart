@@ -92,6 +92,53 @@ void main() {
       expect(reloaded.bestOf('Detention')!.grade, Grade.aPlus);
     });
 
+    test('a card keeps its three marks', () {
+      repository.save(
+        'Last Period',
+        const ReportCard(
+          seconds: 60,
+          timesCaught: 1,
+          grade: Grade.b,
+          punctuality: Grade.a,
+          conduct: Grade.b,
+          stealth: Grade.d,
+        ),
+      );
+      final best = repository.bestOf('Last Period')!;
+      expect(
+        (best.punctuality, best.conduct, best.stealth),
+        (Grade.a, Grade.b, Grade.d),
+      );
+    });
+
+    test('a card keeps its chases and its blows', () {
+      repository.save(
+        'Last Period',
+        const ReportCard(
+          seconds: 60,
+          timesCaught: 1,
+          grade: Grade.b,
+          chases: 2,
+          blowsTaken: 3,
+        ),
+      );
+      final best = repository.bestOf('Last Period')!;
+      expect((best.chases, best.blowsTaken), (2, 3));
+    });
+
+    test('a record from before the subjects still loads', () {
+      stored['neonProtocol.records'] = jsonEncode({
+        'Last Period': {'seconds': 60, 'timesCaught': 2, 'grade': 'c'},
+      });
+      final best = repository.bestOf('Last Period')!;
+      expect((best.seconds, best.timesCaught, best.grade), (60, 2, Grade.c));
+      expect(
+        (best.punctuality, best.conduct, best.stealth),
+        (null, null, null),
+      );
+      expect((best.chases, best.blowsTaken), (null, null));
+    });
+
     test('one that cannot be read counts as none', () {
       stored['neonProtocol.records'] = jsonEncode({
         'Last Period': {'seconds': 'fast', 'timesCaught': 0, 'grade': 'a'},
