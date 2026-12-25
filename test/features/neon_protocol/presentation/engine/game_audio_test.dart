@@ -353,6 +353,38 @@ void main() {
       expect(player.playedSounds, [GameSound.shout, GameSound.shout]);
     });
 
+    test('a shout close by is heard over one far off', () async {
+      await unlock();
+      void shout(HunterProfile rival, {required double cellsAway}) =>
+          audio.onEvent(
+            _event(
+              GameEventType.chaseBegan,
+              at: _here + Vector2(cellsAway, 0),
+              hunter: rival,
+            ),
+            heardFrom: _here,
+          );
+      shout(HunterProfile.slink, cellsAway: 15);
+      time += const Duration(seconds: 1);
+      shout(HunterProfile.moose, cellsAway: 1);
+      time += const Duration(milliseconds: 500);
+      shout(HunterProfile.stub, cellsAway: 7);
+      expect(player.playedSounds, [GameSound.shout, GameSound.shout]);
+      expect(
+        player.played.last.volume,
+        greaterThan(3 * player.played.first.volume),
+      );
+    });
+
+    test('a detention is whistled, a second after the whistle that saw '
+        'him', () async {
+      await unlock();
+      audio.onEvent(_event(GameEventType.whistleBlown));
+      time += const Duration(seconds: 1);
+      audio.onEvent(_event(GameEventType.detentionGiven));
+      expect(player.playedSounds, [GameSound.whistle, GameSound.whistle]);
+    });
+
     test('a cue does not repeat within two seconds', () async {
       await unlock();
       void notice() => audio.onEvent(_event(GameEventType.noticed));

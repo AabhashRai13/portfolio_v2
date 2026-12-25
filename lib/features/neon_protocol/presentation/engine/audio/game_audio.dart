@@ -49,18 +49,14 @@ class GameAudio {
   };
 
   /// Once says it: a pack that all shout as they join in is only a din.
-  static const Set<GameSound> _seldom = {
-    ..._cues,
-    GameSound.shout,
-    GameSound.whistle,
-  };
+  static const Set<GameSound> _seldom = {..._cues, GameSound.shout};
 
   final SoundPlayer _player;
   final math.Random _random;
   final Duration Function() _now;
   final Set<GameSound> _requested = {};
   final Set<GameSound> _loaded = {};
-  final Map<_Source, Duration> _lastPlayed = {};
+  final Map<_Source, _Hearing> _lastHeard = {};
   bool _isDisposed = false;
 
   /// From 0 to 1.
@@ -98,8 +94,9 @@ class GameAudio {
     HunterProfile? walker,
   }) {
     final source = (sound: sound, walker: walker);
-    if (volume == 0 || !_loaded.contains(sound) || _isTooSoon(source)) return;
-    _lastPlayed[source] = _now();
+    if (volume == 0 || !_loaded.contains(sound)) return;
+    if (_isTooSoon(source, loudness)) return;
+    _lastHeard[source] = (at: _now(), loudness: loudness);
     final variation = sound.takes > 1
         ? 1 - _random.nextDouble() * _mostVariation
         : 1;
@@ -137,12 +134,16 @@ class GameAudio {
     _loaded.add(sound);
   }
 
-  bool _isTooSoon(_Source source) {
-    final lastPlayed = _lastPlayed[source];
-    final shortest = _seldom.contains(source.sound)
-        ? _shortestRepeatOfTheSeldom
-        : _shortestRepeat;
-    return lastPlayed != null && _now() - lastPlayed < shortest;
+  /// What is seldom heard comes again sooner only when louder, so that a
+  /// shout far off never holds up one close by.
+  bool _isTooSoon(_Source source, double loudness) {
+    final last = _lastHeard[source];
+    if (last == null) return false;
+    final since = _now() - last.at;
+    if (since < _shortestRepeat) return true;
+    return _seldom.contains(source.sound) &&
+        since < _shortestRepeatOfTheSeldom &&
+        loudness <= last.loudness;
   }
 
   static Future<bool> _succeeds(Future<void> Function() action) async {
@@ -161,6 +162,7 @@ class GameAudio {
 }
 
 typedef _Source = ({GameSound sound, HunterProfile? walker});
+typedef _Hearing = ({Duration at, double loudness});
 
 /// Makes all its players while loading: each costs the browser an audio context
 /// and a few milliseconds, too much to spend while playing.
