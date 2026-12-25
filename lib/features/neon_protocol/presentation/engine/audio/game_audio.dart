@@ -114,8 +114,8 @@ class GameAudio {
   /// Falls away with the square of the distance, as sound does, so that what
   /// is far off stays in the background.
   static double _shareHeard(GameSound sound, double distance) {
-    final halvings = distance / sound.cellsToHalfVolume;
-    return 1 / (1 + halvings * halvings);
+    final relativeDistance = distance / sound.cellsToHalfVolume;
+    return 1 / (1 + relativeDistance * relativeDistance);
   }
 
   Future<void> dispose() async {
