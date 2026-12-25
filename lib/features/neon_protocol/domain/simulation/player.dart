@@ -38,6 +38,10 @@ class Player {
 
   /// Cells walked per step.
   static const double stride = 0.6;
+
+  /// Cells between the steps that are heard: one foot's, since both make a
+  /// patter at a run.
+  static const double heardStride = stride * 2;
   static const double _widestLookFromHiding = 0.6;
   static const double _bodyTurnPerSecond = 14;
   static const double _secondsToGetDown = 0.2;

@@ -19,11 +19,6 @@ abstract interface class SoundPlayer {
     double balance = 0,
   });
 
-  /// Only changes the volume if the loop is playing already.
-  Future<void> startLoop(GameSound sound, double volume);
-
-  Future<void> stopLoop();
-
   Future<void> dispose();
 }
 
@@ -39,22 +34,12 @@ class GameAudio {
        _now = now ?? _runningClock();
 
   static const Duration _shortestRepeat = Duration(milliseconds: 40);
-  static const Duration _shortestCueRepeat = Duration(seconds: 2);
-  static const double _cellsToHalfVolume = 6;
+  static const Duration _shortestRepeatOfTheSeldom = Duration(seconds: 2);
   static const double _mostVariation = 0.25;
   static const double _mostBalance = 0.8;
-  static const double _ownFootstepLoudness = 0.5;
 
   /// Closer than this, a sound draws in to the middle.
   static const double _cellsToFullBalance = 1;
-
-  static const Set<GameSound> _varied = {
-    GameSound.footstep,
-    GameSound.footstepLow,
-    GameSound.footstepStub,
-    GameSound.footstepSlink,
-    GameSound.ballBounce,
-  };
 
   /// These tell the player how he stands, and come from nowhere in the school.
   static const Set<GameSound> _cues = {
@@ -63,24 +48,23 @@ class GameAudio {
     GameSound.allClear,
   };
 
+  /// Once says it: a pack that all shout as they join in is only a din.
+  static const Set<GameSound> _seldom = {
+    ..._cues,
+    GameSound.shout,
+    GameSound.whistle,
+  };
+
   final SoundPlayer _player;
   final math.Random _random;
   final Duration Function() _now;
   final Set<GameSound> _requested = {};
   final Set<GameSound> _loaded = {};
   final Map<_Source, Duration> _lastPlayed = {};
-  double _volume = 1;
-  bool _isPaused = false;
   bool _isDisposed = false;
 
-  double get volume => _volume;
-
   /// From 0 to 1.
-  set volume(double volume) {
-    if (volume == _volume) return;
-    _volume = volume;
-    _updateAmbience();
-  }
+  double volume = 1;
 
   /// Browsers allow sound only once the player has pressed something. Later
   /// calls retry what failed to load.
@@ -94,13 +78,10 @@ class GameAudio {
     final sound = soundFor(event);
     if (sound == null) return;
     if (_cues.contains(sound)) return play(sound);
-    if (event.type == GameEventType.ownFootstep) {
-      return play(sound, loudness: _ownFootstepLoudness);
-    }
     final distance = heardFrom?.distanceTo(event.position) ?? 0;
     play(
       sound,
-      loudness: 1 / (1 + distance / _cellsToHalfVolume),
+      loudness: event.weight * _shareHeard(sound, distance),
       balance:
           math.sin(bearing) *
           _mostBalance *
@@ -117,27 +98,27 @@ class GameAudio {
     HunterProfile? walker,
   }) {
     final source = (sound: sound, walker: walker);
-    if (_volume == 0 || !_loaded.contains(sound) || _isTooSoon(source)) return;
+    if (volume == 0 || !_loaded.contains(sound) || _isTooSoon(source)) return;
     _lastPlayed[source] = _now();
-    final variation = _varied.contains(sound)
+    final variation = sound.takes > 1
         ? 1 - _random.nextDouble() * _mostVariation
         : 1;
     unawaited(
       _succeeds(
         () => _player.play(
           sound,
-          _volume * loudness * variation,
+          volume * sound.level * loudness * variation,
           balance: balance,
         ),
       ),
     );
   }
 
-  /// Quiets the ambience only: the last effects still ring out.
-  void setPaused({required bool paused}) {
-    if (paused == _isPaused) return;
-    _isPaused = paused;
-    _updateAmbience();
+  /// Falls away with the square of the distance, as sound does, so that what
+  /// is far off stays in the background.
+  static double _shareHeard(GameSound sound, double distance) {
+    final halvings = distance / sound.cellsToHalfVolume;
+    return 1 / (1 + halvings * halvings);
   }
 
   Future<void> dispose() async {
@@ -154,27 +135,14 @@ class GameAudio {
       return;
     }
     _loaded.add(sound);
-    if (sound == GameSound.ambience) _updateAmbience();
   }
 
   bool _isTooSoon(_Source source) {
     final lastPlayed = _lastPlayed[source];
-    final shortest = _cues.contains(source.sound)
-        ? _shortestCueRepeat
+    final shortest = _seldom.contains(source.sound)
+        ? _shortestRepeatOfTheSeldom
         : _shortestRepeat;
     return lastPlayed != null && _now() - lastPlayed < shortest;
-  }
-
-  void _updateAmbience() {
-    if (!_loaded.contains(GameSound.ambience)) return;
-    final isHeard = !_isPaused && _volume > 0;
-    unawaited(
-      _succeeds(
-        isHeard
-            ? () => _player.startLoop(GameSound.ambience, _volume)
-            : _player.stopLoop,
-      ),
-    );
   }
 
   static Future<bool> _succeeds(Future<void> Function() action) async {
@@ -199,33 +167,17 @@ typedef _Source = ({GameSound sound, HunterProfile? walker});
 class FlameSoundPlayer implements SoundPlayer {
   static const Duration _betweenPlayers = Duration(milliseconds: 20);
 
-  /// The player and Mr Stroud share a footstep, and a ball can bounce again
-  /// before its last bounce has died away.
-  static const Map<GameSound, int> _overlapping = {
-    GameSound.footstep: 2,
-    GameSound.ballBounce: 2,
-  };
-
   /// Every player not yet released.
   final Set<AudioPlayer> _players = {};
   final Map<GameSound, _Effect> _effects = {};
-  _Loop? _loop;
   Future<void> _lastTurn = Future.value();
   bool _isDisposed = false;
 
   @override
   Future<void> load(GameSound sound) async {
-    final file = 'neon_protocol/${sound.file}';
-    await FlameAudio.audioCache.load(file);
-    if (sound == GameSound.ambience) {
-      final [player] = await _makePlayers(file, 1, ReleaseMode.loop);
-      _loop = _Loop(player);
-    } else {
-      final count = _overlapping[sound] ?? 1;
-      _effects[sound] = _Effect(
-        await _makePlayers(file, count, ReleaseMode.stop),
-      );
-    }
+    final files = [for (final file in sound.files) 'neon_protocol/$file'];
+    await FlameAudio.audioCache.loadAll(files);
+    _effects[sound] = _Effect(await _makePlayers(files));
   }
 
   @override
@@ -236,31 +188,21 @@ class FlameSoundPlayer implements SoundPlayer {
   }) async => _effects[sound]?.play((volume: volume, balance: balance));
 
   @override
-  Future<void> startLoop(GameSound sound, double volume) async =>
-      _loop?.start(volume);
-
-  @override
-  Future<void> stopLoop() async => _loop?.stop();
-
-  @override
   Future<void> dispose() async {
     _isDisposed = true;
     await _release(_players.toList());
   }
 
-  Future<List<AudioPlayer>> _makePlayers(
-    String file,
-    int count,
-    ReleaseMode releaseMode,
-  ) async {
+  /// One for each file, so that the takes of a sound can also overlap.
+  Future<List<AudioPlayer>> _makePlayers(List<String> files) async {
     final made = <AudioPlayer>[];
     try {
-      for (var i = 0; i < count; i++) {
+      for (final file in files) {
         await _takeTurn();
         if (_isDisposed) throw StateError('The game was left');
         final player = _newPlayer();
         made.add(player);
-        await player.setReleaseMode(releaseMode);
+        await player.setReleaseMode(ReleaseMode.stop);
         await player.setSource(AssetSource(file));
       }
       return made;
@@ -295,7 +237,8 @@ class _Effect {
   _Effect(List<AudioPlayer> players)
     : _voices = Queue.of(players.map(_Voice.new));
 
-  /// The one that started longest ago comes first.
+  /// The one that started longest ago comes first, which also takes the
+  /// takes of a sound in turn.
   final Queue<_Voice> _voices;
 
   Future<void> play(_Mix mix) {
@@ -333,25 +276,5 @@ class _Voice {
     await _player.setVolume(mix.volume);
     await GameAudio._succeeds(() => _player.setBalance(mix.balance));
     await _player.resume();
-  }
-}
-
-class _Loop {
-  _Loop(this._player);
-
-  final AudioPlayer _player;
-  bool _isWanted = false;
-
-  Future<void> start(double volume) async {
-    if (_isWanted) return _player.setVolume(volume);
-    _isWanted = true;
-    await Future.wait([_player.setVolume(volume), _player.resume()]);
-    if (!_isWanted) await _player.pause();
-  }
-
-  /// Muted as well, since a start still pending can go ahead after the pause.
-  Future<void> stop() async {
-    _isWanted = false;
-    await Future.wait([_player.setVolume(0), _player.pause()]);
   }
 }

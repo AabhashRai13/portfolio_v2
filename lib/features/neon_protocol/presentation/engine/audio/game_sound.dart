@@ -1,40 +1,62 @@
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 
-/// The sounds in `assets/audio/neon_protocol/`, credited there.
+/// The sounds in `assets/audio/neon_protocol/`, credited there. The school is
+/// a place to listen in, so little in it is loud and nothing plays behind
+/// them.
 enum GameSound {
-  footstep('footstep.wav'),
-  footstepLow('footstep_low.wav'),
-  footstepStub('footstep_stub.wav'),
-  footstepSlink('footstep_slink.wav'),
-  ballThrow('ball_throw.wav'),
-  ballBounce('ball_bounce.wav'),
-  ballHit('ball_hit.wav'),
-  ballTaken('ball_taken.wav'),
-  itemTaken('item_taken.wav'),
-  door('door.wav'),
-  hide('hide.wav'),
-  whistle('whistle.wav'),
-  shout('shout.wav'),
-  noticed('noticed.wav'),
-  chased('chased.wav'),
-  allClear('all_clear.wav'),
-  alarmBell('alarm_bell.wav'),
-  spray('spray.wav'),
-  caught('caught.wav'),
-  escaped('escaped.wav'),
-  ambience('ambience.wav');
+  ownStep('own_step', level: 0.3, takes: 3),
+  staffStep('staff_step', level: 0.55, takes: 3),
+  rivalStep('rival_step', level: 0.5, takes: 3),
+  ballThrow('ball_throw', level: 0.35),
+  ballBounce('ball_bounce', level: 0.6, takes: 2),
+  ballHit('ball_hit', level: 0.6),
+  ballTaken('ball_taken', level: 0.35),
+  itemTaken('item_taken', level: 0.4),
+  door('door', level: 0.45),
+  hide('hide', level: 0.3),
+  whistle('whistle', level: 0.4, cellsToHalfVolume: 10),
+  shout('shout', level: 0.5, cellsToHalfVolume: 10),
+  noticed('noticed', level: 0.45),
+  chased('chased', level: 0.7),
+  allClear('all_clear', level: 0.35),
+  alarmBell('alarm_bell', level: 0.4, cellsToHalfVolume: 10),
+  spray('spray', level: 0.5),
+  caught('caught', level: 0.8),
+  escaped('escaped', level: 0.6);
 
-  const GameSound(this.file);
+  const GameSound(
+    this._name, {
+    required this.level,
+    this.takes = 1,
+    this.cellsToHalfVolume = 4,
+  });
 
-  final String file;
+  final String _name;
+
+  /// How loud it is beside the others at its loudest, up to 1.
+  final double level;
+
+  /// Recordings of the same thing, played in turn so that no two running are
+  /// alike.
+  final int takes;
+
+  /// What is meant to carry is heard farther off.
+  final double cellsToHalfVolume;
+
+  List<String> get files => [
+    if (takes == 1)
+      '$_name.wav'
+    else
+      for (var take = 1; take <= takes; take++) '${_name}_$take.wav',
+  ];
 }
 
 /// Being caught sounds as its screen appears instead, and what is only seen
 /// has no sound.
 GameSound? soundFor(GameEvent event) => switch (event.type) {
-  GameEventType.footstep => _footstepOf(event.hunter),
-  GameEventType.ownFootstep => GameSound.footstep,
+  GameEventType.footstep => _stepOf(event.hunter),
+  GameEventType.ownFootstep => GameSound.ownStep,
   GameEventType.ballThrown ||
   GameEventType.weaponSwung ||
   GameEventType.stoneShot => GameSound.ballThrow,
@@ -64,9 +86,7 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.caught => null,
 };
 
-GameSound _footstepOf(HunterProfile? hunter) => switch (hunter) {
-  HunterProfile.grimsby || HunterProfile.moose => GameSound.footstepLow,
-  HunterProfile.stub => GameSound.footstepStub,
-  HunterProfile.slink => GameSound.footstepSlink,
-  HunterProfile.stroud || null => GameSound.footstep,
-};
+/// The staff are in hard shoes and the rivals in trainers, so that the ear
+/// can tell a detention coming from a beating.
+GameSound _stepOf(HunterProfile? hunter) =>
+    hunter?.isStaff ?? false ? GameSound.staffStep : GameSound.rivalStep;

@@ -54,10 +54,12 @@ class FakeAudioPlatform {
   /// Leaves nothing to download.
   void provideFiles() {
     for (final sound in GameSound.values) {
-      final file = 'neon_protocol/${sound.file}';
-      FlameAudio.audioCache.loadedFiles[file] = File(
-        'assets/audio/$file',
-      ).absolute.uri;
+      for (final take in sound.files) {
+        final file = 'neon_protocol/$take';
+        FlameAudio.audioCache.loadedFiles[file] = File(
+          'assets/audio/$file',
+        ).absolute.uri;
+      }
     }
   }
 

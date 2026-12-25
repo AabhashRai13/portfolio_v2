@@ -294,7 +294,7 @@ void main() {
     world.hunters.add(_manAt(Vector2(7.5, 1.5), world)..facing = math.pi);
     playFor(game, seconds: 3);
     final steps = sounds.played.where(
-      (played) => played.sound == GameSound.footstep,
+      (played) => played.sound == GameSound.staffStep,
     );
     expect(steps.first.balance, greaterThan(0.5));
   });

@@ -115,7 +115,8 @@ class GameWorld {
 
   /// Heard all over the school.
   static const double _alarmLoudness = 60;
-  static const double _secondsBetweenRings = 1.6;
+  static const double _secondsBetweenRings = 3;
+  static const double _weightOfAStepAtAWalk = 0.55;
   static const double _extinguisherLoudness = 5;
 
   /// How many times a teacher marches the player off before he has had
@@ -306,7 +307,7 @@ class GameWorld {
   }
 
   void _movePlayer(PlayerIntent intent, double dt) {
-    final steps = player.bobPhase ~/ Player.stride;
+    final steps = player.bobPhase ~/ Player.heardStride;
     if (intent.lean) _lean.toggle(player);
     player.move(
       intent,
@@ -315,9 +316,13 @@ class GameWorld {
       guidedAlong: player.isLeaning ? _lean.guide(player, intent, dt) : null,
       mustCrouch: _lean.isBehindLowThing(player),
     );
-    final hasStepped = player.bobPhase ~/ Player.stride > steps;
+    final hasStepped = player.bobPhase ~/ Player.heardStride > steps;
     if (hasStepped && player.loudness > 0) {
-      _emit(GameEventType.ownFootstep, player.position);
+      _emit(
+        GameEventType.ownFootstep,
+        player.position,
+        weight: player.isRunning ? 1 : _weightOfAStepAtAWalk,
+      );
     }
     final muffling = haze.loudnessShare(underRoof: _isUnderRoof(player));
     _makeNoise(player.position, player.loudness * muffling);
@@ -500,7 +505,12 @@ class GameWorld {
     final walkers = hunters.where((hunter) => hunter.hasMoved);
     for (final hunter in _nearestInEarshot(walkers)) {
       if (!hunter.hasTakenAStep) continue;
-      _emit(GameEventType.footstep, hunter.position, hunter: hunter.profile);
+      _emit(
+        GameEventType.footstep,
+        hunter.position,
+        hunter: hunter.profile,
+        weight: hunter.isChasing ? 1 : _weightOfAStepAtAWalk,
+      );
     }
   }
 
@@ -726,5 +736,8 @@ class GameWorld {
     GameEventType type,
     Vector2 position, {
     HunterProfile? hunter,
-  }) => _events.add(GameEvent(type, position.clone(), hunter: hunter));
+    double weight = 1,
+  }) => _events.add(
+    GameEvent(type, position.clone(), hunter: hunter, weight: weight),
+  );
 }

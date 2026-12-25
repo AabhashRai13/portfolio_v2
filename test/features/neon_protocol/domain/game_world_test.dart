@@ -1277,9 +1277,9 @@ void main() {
       final creeping = PlayerIntent()
         ..forward = 1
         ..creep = true;
-      expect(ownStepsOver(walking, cells: 2), inInclusiveRange(2, 4));
-      expect(ownStepsOver(running, cells: 2), inInclusiveRange(2, 4));
-      expect(ownStepsOver(creeping, cells: 2), 0);
+      expect(ownStepsOver(walking, cells: 4), inInclusiveRange(2, 4));
+      expect(ownStepsOver(running, cells: 4), inInclusiveRange(2, 4));
+      expect(ownStepsOver(creeping, cells: 4), 0);
     });
 
     /// Everybody but [still] walks down a lane of his own. From the nearest
@@ -1371,7 +1371,7 @@ void main() {
       expect(world.haze.sprinklersAreOn, isFalse);
       expect(
         rings.where((event) => event == GameEventType.alarmRang).length,
-        inInclusiveRange(10, 14),
+        inInclusiveRange(6, 8),
       );
     });
 
