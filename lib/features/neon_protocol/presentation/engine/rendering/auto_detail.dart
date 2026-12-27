@@ -8,7 +8,7 @@ class AutoDetail {
   static const double _lateFrameSeconds = 1 / 45;
   static const int _framesInStretch = 90;
 
-  RenderDetail _detail = RenderDetail.high;
+  RenderDetail _detail = RenderDetail.finest;
   int _frames = 0;
   int _lateFrames = 0;
 

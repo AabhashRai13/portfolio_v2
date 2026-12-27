@@ -9,9 +9,12 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/spilt_marbles.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_duster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/item_sprites.dart';
@@ -396,6 +399,77 @@ void main() {
     ball.height = 0.8;
     expect(onlyStanding().bottom, lessThan(onGround));
     expect(inSight().where((sprite) => sprite.isFlat), hasLength(1));
+  });
+
+  testWidgets('spilt marbles lie on the floor', (tester) async {
+    await openLevel(tester);
+    world.marbles.add(SpiltMarbles(ahead(3)));
+    final lying = inSight().single;
+    expect(lying.isFlat, isTrue);
+    expect(lying.frame, art.item(ItemSprite.spiltMarbles));
+  });
+
+  testWidgets('a duster in flight shows over its shadow', (tester) async {
+    await openLevel(tester);
+    final flight =
+        ThrownBall(
+            from: world.player.position,
+            target: ahead(3),
+            targetHeight: 0,
+            facing: world.player.angle,
+          )
+          ..position.setFrom(ahead(3))
+          ..height = 0;
+    world.dusters.add(ThrownDuster(flight));
+    final onGround = onlyStanding().bottom;
+
+    flight.height = 0.8;
+    expect(onlyStanding().frame, art.item(ItemSprite.duster));
+    expect(onlyStanding().bottom, lessThan(onGround));
+    expect(inSight().where((sprite) => sprite.isFlat), hasLength(1));
+  });
+
+  testWidgets('a hunter sent back by a shove slumps, with a burst at first', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    final hunter = addMan(2);
+    final top = onlyStanding().top;
+    List<Billboard> standing() =>
+        inSight().where((sprite) => !sprite.isFlat).toList();
+    bool hasBurst() =>
+        standing().any((sprite) => sprite.frame == art.item(ItemSprite.burst));
+
+    hunter.reelingLeft = HunterBrain.reelSeconds;
+    final slumped = standing().singleWhere((sprite) => sprite.sheet != null);
+    expect(slumped.top, greaterThan(top));
+    expect(hasBurst(), isTrue);
+    hunter.reelingLeft = HunterBrain.reelSeconds - 1;
+    expect(hasBurst(), isFalse);
+  });
+
+  testWidgets('a shove shows as a swoosh by the player', (tester) async {
+    await openLevel(tester);
+    world.player.position.setValues(5.5, 5.5);
+    bool hasSwoosh() => sprites
+        .inSight(
+          world,
+          CameraView()..follow(
+            size: const Size(120, 80),
+            fovDegrees: 70,
+            player: world.player,
+            eye: world.eye..settle(world.player, world.grid),
+          ),
+          0,
+        )
+        .any((sprite) => sprite.frame == art.item(ItemSprite.swoosh));
+    expect(hasSwoosh(), isFalse);
+    world.player
+      ..shove()
+      ..secondsSinceShove = 0.1;
+    expect(hasSwoosh(), isTrue);
+    world.player.secondsSinceShove = 1;
+    expect(hasSwoosh(), isFalse);
   });
 
   testWidgets('the exit sign lights up once the errands are done', (

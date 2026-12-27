@@ -76,6 +76,9 @@ class GameInput {
     LogicalKeyboardKey.keyC: toggleCrouch,
     LogicalKeyboardKey.keyX: toggleCrawl,
     LogicalKeyboardKey.keyQ: lean,
+    LogicalKeyboardKey.keyR: spillMarbles,
+    LogicalKeyboardKey.keyG: throwDuster,
+    LogicalKeyboardKey.keyF: shove,
     LogicalKeyboardKey.keyM: toggleMinimap,
     LogicalKeyboardKey.escape: controller.pause,
   };
@@ -88,6 +91,7 @@ class GameInput {
   final Map<Object, HeldAction> _held = {};
   Offset _stick = Offset.zero;
   _Down _down = _Down.no;
+  GameWorld? _worldPlayed;
   int? _lookPointer;
   int? _mousePointer;
   bool _isMouseDown = false;
@@ -170,6 +174,18 @@ class GameInput {
     if (_isPlaying) _intent.throwBall = true;
   }
 
+  void spillMarbles() {
+    if (_isPlaying) _intent.spillMarbles = true;
+  }
+
+  void throwDuster() {
+    if (_isPlaying) _intent.throwDuster = true;
+  }
+
+  void shove() {
+    if (_isPlaying) _intent.shove = true;
+  }
+
   void interact() {
     if (_isPlaying) _intent.interact = true;
   }
@@ -199,7 +215,6 @@ class GameInput {
   void releaseAll() {
     _held.clear();
     _stick = Offset.zero;
-    _down = _Down.no;
     _lookPointer = null;
     _mousePointer = null;
     _isMouseDown = false;
@@ -222,10 +237,17 @@ class GameInput {
   void _onControllerChange() {
     if (_isPlaying == _wasPlaying) return;
     _wasPlaying = _isPlaying;
-    if (_isPlaying) return;
+    if (_isPlaying) return _getBackDown();
     _lockTries = 0;
     releaseAll();
     pointerLock.release();
+  }
+
+  /// As he was before a pause, but every attempt begins on his feet.
+  void _getBackDown() {
+    if (!identical(controller.world, _worldPlayed)) _down = _Down.no;
+    _worldPlayed = controller.world;
+    _applyHeld();
   }
 
   bool get _mayRequestLock {

@@ -58,10 +58,15 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.footstep => _stepOf(event.hunter),
   GameEventType.ownFootstep => GameSound.ownStep,
   GameEventType.ballThrown ||
+  GameEventType.dusterThrown ||
   GameEventType.weaponSwung ||
   GameEventType.stoneShot => GameSound.ballThrow,
-  GameEventType.ballBounced => GameSound.ballBounce,
-  GameEventType.ballHit || GameEventType.playerHurt => GameSound.ballHit,
+  GameEventType.ballBounced ||
+  GameEventType.marblesSpilt => GameSound.ballBounce,
+  GameEventType.ballHit ||
+  GameEventType.fellOver ||
+  GameEventType.shoved ||
+  GameEventType.playerHurt => GameSound.ballHit,
   GameEventType.ballTaken => GameSound.ballTaken,
   GameEventType.itemTaken => GameSound.itemTaken,
   GameEventType.doorOpened => GameSound.door,
@@ -74,7 +79,8 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.chased => GameSound.chased,
   GameEventType.allClear => GameSound.allClear,
   GameEventType.alarmRang => GameSound.alarmBell,
-  GameEventType.extinguisherBurst => GameSound.spray,
+  GameEventType.extinguisherBurst ||
+  GameEventType.dusterBurst => GameSound.spray,
   GameEventType.exitOpened ||
   GameEventType.heardSomething ||
   GameEventType.sawSomething ||

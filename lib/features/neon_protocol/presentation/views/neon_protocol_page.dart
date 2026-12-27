@@ -18,7 +18,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_st
 class NeonProtocolPage extends StatefulWidget {
   const NeonProtocolPage({this.gameBuilder, super.key});
 
-  final WidgetBuilder? gameBuilder;
+  final GameBuilder? gameBuilder;
 
   @override
   State<NeonProtocolPage> createState() => _NeonProtocolPageState();
@@ -32,6 +32,14 @@ class _NeonProtocolPageState extends State<NeonProtocolPage> {
   late bool _isExpanded = GameStage.needsWholeWindow(
     MediaQuery.sizeOf(context),
   );
+
+  final ValueNotifier<bool> _isPlaying = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _isPlaying.dispose();
+    super.dispose();
+  }
 
   void _toggleExpanded() => setState(() => _isExpanded = !_isExpanded);
 
@@ -56,7 +64,7 @@ class _NeonProtocolPageState extends State<NeonProtocolPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!_isExpanded) _PageHeader(onBack: _goBack),
+                if (!_isExpanded) _header(),
                 Expanded(key: const ValueKey('game'), child: _game()),
               ],
             ),
@@ -64,6 +72,15 @@ class _NeonProtocolPageState extends State<NeonProtocolPage> {
         ),
       ),
     ),
+  );
+
+  /// A browser can refuse to hold the mouse, and a stray click on a link would
+  /// throw the game away.
+  Widget _header() => ValueListenableBuilder<bool>(
+    valueListenable: _isPlaying,
+    builder: (context, isPlaying, header) =>
+        IgnorePointer(ignoring: isPlaying, child: header),
+    child: _PageHeader(onBack: _goBack),
   );
 
   Widget _game() => LayoutBuilder(
@@ -79,6 +96,7 @@ class _NeonProtocolPageState extends State<NeonProtocolPage> {
           ),
           child: GameStage(
             gameBuilder: widget.gameBuilder,
+            isPlaying: _isPlaying,
             cornerButton: GameCornerButton(
               label: _isExpanded ? 'Collapse' : 'Expand',
               icon: _isExpanded

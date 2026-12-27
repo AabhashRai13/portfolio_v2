@@ -73,6 +73,8 @@ const Map<String, PickupType> _pickupLegend = {
   'd': PickupType.frontDoorKey,
   'c': PickupType.boltCutters,
   'b': PickupType.ball,
+  'o': PickupType.marbles,
+  'e': PickupType.duster,
 };
 
 Spawn? _spawnFor(String letter, int x, int y) {

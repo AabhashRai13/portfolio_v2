@@ -11,12 +11,18 @@ class PlayerIntent {
   bool holdBreath = false;
   bool lean = false;
   bool throwBall = false;
+  bool spillMarbles = false;
+  bool throwDuster = false;
+  bool shove = false;
   bool interact = false;
 
   void clearOneShots() {
     turn = 0;
     lift = 0;
     throwBall = false;
+    spillMarbles = false;
+    throwDuster = false;
+    shove = false;
     interact = false;
     lean = false;
   }

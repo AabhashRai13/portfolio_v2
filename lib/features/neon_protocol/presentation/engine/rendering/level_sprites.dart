@@ -7,10 +7,13 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.da
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/spilt_marbles.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_duster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/hunter_sprites.dart';
@@ -32,6 +35,7 @@ class LevelSprites {
 
   static const double _itemSize = 0.34;
   static const double _ballSize = 0.2;
+  static const double _dusterSize = 0.22;
   static const double _signSize = 0.52;
   static const double _signFoot = 0.52;
   static const double _thinnestTurn = 0.16;
@@ -108,6 +112,8 @@ class LevelSprites {
     for (final ball in world.balls) {
       _addThrownBall(ball);
     }
+    world.dusters.forEach(_addThrownDuster);
+    world.marbles.forEach(_addSpiltMarbles);
     for (final stone in world.stones) {
       _addStone(stone);
     }
@@ -167,10 +173,10 @@ class LevelSprites {
       x,
       y,
       sheet: _art.player(WalkerLook.postureOf(player), look.view),
-      stretch: _stretchOfThrow(player.secondsSinceThrow),
+      stretch: _stretchOfThrow(_secondsSinceHisArmWent(player)),
       lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
     );
-    if (player.secondsSinceThrow < _swooshSeconds) _addSwoosh(player);
+    if (_secondsSinceHisArmWent(player) < _swooshSeconds) _addSwoosh(player);
     if (player.secondsSinceHurt < _burstSeconds) {
       _addBurst(x, y, player.secondsSinceHurt);
     }
@@ -214,7 +220,11 @@ class LevelSprites {
     );
   }
 
-  /// No picture of him throws, so he reaches up and comes back down.
+  static double _secondsSinceHisArmWent(Player player) =>
+      math.min(player.secondsSinceThrow, player.secondsSinceShove);
+
+  /// No picture of him throws or shoves, so he reaches up and comes back
+  /// down.
   static double _stretchOfThrow(double secondsSince) {
     if (secondsSince >= _throwSeconds) return 1;
     return 1 + _throwReach * math.sin(secondsSince / _throwSeconds * math.pi);
@@ -249,6 +259,8 @@ class LevelSprites {
     _addShadow(x, y, Hunter.radius * 2.6);
     if (hunter.isStunned) {
       _addStunned(hunter, look, sheet, time);
+    } else if (hunter.isReeling) {
+      _addReeling(hunter, look, sheet);
     } else {
       _addWalker(
         look,
@@ -305,6 +317,14 @@ class LevelSprites {
       isLit: true,
     );
     if (hunter.stateTime < _burstSeconds) _addBurst(x, y, hunter.stateTime);
+  }
+
+  /// Bent back by a shove, with a burst where it landed on him.
+  void _addReeling(Hunter hunter, WalkerLook look, Paint sheet) {
+    final (x, y) = (hunter.position.x, hunter.position.y);
+    final sinceShoved = HunterBrain.reelSeconds - hunter.reelingLeft;
+    _addWalker(look, x, y, sheet: sheet, stretch: _slump);
+    if (sinceShoved < _burstSeconds) _addBurst(x, y, sinceShoved);
   }
 
   void _addBurst(double x, double y, double secondsSince) {
@@ -381,6 +401,26 @@ class LevelSprites {
 
   void _addThrownBall(ThrownBall ball) =>
       _addBall(ball.position.x, ball.position.y, height: ball.height);
+
+  void _addThrownDuster(ThrownDuster duster) {
+    final (x, y) = (duster.position.x, duster.position.y);
+    _addShadow(x, y, _dusterSize * (1.2 - 0.5 * math.min(1, duster.height)));
+    _addStanding(
+      _items[ItemSprite.duster.index],
+      x,
+      y,
+      width: _dusterSize,
+      height: _dusterSize,
+      foot: duster.height,
+    );
+  }
+
+  void _addSpiltMarbles(SpiltMarbles spilt) => _addLying(
+    ItemSprite.spiltMarbles,
+    spilt.position.x,
+    spilt.position.y,
+    width: SpiltMarbles.radius * 2,
+  );
 
   void _addBall(double x, double y, {required double height}) {
     _addShadow(x, y, _ballSize * (1.2 - 0.5 * math.min(1, height)));
@@ -469,8 +509,6 @@ class LevelSprites {
     glowColor: color,
   );
 
-  /// What stands in the dark is drawn a little brighter than the walls around
-  /// it, so that nobody has to be guessed at.
   void _addStanding(
     Rect frame,
     double x,
@@ -494,7 +532,7 @@ class LevelSprites {
       ..depth = depth
       ..isMirrored = isMirrored
       ..hasBody = true
-      ..daylight = isLit ? 1 : math.sqrt(_daylight.brightnessAt(x, y))
+      ..light = isLit ? Daylight.fullLight : _daylight.lightOnWhatStandsAt(x, y)
       ..glow = glow
       ..glowColor = SchoolColors.white
       ..stand(
@@ -525,7 +563,7 @@ class LevelSprites {
       ..depth = depth
       ..isMirrored = false
       ..hasBody = hasBody
-      ..daylight = 1
+      ..light = Daylight.fullLight
       ..glow = glow
       ..glowColor = glowColor
       ..lie(

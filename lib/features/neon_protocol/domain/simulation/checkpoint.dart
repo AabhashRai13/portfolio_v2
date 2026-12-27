@@ -8,10 +8,14 @@ class Checkpoint {
     required this.angle,
     required this.itemsHeld,
     required this.balls,
+    required this.marbles,
+    required this.dusters,
   });
 
   final Vector2 position;
   final double angle;
   final Set<PickupType> itemsHeld;
   final int balls;
+  final int marbles;
+  final int dusters;
 }

@@ -230,6 +230,45 @@ void main() {
       expect(isPainted(pixels, 63), isTrue);
     });
 
+    testWidgets('a hunter takes the colour of the light where he stands', (
+      tester,
+    ) async {
+      final art = (await tester.runAsync(GameArt.paint))!;
+      addTearDown(art.dispose);
+      Future<double> bluenessOfManOn(String floor) async {
+        final world = GameWorld(
+          levelOf(
+            [
+              for (final row in openField)
+                row.replaceAll('.', floor).replaceAll('P', floor),
+            ]..[1] = '#P${floor * 9}#',
+            theme: LevelTheme.frontYard,
+          ),
+        )..player.angle = 0;
+        world.hunters.add(
+          Hunter(
+            profile: HunterProfile.moose,
+            position: world.player.position + Vector2(2, 0),
+            grid: world.grid,
+          ),
+        );
+        final pixels = await drawWorld(tester, art, world, walls: (_) => 9);
+        var (red, blue) = (0, 0);
+        for (var y = 0; y < _size.height; y++) {
+          for (var x = 0; x < _size.width; x++) {
+            if (pixels.alphaAt(x, y) < 200) continue;
+            red += pixels.redAt(x, y);
+            blue += pixels.blueAt(x, y);
+          }
+        }
+        return blue / red;
+      }
+
+      final inTheSun = await bluenessOfManOn('.');
+      final underARoof = await bluenessOfManOn(',');
+      expect(underARoof, greaterThan(inTheSun * 1.3));
+    });
+
     testWidgets('a hunter behind the player or past the haze is skipped', (
       tester,
     ) async {

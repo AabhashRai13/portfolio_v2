@@ -119,12 +119,71 @@ void main() {
       expect(stance(), (false, false), reason: 'nobody runs bent double');
     });
 
+    for (final (key, stance) in [
+      (LogicalKeyboardKey.keyC, (creep: true, crawl: false)),
+      (LogicalKeyboardKey.keyX, (creep: false, crawl: true)),
+    ]) {
+      testWidgets('${key.keyLabel} keeps him down through a pause, while held '
+          'keys are let go', (tester) async {
+        controller.startNewGame();
+        hold(key);
+        hold(LogicalKeyboardKey.keyW);
+        controller
+          ..pause()
+          ..resume();
+        expect((creep: intent().creep, crawl: intent().crawl), stance);
+        expect(intent().forward, 0);
+      });
+    }
+
+    testWidgets('he starts every attempt on his feet', (tester) async {
+      void expectToStandAfter(VoidCallback startAgain) {
+        hold(LogicalKeyboardKey.keyC);
+        expect(intent().creep, isTrue);
+        startAgain();
+        hold(LogicalKeyboardKey.keyW);
+        expect((intent().forward, intent().creep), (1, false));
+        letGo(LogicalKeyboardKey.keyW);
+      }
+
+      controller.startNewGame();
+      expectToStandAfter(() {
+        controller
+          ..pause()
+          ..restartLevel();
+      });
+      expectToStandAfter(() {
+        loseLevel(controller);
+        controller.retry();
+      });
+      expectToStandAfter(() {
+        controller
+          ..pause()
+          ..quitToMenu()
+          ..startNewGame();
+      });
+    });
+
     testWidgets('Q leans once for each press', (tester) async {
       controller.startNewGame();
       hold(LogicalKeyboardKey.keyQ);
       expect(intent().lean, isTrue);
       controller.tick(1 / 60);
       expect(intent().lean, isFalse);
+    });
+
+    testWidgets('R spills marbles, G throws a duster and F shoves, once for '
+        'each press', (tester) async {
+      controller.startNewGame();
+      (bool, bool, bool) asked() =>
+          (intent().spillMarbles, intent().throwDuster, intent().shove);
+      hold(LogicalKeyboardKey.keyR);
+      expect(asked(), (true, false, false));
+      hold(LogicalKeyboardKey.keyG);
+      hold(LogicalKeyboardKey.keyF);
+      expect(asked(), (true, true, true));
+      controller.tick(1 / 60);
+      expect(asked(), (false, false, false));
     });
 
     testWidgets('two keys for one action are let go one by one', (

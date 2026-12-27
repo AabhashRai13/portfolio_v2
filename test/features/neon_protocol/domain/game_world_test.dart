@@ -490,18 +490,19 @@ void main() {
       '########',
     ];
 
-    bool isHeardOpeningTheDoor({required bool creeping}) {
+    bool isHeardOpeningTheDoor(PlayerIntent intent) {
       final world = GameWorld(levelOf(outOfSight));
       world.hunters.single.facing = math.pi / 2;
       world.player.angle = 0;
-      final events = run(world, intent: interacting()..creep = creeping);
+      final events = run(world, intent: intent..interact = true);
       expect(events, contains(GameEventType.doorOpened));
       return world.hunters.single.isAlert;
     }
 
-    test('that the player opens is heard, unless he creeps', () {
-      expect(isHeardOpeningTheDoor(creeping: false), isTrue);
-      expect(isHeardOpeningTheDoor(creeping: true), isFalse);
+    test('that the player opens is heard, unless he keeps low', () {
+      expect(isHeardOpeningTheDoor(PlayerIntent()), isTrue);
+      expect(isHeardOpeningTheDoor(PlayerIntent()..creep = true), isFalse);
+      expect(isHeardOpeningTheDoor(PlayerIntent()..crawl = true), isFalse);
     });
   });
 
@@ -1648,6 +1649,8 @@ void main() {
           angle: 0,
           itemsHeld: const {PickupType.keys},
           balls: 0,
+          marbles: 0,
+          dusters: 0,
         );
         expect(roundsIn(again()), roundsIn(world), reason: 'seed $seed');
       }
@@ -2127,6 +2130,56 @@ void main() {
       expect(world.player.isHiding, isFalse);
       expect(world.status, WorldStatus.running);
       expect(world.player.health, lessThan(Player.fullHealth));
+    });
+
+    test('drags him out once if he got into it from under a desk', () {
+      final world = GameWorld(
+        levelOf(['####L######', '#P..t..3..#', '#.........#', '###########']),
+      );
+      world.player
+        ..position = Vector2(4.5, 1.5)
+        ..angle = -math.pi / 2;
+      run(world, intent: PlayerIntent()..crawl = true);
+      world.hunters.single
+        ..position = Vector2(6.1, 1.5)
+        ..facing = math.pi
+        ..suspicion = 1
+        ..enter(HunterState.chasing);
+      run(world);
+      expect(world.hunters.single.seesPlayer, isTrue);
+      run(world, intent: interacting());
+      expect(world.player.isHiding, isTrue);
+      final events = run(world, seconds: 0.5);
+      expect(world.player.isHiding, isFalse);
+      expect(world.player.isTuckedUnder, isFalse);
+      expect(
+        events.where((event) => event == GameEventType.playerHurt),
+        hasLength(1),
+      );
+    });
+
+    test('with a slingshot beats a player who stands still in a corner', () {
+      final world = GameWorld(
+        levelOf([
+          '########',
+          '#P.....#',
+          for (var row = 0; row < 5; row++) '#......#',
+          '########',
+        ]),
+      );
+      world.player.position = Vector2(6.8, 6.8);
+      world.hunters.add(
+        Hunter(
+            profile: HunterProfile.slink,
+            position: Vector2(3.5, 3.5),
+            grid: world.grid,
+          )
+          ..facing = math.pi / 4
+          ..suspicion = 1
+          ..enter(HunterState.chasing),
+      );
+      run(world, seconds: 30);
+      expect(world.status, WorldStatus.caught);
     });
   });
 

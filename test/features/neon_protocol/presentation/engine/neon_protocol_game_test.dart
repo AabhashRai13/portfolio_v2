@@ -34,6 +34,15 @@ final LevelDefinition _yard = levelOf([
   '${'H' * 23}#',
 ]);
 
+/// Nothing in it moves while the player stands still.
+final LevelDefinition _quietYard = levelOf(
+  errands: const [],
+  ['#' * 14, '#P${'.' * 11}#', '#' * 14],
+);
+
+/// How long the player takes to go through the pictures of him standing.
+const double _secondsOfStanding = 4 / 3;
+
 final LevelDefinition _corridor = levelOf(theme: LevelTheme.corridors, [
   '#' * 24,
   '#PkX${'.' * 19}#',
@@ -47,9 +56,10 @@ void main() {
   NeonProtocolGame createGame({
     bool systemReducesMotion = false,
     FakeSoundPlayer? soundPlayer,
+    List<LevelDefinition>? ofLevels,
   }) {
     final controller = sessionOf(
-      levels,
+      ofLevels ?? levels,
       systemReducesMotion: systemReducesMotion,
     );
     addTearDown(controller.dispose);
@@ -70,10 +80,12 @@ void main() {
     WidgetTester tester, {
     bool systemReducesMotion = false,
     FakeSoundPlayer? soundPlayer,
+    List<LevelDefinition>? ofLevels,
   }) async {
     final game = createGame(
       systemReducesMotion: systemReducesMotion,
       soundPlayer: soundPlayer,
+      ofLevels: ofLevels,
     );
     await tester.runAsync(game.onLoad);
     addTearDown(game.onRemove);
@@ -178,23 +190,69 @@ void main() {
     }
   });
 
-  testWidgets('auto gives up detail when frames keep coming late', (
-    tester,
-  ) async {
-    Future<Uint8List> viewAfterLateFrames(GraphicsQuality quality) async {
+  testWidgets('auto gives up the glow, and then detail, when frames keep '
+      'coming late', (tester) async {
+    Future<Uint8List> viewAfterLateFrames(
+      GraphicsQuality quality, {
+      int frames = 100,
+    }) async {
       final game = await openGame(tester);
       game.controller
         ..updateSettings(GameSettings(quality: quality))
         ..startNewGame();
-      for (var i = 0; i < 100; i++) {
+      for (var i = 0; i < frames; i++) {
         game.update(1 / 20);
       }
       return view(tester, game);
     }
 
-    final auto = await viewAfterLateFrames(GraphicsQuality.auto);
-    expect(auto, isNot(await viewAfterLateFrames(GraphicsQuality.high)));
-    expect(auto, await viewAfterLateFrames(GraphicsQuality.medium));
+    final withoutGlow = await viewAfterLateFrames(GraphicsQuality.auto);
+    expect(
+      withoutGlow,
+      isNot(await viewAfterLateFrames(GraphicsQuality.high)),
+    );
+    expect(
+      withoutGlow,
+      isNot(await viewAfterLateFrames(GraphicsQuality.medium)),
+    );
+    expect(
+      await viewAfterLateFrames(GraphicsQuality.auto, frames: 200),
+      await viewAfterLateFrames(GraphicsQuality.medium, frames: 200),
+    );
+  });
+
+  group('while the player stands still', () {
+    Future<NeonProtocolGame> standingStill(
+      WidgetTester tester, {
+      bool systemReducesMotion = false,
+    }) async {
+      final game = await openGame(
+        tester,
+        systemReducesMotion: systemReducesMotion,
+        ofLevels: [_quietYard],
+      );
+      game.controller.startNewGame();
+      game.update(frame);
+      return game;
+    }
+
+    Future<Uint8List> oneStandLater(
+      WidgetTester tester,
+      NeonProtocolGame game,
+    ) {
+      playFor(game, seconds: _secondsOfStanding);
+      return view(tester, game);
+    }
+
+    testWidgets('the grain stirs, unless motion is reduced', (tester) async {
+      final game = await standingStill(tester);
+      final first = await view(tester, game);
+      expect(await oneStandLater(tester, game), isNot(first));
+
+      final reducing = await standingStill(tester, systemReducesMotion: true);
+      final still = await view(tester, reducing);
+      expect(await oneStandLater(tester, reducing), still);
+    });
   });
 
   testWidgets('reduced motion, from the system or the settings, stills the '

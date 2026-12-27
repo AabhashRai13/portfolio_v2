@@ -20,12 +20,16 @@ class WallLean {
   static const double _outPerSecond = 5;
   static const double _turnPerSecond = 3.5;
 
+  /// How far a thumb on the stick strays without meaning another way. Two
+  /// keys are never this near to each other.
+  static final double _cosOfStraying = math.cos(math.pi / 6);
+
   final LevelGrid _grid;
 
-  /// The keys that he slides by and the way they pointed when they went down,
-  /// so that the view can turn round a corner without turning him about.
-  ({double forward, double strafe})? _keys;
-  Vector2 _way = Vector2.zero();
+  /// The push that he slides by and the view that it was given in, so that
+  /// the view can turn round a corner without turning him about.
+  Vector2? _push;
+  double _viewAtPush = 0;
   Vector2? _roundTheCorner;
   bool _looksForHimself = false;
 
@@ -38,7 +42,7 @@ class WallLean {
     if (player.isLeaning) return letGo(player);
     if (!isInReachOf(player)) return;
     final outwards = _wallBeside(player.position)!;
-    _keys = null;
+    _push = null;
     player
       ..leaningFrom = outwards
       ..position = moveCircle(
@@ -65,27 +69,39 @@ class WallLean {
   /// Goes before the player's own move, and says which way that may take him.
   Vector2 guide(Player player, PlayerIntent intent, double dt) {
     final outwards = player.leaningFrom!;
-    final keys = (forward: intent.forward, strafe: intent.strafe);
-    if (keys != _keys) {
-      _keys = keys;
-      _way = player.directionOf(intent);
-      _roundTheCorner = null;
+    final push = Vector2(intent.forward, intent.strafe);
+    if (_meansAnotherWay(push)) {
+      _push = push;
+      _viewAtPush = player.angle;
       _looksForHimself = false;
     }
+    final way = _wayOf(player, intent);
     final isLostHold = !_isBackedAt(player.position, outwards);
-    if (isLostHold || intent.run || _way.dot(outwards) > _stepsOff) {
+    if (isLostHold || intent.run || way.dot(outwards) > _stepsOff) {
       letGo(player);
       return player.directionOf(intent);
     }
     final alongWall = Vector2(-outwards.y, outwards.x);
-    final slide = alongWall * _way.dot(alongWall);
+    final slide = alongWall * way.dot(alongWall);
     final edgeOfHim = player.position + slide.normalized() * _keptBehindTheWall;
     final isAtTheEnd = slide.length2 > 0 && !_isBackedAt(edgeOfHim, outwards);
-    if (isAtTheEnd) _roundTheCorner = slide.normalized();
+    _roundTheCorner = isAtTheEnd ? slide.normalized() : null;
     _putHeadOut(player, dt);
     _lookRound(player, intent, outwards, dt);
     return isAtTheEnd ? Vector2.zero() : slide;
   }
+
+  bool _meansAnotherWay(Vector2 push) {
+    final before = _push;
+    if (before == null) return true;
+    final lengths = before.length * push.length;
+    if (lengths == 0) return before != push;
+    return before.dot(push) < lengths * _cosOfStraying;
+  }
+
+  Vector2 _wayOf(Player player, PlayerIntent intent) => Matrix2.rotation(
+    _viewAtPush - player.angle,
+  ).transform(player.directionOf(intent));
 
   void _putHeadOut(Player player, double dt) {
     final corner = _roundTheCorner;

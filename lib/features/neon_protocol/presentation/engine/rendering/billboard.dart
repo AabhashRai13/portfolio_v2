@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/school_colors.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/daylight.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/distance_fog.dart';
 
 const double nearestDepth = 0.2;
@@ -28,8 +29,8 @@ class Billboard {
 
   bool hasBody = true;
 
-  /// How much daylight falls on it, from 0 to 1.
-  double daylight = 1;
+  /// The light that falls on it.
+  LightColor light = Daylight.fullLight;
 
   /// How much light it gives, from 0 to 1.
   double glow = 0;
@@ -77,20 +78,12 @@ class Billboard {
     return b.depth.compareTo(a.depth);
   }
 
-  /// Blended over the picture, so its alpha is how much of it is hidden, by
-  /// darkness and by the haze in front of it.
-  int bodyTint(DistanceFog fog) {
-    final visible = fog.visibilityAt(depth);
-    final hidden = 1 - visible * daylight;
-    if (hidden <= 0) return 0;
-    final hazeShare = (1 - visible) / hidden;
-    return packColor(
-      hidden,
-      haze.r * hazeShare,
-      haze.g * hazeShare,
-      haze.b * hazeShare,
-    );
-  }
+  /// What its picture is multiplied by.
+  int get bodyLight => packColor(1, light.red, light.green, light.blue);
+
+  /// Laid over its picture: as much of the haze as is in front of it.
+  int bodyHaze(DistanceFog fog) =>
+      packColor(1 - fog.visibilityAt(depth), haze.r, haze.g, haze.b);
 
   int glowTint(DistanceFog fog) => packColor(
     glow * fog.visibilityAt(depth),

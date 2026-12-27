@@ -63,6 +63,58 @@ void main() {
     expect(world.player.loudness, 0);
   });
 
+  group('on a stick', () {
+    /// Pushed to one side of a view that looks straight off the wall.
+    GameWorld leaningWithHisBackToIt({required double x}) {
+      final world = leaning(x: x);
+      world.player.angle = -math.pi / 2;
+      return world;
+    }
+
+    for (final (what, unsteady) in [
+      ('how far', (forward: 0.0, strafe: 0.99)),
+      ('which way', (forward: 0.15, strafe: 0.98)),
+    ]) {
+      test('a thumb unsure of $what it pushes keeps his head out', () {
+        final world = leaningWithHisBackToIt(x: 5);
+        run(world, PlayerIntent()..strafe = 1, 1);
+        final x = world.player.position.x;
+        for (var i = 0; i < 90; i++) {
+          world
+            ..step(_step, PlayerIntent()..strafe = 1)
+            ..step(
+              _step,
+              PlayerIntent()
+                ..forward = unsteady.forward
+                ..strafe = unsteady.strafe,
+            );
+          expect(world.player.headOut, 1);
+        }
+        expect(world.player.position.x, closeTo(x, 0.01));
+      });
+    }
+
+    test('pushing further slides him faster', () {
+      double slidIn(double seconds, {required double push}) {
+        final world = leaningWithHisBackToIt(x: 2);
+        run(world, PlayerIntent()..strafe = 0.1, _step);
+        final start = world.player.position.x;
+        run(world, PlayerIntent()..strafe = push, seconds);
+        return world.player.position.x - start;
+      }
+
+      expect(slidIn(1, push: 1), closeTo(slidIn(1, push: 0.5) * 2, 0.05));
+    });
+  });
+
+  test('the other key turns him back at once', () {
+    final world = leaning();
+    run(world, PlayerIntent()..forward = 1, 0.5);
+    final x = world.player.position.x;
+    run(world, PlayerIntent()..forward = -1, 0.1);
+    expect(world.player.position.x, lessThan(x));
+  });
+
   group('at the end of the wall', () {
     test('he stays behind it and puts his head out', () {
       final world = leaning(x: 5);

@@ -36,8 +36,11 @@ class HudState extends Equatable {
     required this.balls,
     required this.interaction,
     this.location,
+    this.marbles = 0,
+    this.dusters = 0,
     this.isInCover = false,
     this.isWorthLeaning = false,
+    this.isWorthShoving = false,
     this.isListenedFor = false,
     this.breath = breathSteps,
     this.time = '0:00',
@@ -59,9 +62,12 @@ class HudState extends Equatable {
     isHiding: world.player.isHiding,
     isInCover: world.cover.isUsedBy(world.player),
     isWorthLeaning: world.isWorthLeaning,
+    isWorthShoving: world.isWorthShoving,
     isListenedFor: world.isListenedFor,
     breath: (world.player.breath * breathSteps).ceil(),
     balls: world.player.balls,
+    marbles: world.player.marbles,
+    dusters: world.player.dusters,
     items: [
       for (final errand in world.level.errands)
         (
@@ -98,12 +104,17 @@ class HudState extends Equatable {
   /// Down behind or under something, or with his back to a wall.
   final bool isInCover;
   final bool isWorthLeaning;
+  final bool isWorthShoving;
 
   /// Whether to hold his breath in his hiding place, and how much of it he
   /// has left, from 0 to [breathSteps].
   final bool isListenedFor;
   final int breath;
   final int balls;
+
+  /// Bags of them.
+  final int marbles;
+  final int dusters;
   final List<ErrandItem> items;
   final Awareness awareness;
 
@@ -123,9 +134,12 @@ class HudState extends Equatable {
     isHiding,
     isInCover,
     isWorthLeaning,
+    isWorthShoving,
     isListenedFor,
     breath,
     balls,
+    marbles,
+    dusters,
     items,
     awareness,
     suspicion,

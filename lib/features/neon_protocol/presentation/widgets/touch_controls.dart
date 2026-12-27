@@ -11,6 +11,9 @@ import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/pix
 abstract final class TouchIcons {
   static const IconData pause = Icons.pause_sharp;
   static const IconData throwBall = Icons.sports_soccer_sharp;
+  static const IconData marbles = Icons.scatter_plot_sharp;
+  static const IconData duster = Icons.cloud_sharp;
+  static const IconData shove = Icons.back_hand_sharp;
   static const IconData run = Icons.directions_run_sharp;
   static const PixelArt creep = PixelArt.creeper;
   static const IconData crawl = Icons.airline_seat_flat_sharp;
@@ -91,11 +94,29 @@ class TouchControls extends StatelessWidget {
   Widget _pressedButtons() => ValueListenableBuilder<HudState?>(
     valueListenable: controller.hud,
     builder: (context, hud, _) => _fromTheRight([
+      if (hud?.isWorthShoving ?? false)
+        _TouchButton(
+          label: 'Shove',
+          face: const _Glyph(TouchIcons.shove),
+          onPress: (_) => input.shove(),
+        ),
       if ((hud?.balls ?? 0) > 0)
         _TouchButton(
           label: 'Throw',
           face: const _Glyph(TouchIcons.throwBall),
           onPress: (_) => input.throwBall(),
+        ),
+      if ((hud?.marbles ?? 0) > 0)
+        _TouchButton(
+          label: 'Marbles',
+          face: const _Glyph(TouchIcons.marbles),
+          onPress: (_) => input.spillMarbles(),
+        ),
+      if ((hud?.dusters ?? 0) > 0)
+        _TouchButton(
+          label: 'Duster',
+          face: const _Glyph(TouchIcons.duster),
+          onPress: (_) => input.throwDuster(),
         ),
       if (hud?.isWorthLeaning ?? false)
         _TouchButton(

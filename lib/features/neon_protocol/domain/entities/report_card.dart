@@ -39,10 +39,11 @@ class ReportCard {
     int chases = 0,
     int detentions = 0,
     int teachersHit = 0,
+    int teachersShoved = 0,
     int alarmsSounded = 0,
   }) {
     final punctuality = _markForTime(seconds, parSeconds);
-    final trouble = blowsTaken + alarmsSounded + teachersHit;
+    final trouble = blowsTaken + alarmsSounded + teachersHit + teachersShoved;
     final conduct = _markForTrouble(trouble);
     final stealth = _markForChases(chases);
     return ReportCard(
@@ -63,6 +64,7 @@ class ReportCard {
         stealth: stealth,
         detentions: detentions,
         hitATeacher: teachersHit > 0,
+        shovedATeacher: teachersShoved > 0,
         soundedTheAlarm: alarmsSounded > 0,
         wentUnseen: chases + trouble + timesCaught == 0,
       ),
@@ -129,12 +131,17 @@ class ReportCard {
     required Grade stealth,
     required int detentions,
     required bool hitATeacher,
+    required bool shovedATeacher,
     required bool soundedTheAlarm,
     required bool wentUnseen,
   }) {
     if (hitATeacher) {
       return 'Rice has a strong throwing arm and poor judgement about where '
           'to point it.';
+    }
+    if (shovedATeacher) {
+      return 'Rice is reminded that members of staff are not to be pushed '
+          'over.';
     }
     if (soundedTheAlarm) return 'The fire drill was not on the timetable.';
     if (detentions >= 2) {

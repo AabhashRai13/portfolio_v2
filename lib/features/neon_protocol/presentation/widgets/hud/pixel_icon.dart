@@ -12,6 +12,8 @@ class PixelArt {
     PickupType.keys || PickupType.frontDoorKey => key,
     PickupType.boltCutters => tool,
     PickupType.ball => ball,
+    PickupType.marbles => marbles,
+    PickupType.duster => duster,
   };
 
   final List<String> rows;
@@ -76,6 +78,47 @@ class PixelArt {
       '...#####...',
     ],
     {'#': _outline, 'w': GamePalette.chalk, 'k': GamePalette.slate},
+  );
+
+  static const marbles = PixelArt(
+    [
+      '..##...##..',
+      '.#rr#.#bb#.',
+      '#rwrr#bwbb#',
+      '#rrrr#bbbb#',
+      '.#rr###bb#.',
+      '..##yyy##..',
+      '...#ywyy#..',
+      '...#yyyy#..',
+      '....#yy#...',
+      '.....##....',
+    ],
+    {
+      '#': _outline,
+      'r': GamePalette.alarm,
+      'b': _screen,
+      'y': GamePalette.pencil,
+      'w': GamePalette.chalk,
+    },
+  );
+
+  /// Felt on a wooden back, with the chalk still on it.
+  static const duster = PixelArt(
+    [
+      '.#########.',
+      '#ooooooooo#',
+      '#ooooooooo#',
+      '#fffffffff#',
+      '#fffffffff#',
+      '#wfwfwfwfw#',
+      '.#########.',
+    ],
+    {
+      '#': _outline,
+      'o': _brassShade,
+      'f': GamePalette.slateLight,
+      'w': GamePalette.chalk,
+    },
   );
 
   static const tool = PixelArt(
