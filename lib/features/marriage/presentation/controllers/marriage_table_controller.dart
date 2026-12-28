@@ -177,7 +177,16 @@ class MarriageTableController extends ChangeNotifier {
     secondsLeft.value = left.isNegative
         ? 0
         : (left.inMilliseconds / Duration.millisecondsPerSecond).ceil();
-    if (left < -_graceBeforeNudging) unawaited(_nudge());
+    final isOverdue = left < -_graceBeforeNudging;
+    if (isOverdue && _mayNudge(view)) unawaited(_nudge());
+  }
+
+  /// The table plays an overdue turn only when a guest who is here asks on
+  /// another's behalf, so a slow turn of one's own is left alone.
+  bool _mayNudge(TableView view) {
+    final round = view.round;
+    if (round == null || !isSeated || isMyTurn || isAway) return false;
+    return !view.seats[round.turn].isAway;
   }
 
   Future<void> _nudge() async {

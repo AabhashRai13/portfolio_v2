@@ -109,8 +109,12 @@ void main() {
     expect(controller.hand!.handVersion, 2);
   });
 
-  testWidgets('an overdue turn is nudged, and not over and over', (
-    tester,
+  /// Runs [check] on a controller that is at the table and keeps the test's
+  /// own time. The test binding counts a running clock as a leak, so the
+  /// controller is stopped before the test body ends.
+  Future<void> atTable(
+    WidgetTester tester,
+    Future<void> Function(MarriageTableController controller) check,
   ) async {
     final controller = MarriageTableController(
       repository: table,
@@ -119,24 +123,90 @@ void main() {
       now: tester.binding.clock.now,
     );
     await controller.enter();
-    final deadline = tester.binding.clock.now().add(
-      const Duration(seconds: 10),
-    );
-    table.views.add(tableView(turn: 1, deadline: deadline));
-    await tester.pump();
-    expect(controller.secondsLeft.value, 10);
+    try {
+      await check(controller);
+    } finally {
+      controller.dispose();
+    }
+  }
 
-    await tester.pump(const Duration(seconds: 9));
-    expect(table.asked, isNot(contains('nudge')));
+  Iterable<String> nudges() => table.asked.where((ask) => ask == 'nudge');
 
-    await tester.pump(const Duration(seconds: 6));
-    expect(table.asked.where((ask) => ask == 'nudge'), hasLength(1));
+  testWidgets('an overdue turn is nudged, and not over and over', (
+    tester,
+  ) async {
+    await atTable(tester, (controller) async {
+      final deadline = tester.binding.clock.now().add(
+        const Duration(seconds: 10),
+      );
+      table.views.add(tableView(turn: 1, deadline: deadline));
+      await tester.pump();
+      expect(controller.secondsLeft.value, 10);
 
-    await tester.pump(const Duration(seconds: 5));
-    expect(table.asked.where((ask) => ask == 'nudge'), hasLength(2));
+      await tester.pump(const Duration(seconds: 9));
+      expect(nudges(), isEmpty);
 
-    // The test binding counts a running clock as a leak, so it stops here.
-    controller.dispose();
+      await tester.pump(const Duration(seconds: 6));
+      expect(nudges(), hasLength(1));
+
+      await tester.pump(const Duration(seconds: 5));
+      expect(nudges(), hasLength(2));
+    });
+  });
+
+  testWidgets('nobody is nudged over their own slow turn', (tester) async {
+    await atTable(tester, (_) async {
+      table.views.add(tableView(deadline: tester.binding.clock.now()));
+      await tester.pump(const Duration(seconds: 30));
+
+      expect(nudges(), isEmpty);
+    });
+  });
+
+  testWidgets('a browser without a seat does not nudge', (tester) async {
+    table.held = null;
+    await atTable(tester, (_) async {
+      table.views.add(
+        tableView(turn: 1, deadline: tester.binding.clock.now()),
+      );
+      await tester.pump(const Duration(seconds: 30));
+
+      expect(nudges(), isEmpty);
+    });
+  });
+
+  testWidgets('a guest who is away leaves the nudging to others', (
+    tester,
+  ) async {
+    await atTable(tester, (_) async {
+      table.views.add(
+        tableView(
+          turn: 1,
+          deadline: tester.binding.clock.now(),
+          seats: [seatJson('Asha', away: true), seatJson('Binod')],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 30));
+
+      expect(nudges(), isEmpty);
+    });
+  });
+
+  testWidgets('a turn the table is already playing is not nudged', (
+    tester,
+  ) async {
+    await atTable(tester, (_) async {
+      table.views.add(
+        tableView(
+          turn: 1,
+          deadline: tester.binding.clock.now(),
+          seats: [seatJson('Asha'), seatJson('Binod', away: true)],
+        ),
+      );
+      await tester.pump(const Duration(seconds: 30));
+
+      expect(nudges(), isEmpty);
+    });
   });
 
   test('a table that is gone says so', () async {

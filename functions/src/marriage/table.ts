@@ -186,12 +186,14 @@ export function play(
   });
 }
 
-/// Anyone may ask for an overdue turn to be played. Returns whether it was.
-export function nudge(table: Table, clock: Clock): boolean {
+/// A guest who is at the table may ask for another's overdue turn to be
+/// played. Returns whether it was.
+export function nudge(table: Table, seat: number, clock: Clock): boolean {
   const round = table.round;
   if (table.status !== "playing" || !round || clock.now < table.deadline) {
     return false;
   }
+  if (round.turn === seat || table.seats[seat].away) return false;
   advance(table, clock, () => {
     table.seats[round.turn].away = true;
   });

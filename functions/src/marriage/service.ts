@@ -67,9 +67,6 @@ async function create(request: Request, store: TableStore): Promise<unknown> {
 }
 
 function answer(request: Request, table: Table, clock: Clock) {
-  if (request.op === "nudge") {
-    return { answer: {}, changed: nudge(table, clock) };
-  }
   const tokenHash = hashOf(request.token);
   if (request.op === "sit") {
     const seat = sit(table, text(request.name, "name"), tokenHash, clock);
@@ -79,6 +76,8 @@ function answer(request: Request, table: Table, clock: Clock) {
   switch (request.op) {
     case "hand":
       return { answer: { hand: handView(table, seat) }, changed: false };
+    case "nudge":
+      return { answer: {}, changed: nudge(table, seat, clock) };
     case "leave":
       leave(table, seat, clock);
       return { answer: {}, changed: true };

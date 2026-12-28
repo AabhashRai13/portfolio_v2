@@ -196,28 +196,60 @@ test("bots move as soon as a guest's turn ends", async () => {
 
 test("an overdue turn is played for the guest, who is marked away", async () => {
   const room = new Room();
-  await room.open(2);
-  await room.ask(BINOD, "sit", { name: "Binod" });
-  await room.ask(ASHA, "start");
+  const [first, second] = await room.dealtForTwo();
   const waitingOn = room.view.round!.turn;
-  await room.ask(ASHA, "nudge");
+  await room.ask(second, "nudge");
   assert.equal(room.view.round!.turn, waitingOn, "too early to nudge");
   room.clock.now += TURN_MS + 1;
-  await room.ask(ASHA, "nudge");
+  await room.ask(second, "nudge");
   assert.ok(room.view.seats[waitingOn].away);
   assert.notEqual(room.view.round!.turn, waitingOn);
+  await room.ask(first, "sit", { name: "Back" });
+  assert.ok(!room.view.seats[waitingOn].away);
+});
+
+test("a nudge needs a seat at the table", async () => {
+  const room = new Room();
+  await room.dealtForTwo();
+  const waitingOn = room.view.round!.turn;
+  room.clock.now += TURN_MS + 1;
+  const keyless = { op: "nudge", tableId: room.id };
+  await assert.rejects(serve(keyless, room.store, room.clock), RuleError);
+  await assert.rejects(room.ask(STRANGER, "nudge"), RuleError);
+  assert.equal(room.view.round!.turn, waitingOn);
+  assert.ok(!room.view.seats[waitingOn].away);
+});
+
+test("a slow turn is not played at its own player's asking", async () => {
+  const room = new Room();
+  await room.open(3);
+  await room.ask(ASHA, "start");
+  const before = room.view.version;
+  room.clock.now += TURN_MS + 1;
+  await room.ask(ASHA, "nudge");
+  assert.equal(room.view.version, before, "nothing was written");
+  assert.ok(!room.view.seats[0].away);
+});
+
+test("a guest who is away cannot have the table play on", async () => {
+  const room = new Room();
+  const [first, second] = await room.dealtForTwo();
+  room.clock.now += TURN_MS + 1;
+  await room.ask(second, "nudge");
+  const before = room.view.version;
+  room.clock.now += TURN_MS + 1;
+  await room.ask(first, "nudge");
+  assert.equal(room.view.version, before, "nothing was written");
+  assert.ok(room.view.seats.some((seat) => !seat.away));
 });
 
 test("a table with nobody watching waits", async () => {
   const room = new Room();
   await room.open(2);
   await room.ask(ASHA, "start");
-  room.clock.now += TURN_MS + 1;
-  await room.ask(ASHA, "nudge");
+  await room.ask(ASHA, "leave");
   assert.equal(room.view.status, "playing");
-  assert.ok(room.view.seats[0].away);
-  await room.ask(ASHA, "sit", { name: "Asha" });
-  assert.ok(!room.view.seats[0].away);
+  assert.ok(room.view.seats.every((seat) => seat.bot));
 });
 
 test("rounds play to the end and the scores sum to zero", async () => {
@@ -236,7 +268,7 @@ test("rounds play to the end and the scores sum to zero", async () => {
   }
 });
 
-test("seats change only between rounds", async () => {
+test("seats change only before the first deal", async () => {
   const room = new Room();
   await room.open(2);
   await room.ask(ASHA, "resize", { size: 5 });
