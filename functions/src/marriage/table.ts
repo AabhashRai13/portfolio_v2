@@ -146,9 +146,11 @@ export function freeSeat(table: Table, seat: number, clock: Clock): void {
   leave(table, seat, clock);
 }
 
+/// Once a round has been played its result is kept seat by seat, so the
+/// seats are fixed from the first deal on.
 export function resize(table: Table, size: number): void {
-  if (table.status === "playing") {
-    throw new RuleError("Seats cannot change in the middle of a round.");
+  if (table.status !== "lobby") {
+    throw new RuleError("Seats can only change before the first deal.");
   }
   setSize(table, size);
   table.version++;

@@ -291,6 +291,16 @@ test("seats change only before the first deal", async () => {
   await assert.rejects(room.ask(ASHA, "resize", { size: 3 }), RuleError);
 });
 
+test("the seats stay as they are while a result is showing", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(ASHA, "start");
+  await playRoundOut(room);
+  assert.equal(room.view.status, "roundOver");
+  await assert.rejects(room.ask(ASHA, "resize", { size: 5 }), RuleError);
+  assert.equal(room.view.result!.hands.length, room.view.seats.length);
+});
+
 test("a guest is told their hand changed when the turn reaches them", async () => {
   const room = new Room();
   const [first, second] = await room.dealtForTwo();
