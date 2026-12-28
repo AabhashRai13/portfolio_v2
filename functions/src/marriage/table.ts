@@ -156,11 +156,13 @@ export function resize(table: Table, size: number): void {
   table.version++;
 }
 
-export function startRound(table: Table, clock: Clock): void {
+/// Whoever deals is at the table, whatever the last round made of them.
+export function startRound(table: Table, dealtBy: number, clock: Clock): void {
   if (table.status === "playing") {
     throw new RuleError("A round is already being played.");
   }
   advance(table, clock, () => {
+    table.seats[dealtBy].away = false;
     const players = table.seats.length;
     const dealer = table.roundsPlayed % players;
     table.round = deal(players, table.roundsPlayed + 1, dealer, clock.random);

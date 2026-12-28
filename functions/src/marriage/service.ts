@@ -88,7 +88,7 @@ function answer(request: Request, table: Table, clock: Clock) {
       resize(table, whole(request.size, "size"));
       break;
     case "start":
-      startRound(table, clock);
+      startRound(table, seat, clock);
       break;
     default:
       play(table, seat, actionIn(request), clock);

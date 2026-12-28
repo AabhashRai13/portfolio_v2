@@ -263,6 +263,18 @@ test("the turn's clock restarts for a new turn and for nothing else", async () =
   assert.equal(room.view.deadline, room.clock.now + TURN_MS);
 });
 
+test("dealing the next round brings an away guest back", async () => {
+  const room = new Room();
+  await room.open(3);
+  await room.ask(ASHA, "start");
+  await room.ask(STRANGER, "sit", { name: "Chirag" });
+  room.clock.now += TURN_MS + 1;
+  await room.ask(STRANGER, "nudge");
+  assert.ok(room.view.seats[0].away);
+  await room.ask(ASHA, "start");
+  assert.ok(!room.view.seats[0].away);
+});
+
 test("rounds play to the end and the scores sum to zero", async () => {
   const room = new Room();
   await room.open(4);
