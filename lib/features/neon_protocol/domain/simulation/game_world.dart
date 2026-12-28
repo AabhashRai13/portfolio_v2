@@ -911,10 +911,12 @@ class GameWorld {
   Set<PickupType> get _itemsHeld => {
     for (final errand in level.errands)
       if (!remainingErrands.contains(errand)) errand.item,
+    if (hasTheOpener) level.backWay!.opener,
   };
 
   void _goOnFrom(Checkpoint from) {
     checkpoint = from;
+    hasTheOpener = from.itemsHeld.contains(level.backWay?.opener);
     _hasSaidTheOpening = true;
     player
       ..position = from.position.clone()

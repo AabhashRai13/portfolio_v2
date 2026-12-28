@@ -71,6 +71,33 @@ void main() {
     expect(world.report.extraCredit, isNot(contains(ExtraCredit.ownWayOut)));
   });
 
+  group('a player who tries again', () {
+    bool cuttersAreTaken(GameWorld world) => world.pickups
+        .singleWhere((pickup) => pickup.type == PickupType.boltCutters)
+        .collected;
+
+    test('still has the cutters that he held when he took the phone', () {
+      final world = withASideGate();
+      walkTo(world, x: 1.5);
+      walkTo(world, x: 5.5);
+      final again = GameWorld.retrying(world);
+      expect(again.hasTheOpener, isTrue);
+      expect(cuttersAreTaken(again), isTrue);
+      expect(again.isBackWayOpen, isTrue);
+      expect(again.objective, contains('side gate'));
+    });
+
+    test('finds them where they lay, if he took them after the phone', () {
+      final world = withASideGate();
+      walkTo(world, x: 5.5);
+      walkTo(world, x: 1.5);
+      final again = GameWorld.retrying(world);
+      expect(again.hasTheOpener, isFalse);
+      expect(cuttersAreTaken(again), isFalse);
+      expect(again.isBackWayOpen, isFalse);
+    });
+  });
+
   group('in the school', () {
     final world = GameWorld(school);
 
