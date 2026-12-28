@@ -16,6 +16,7 @@ class ProjectSummary {
   final String icon;
 
   /// Store pages; the grid opens the first, the project view shows them all.
+  /// A featured app no longer in any store has none.
   final List<String> links;
 }
 
@@ -35,12 +36,11 @@ class FeaturedProject extends ProjectSummary {
     required this.banner,
   });
 
-  /// Role only, never the employer, e.g. "Solo developer · design to release".
+  /// E.g. "Solo developer · design to release".
   final String role;
 
   /// The three bullets every featured project shows, in this order: the
-  /// problem the app solves, what was built, and the outcome (no downloads
-  /// or ratings).
+  /// problem the app solves, what was built, and the outcome.
   final String problem;
   final String built;
   final String result;

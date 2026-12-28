@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-// ponytail: font_awesome_flutter 11 wraps icons in FaIconData, which hides
+// font_awesome_flutter 11 wraps icons in FaIconData, which hides
 // them from Flutter's web icon tree shaker, so their glyphs get stripped from
 // the font (fluttercommunity/font_awesome_flutter#301). Plain const IconData is
 // still detected, so the icons we use live here and are wrapped in FaIconData

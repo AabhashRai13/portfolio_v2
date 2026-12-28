@@ -14,27 +14,6 @@ class BlogPostDocument {
     this.coverImageUrl,
   });
 
-  factory BlogPostDocument.fromDocumentSnapshot(
-    DocumentSnapshot<Map<String, dynamic>> snapshot,
-  ) {
-    final data = snapshot.data() ?? <String, dynamic>{};
-    final slug = (data['slug'] as String?)?.trim();
-
-    return BlogPostDocument(
-      id: snapshot.id,
-      slug: slug?.isNotEmpty ?? false ? slug! : snapshot.id,
-      title: (data['title'] as String?)?.trim() ?? 'Untitled Post',
-      summary: (data['summary'] as String?)?.trim() ?? '',
-      contentMarkdown: (data['contentMarkdown'] as String?)?.trim() ?? '',
-      publishedAt: _parseDate(data['publishedAt']),
-      updatedAt: _parseDate(
-        data['updatedAt'] ?? data['publishedAt'],
-      ),
-      tags: _parseTags(data['tags']),
-      coverImageUrl: (data['coverImageUrl'] as String?)?.trim(),
-    );
-  }
-
   factory BlogPostDocument.fromFirestore(
     QueryDocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {
