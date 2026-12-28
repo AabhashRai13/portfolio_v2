@@ -37,6 +37,10 @@ class ScreenEffects {
   Gradient? _edge;
   Size? _edgeSize;
 
+  /// How far through a beat the dread is, and when it was last moved on.
+  double _throb = 0;
+  double _throbbedAt = 0;
+
   /// Whether the view is still coming back after a detention.
   static bool isDark(GameWorld world) =>
       world.secondsSinceDetention < _secondsOutOfDetention;
@@ -107,14 +111,23 @@ class ScreenEffects {
 
   /// Closes in and throbs like a pulse as somebody comes near who does not
   /// know that the player is there.
-  static double _dreadOf(GameWorld world, {required bool isStill}) {
+  double _dreadOf(GameWorld world, {required bool isStill}) {
     final closeness = world.closeness;
     final isBesideThePoint =
         world.awareness == Awareness.chased || isDark(world);
     if (closeness <= 0 || isBesideThePoint) return 0;
     final rate = lerpDouble(_slowestThrob, _quickestThrob, closeness)!;
-    final throb = isStill ? 0.8 : 0.6 + 0.4 * math.sin(world.elapsed * rate);
+    final throb = isStill ? 0.8 : _throbAt(world.elapsed, rate: rate);
     return closeness * _dreadAtItsWorst * throb;
+  }
+
+  /// Moved on from where it was and not worked out from the clock, which a
+  /// change of pace late in a level would send it leaping round.
+  double _throbAt(double elapsed, {required double rate}) {
+    final sinceLast = (elapsed - _throbbedAt).clamp(0, GameWorld.longestStep);
+    _throbbedAt = elapsed;
+    _throb = (_throb + rate * sinceLast) % (2 * math.pi);
+    return 0.6 + 0.4 * math.sin(_throb);
   }
 
   static bool _isUnderSprinklers(GameWorld world) {
