@@ -56,11 +56,13 @@ class HandView {
     this.canTakeDiscard = false,
     this.canSee = false,
     this.canFinish = false,
+    this.serverTime,
   });
 
-  factory HandView.fromJson(Json json) {
+  factory HandView.fromJson(Json json, {DateTime? serverTime}) {
     final inRound = json['inRound'] as bool;
     return HandView(
+      serverTime: serverTime,
       seat: json['seat'] as int,
       handVersion: json['handVersion'] as int,
       cards: inRound ? ArrangedCards.fromJson(json) : ArrangedCards.empty,
@@ -82,6 +84,9 @@ class HandView {
   final bool canTakeDiscard;
   final bool canSee;
   final bool canFinish;
+
+  /// The table's own clock when it gave this answer, when it said.
+  final DateTime? serverTime;
 
   bool get hasSeen => tiplu != null;
 }

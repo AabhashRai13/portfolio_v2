@@ -96,7 +96,8 @@ HandView handView({
   bool canTakeDiscard = false,
   bool canSee = false,
   bool canFinish = false,
-}) => HandView.fromJson({
+  DateTime? serverTime,
+}) => HandView.fromJson(serverTime: serverTime, {
   'seat': seat,
   'handVersion': handVersion,
   'inRound': true,

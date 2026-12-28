@@ -109,18 +109,20 @@ void main() {
     expect(controller.hand!.handVersion, 2);
   });
 
-  /// Runs [check] on a controller that is at the table and keeps the test's
-  /// own time. The test binding counts a running clock as a leak, so the
-  /// controller is stopped before the test body ends.
+  /// Runs [check] on a controller that is at the table, on a device whose
+  /// clock is [deviceAhead] of the test's, which is the table's own time. The
+  /// test binding counts a running clock as a leak, so the controller is
+  /// stopped before the test body ends.
   Future<void> atTable(
     WidgetTester tester,
-    Future<void> Function(MarriageTableController controller) check,
-  ) async {
+    Future<void> Function(MarriageTableController controller) check, {
+    Duration deviceAhead = Duration.zero,
+  }) async {
     final controller = MarriageTableController(
       repository: table,
       guest: memoryGuest(name: 'Asha'),
       tableId: 'table1',
-      now: tester.binding.clock.now,
+      now: () => tester.binding.clock.now().add(deviceAhead),
     );
     await controller.enter();
     try {
@@ -153,6 +155,31 @@ void main() {
       expect(nudges(), hasLength(2));
     });
   });
+
+  for (final deviceAhead in const [
+    Duration(seconds: 90),
+    Duration(seconds: -90),
+  ]) {
+    testWidgets("the countdown keeps the table's time on a device whose "
+        'clock is ${deviceAhead.inSeconds}s off', (tester) async {
+      table.held = handView(serverTime: tester.binding.clock.now());
+      await atTable(deviceAhead: deviceAhead, tester, (controller) async {
+        final deadline = tester.binding.clock.now().add(
+          const Duration(seconds: 10),
+        );
+        table.views.add(tableView(turn: 1, deadline: deadline));
+        await tester.pump();
+        expect(controller.secondsLeft.value, 10);
+
+        await tester.pump(const Duration(seconds: 9));
+        expect(controller.secondsLeft.value, 1);
+        expect(nudges(), isEmpty);
+
+        await tester.pump(const Duration(seconds: 4));
+        expect(nudges(), hasLength(1));
+      });
+    });
+  }
 
   testWidgets('nobody is nudged over their own slow turn', (tester) async {
     await atTable(tester, (_) async {

@@ -45,17 +45,27 @@ export interface Request {
 
 export const fairRandom: Random = () => randomInt(RANDOM_STEPS) / RANDOM_STEPS;
 
+/// Every answer says what time the table makes it, for a browser to count a
+/// turn down by: its own clock may be minutes off.
 export async function serve(
   request: Request,
   store: TableStore,
   clock: Clock,
-): Promise<unknown> {
+): Promise<object> {
+  return { ...(await answerTo(request, store, clock)), now: clock.now };
+}
+
+async function answerTo(
+  request: Request,
+  store: TableStore,
+  clock: Clock,
+): Promise<object> {
   if (request.op === "create") return create(request, store);
   const id = text(request.tableId, "tableId");
   return store.update(id, (table) => answer(request, table, clock));
 }
 
-async function create(request: Request, store: TableStore): Promise<unknown> {
+async function create(request: Request, store: TableStore): Promise<object> {
   const table = openTable(
     newTableId(),
     text(request.name, "name"),

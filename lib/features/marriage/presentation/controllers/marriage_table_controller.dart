@@ -46,6 +46,10 @@ class MarriageTableController extends ChangeNotifier {
   DateTime? _lastNudge;
   bool _isDisposed = false;
 
+  /// How far the table's clock is ahead of this device's, as of the table's
+  /// last answer. The turn's deadline is in the table's time.
+  Duration _tableAhead = Duration.zero;
+
   String get guestName => _guest.name;
   bool get isSeated => hand != null;
   int? get seat => hand?.seat;
@@ -68,7 +72,7 @@ class MarriageTableController extends ChangeNotifier {
     _watching = _repository.watch(tableId).listen(_onTable, onError: _onLost);
     _clock = Timer.periodic(_tick, (_) => _onTick());
     try {
-      hand = await _repository.hand(tableId);
+      _hold(await _repository.hand(tableId));
     } on TableRefusal {
       hand = null;
     } on TableUnreachable {
@@ -131,7 +135,7 @@ class MarriageTableController extends ChangeNotifier {
     notice = null;
     _changed();
     try {
-      hand = await move();
+      _hold(await move());
       selected = null;
     } on TableRefusal catch (refusal) {
       notice = refusal.message;
@@ -140,6 +144,12 @@ class MarriageTableController extends ChangeNotifier {
     }
     isBusy = false;
     _changed();
+  }
+
+  void _hold(HandView? answer) {
+    hand = answer;
+    final tableTime = answer?.serverTime;
+    if (tableTime != null) _tableAhead = tableTime.difference(_now());
   }
 
   void _onTable(TableView view) {
@@ -173,7 +183,7 @@ class MarriageTableController extends ChangeNotifier {
       secondsLeft.value = 0;
       return;
     }
-    final left = view.deadline.difference(_now());
+    final left = view.deadline.difference(_now().add(_tableAhead));
     secondsLeft.value = left.isNegative
         ? 0
         : (left.inMilliseconds / Duration.millisecondsPerSecond).ceil();

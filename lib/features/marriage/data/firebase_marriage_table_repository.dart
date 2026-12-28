@@ -94,8 +94,14 @@ class FirebaseMarriageTableRepository implements MarriageTableRepository {
     Json more = const {},
   ]) async {
     final answer = await _ask(op, {'tableId': tableId, ...more});
-    return HandView.fromJson(_asJson(answer['hand']));
+    return HandView.fromJson(
+      _asJson(answer['hand']),
+      serverTime: _timeOrNull(answer['now']),
+    );
   }
+
+  static DateTime? _timeOrNull(Object? millis) =>
+      millis is int ? DateTime.fromMillisecondsSinceEpoch(millis) : null;
 
   Future<Json> _ask(String op, Json request) async {
     try {

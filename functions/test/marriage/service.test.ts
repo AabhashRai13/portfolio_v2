@@ -472,3 +472,19 @@ test("a round nobody finishes pays maal and nothing else", async () => {
   const maal = view.result!.maal;
   assert.deepEqual(view.result!.changes, [maal[0] - maal[1], maal[1] - maal[0]]);
 });
+
+test("every answer carries the table's own time", async () => {
+  const room = new Room();
+  const made = (await serve(
+    { op: "create", token: ASHA, name: "Asha", size: 2 },
+    room.store,
+    room.clock,
+  )) as { tableId: string; now: number };
+  room.id = made.tableId;
+  assert.equal(made.now, room.clock.now);
+  room.clock.now += 5_000;
+  for (const op of ["hand", "start", "nudge"]) {
+    const answer = (await room.ask(ASHA, op)) as { now: number };
+    assert.equal(answer.now, room.clock.now, op);
+  }
+});
