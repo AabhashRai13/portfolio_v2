@@ -23,4 +23,9 @@
   <FilesMatch "\.part\.js$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+  # The game's sheets, sounds and font keep their names from deploy to deploy,
+  # and the host would otherwise cache .png and .ttf for seven days.
+  <FilesMatch "(_(front|side|back)(_diag)?\.png|\.wav|^BunkPixel\.ttf)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>
