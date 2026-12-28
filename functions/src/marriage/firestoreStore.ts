@@ -1,5 +1,10 @@
 import { getApps, initializeApp } from "firebase-admin/app";
-import { FieldValue, Firestore, getFirestore } from "firebase-admin/firestore";
+import {
+  FieldValue,
+  Firestore,
+  Timestamp,
+  getFirestore,
+} from "firebase-admin/firestore";
 import { RuleError } from "./round";
 import { TableStore } from "./service";
 import { Table, publicView } from "./table";
@@ -7,6 +12,7 @@ import { Table, publicView } from "./table";
 const TABLES = "marriageTables";
 const PRIVATE = "private";
 const STATE = "state";
+const KEPT_AFTER_LAST_MOVE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /// The table document is what browsers may read. Everything hidden lives in
 /// the state document beneath it, which the security rules close to them.
@@ -57,9 +63,16 @@ function viewDocument(table: Table) {
     version: table.version,
     view: JSON.stringify(publicView(table)),
     updatedAt: FieldValue.serverTimestamp(),
+    expiresAt: expiry(),
   };
 }
 
 function stateDocument(table: Table) {
-  return { json: JSON.stringify(table) };
+  return { json: JSON.stringify(table), expiresAt: expiry() };
+}
+
+// Nothing deletes on this date by itself: it is there for a Firestore TTL
+// policy on `expiresAt` to clear tables nobody came back to.
+function expiry(): Timestamp {
+  return Timestamp.fromMillis(Date.now() + KEPT_AFTER_LAST_MOVE_MS);
 }

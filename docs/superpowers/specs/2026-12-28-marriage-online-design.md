@@ -76,8 +76,8 @@ join from a shared link.
 - Firestore: `marriageTables/{id}` is the public view. Anyone holding the id
   may read it; nobody may list or write. `marriageTables/{id}/private/state`
   holds the stock, the tiplu and every hand, readable only by the server.
-- Guests: the browser keeps a random secret per table. The server stores its
-  hash against the seat. No sign-in product is added. A player's hand comes
+- Guests: the browser keeps one random secret. The server stores its hash
+  against the seat. No sign-in product is added. A player's hand comes
   back from the callable: from their own actions, and from a fetch when the
   public view says their hand changed.
 - The server arranges each hand into sets and tells the player whether they
@@ -92,11 +92,44 @@ join from a shared link.
 ## Testing
 
 - Rules: unit tests plus whole rounds played by bots, checking that no card is
-  ever lost or duplicated and that scores sum to zero.
-- End to end: the Firebase emulators with two browser tabs at one table.
+  ever lost or duplicated and that scores sum to zero. `npm test` in
+  `functions/`.
+- Client: the table controller, the table page at desktop and phone sizes, and
+  the routes. `flutter test test/features/marriage test/app/router`.
+- End to end: the Firebase emulators, a browser at the table, and a second
+  guest joining and playing through the function.
+
+## Running it locally
+
+The emulators need Java; Android Studio's bundled runtime does.
+
+```bash
+cd functions && npm ci && npm run build
+```
+
+```bash
+JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" npx firebase-tools emulators:start --only functions,firestore --project aabhash-portfolio-blog
+```
+
+```bash
+flutter run -d chrome --dart-define=FIREBASE_EMULATORS=true
+```
+
+The function skips App Check under the emulator and enforces it when
+deployed, like the newsletter function.
+
+## Going live
+
+```bash
+firebase deploy --only functions:marriage,firestore:rules
+```
+
+Then merge to `main`; CI publishes the site. Optional: a Firestore TTL policy
+on the `expiresAt` field of the `marriageTables` and `private` collection
+groups clears tables a week after their last move.
 
 ## Needs Aabhash
 
-- Sign in to Firebase and approve deploying the function and rules.
+- Sign in to Firebase and run the deploy above.
 - Merge the pull request.
-- His wife's verdict on the rules.
+- His wife's verdict on the rules, and on how strong the bots are.

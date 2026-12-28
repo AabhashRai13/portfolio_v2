@@ -55,6 +55,10 @@ class PlayView extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       _status(),
+      Text(
+        'Your score ${signed(table.seats[hand.seat].score)}',
+        style: const TextStyle(fontSize: 13, color: MarriageColors.onFeltMuted),
+      ),
       const SizedBox(height: 12),
       if (table.seats[hand.seat].laid.isNotEmpty) ...[
         _LaidSets(
