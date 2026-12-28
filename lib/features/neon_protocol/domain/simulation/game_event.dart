@@ -8,6 +8,11 @@ enum GameEventType {
   ballBounced,
   ballHit,
   ballTaken,
+  marblesSpilt,
+  fellOver,
+  dusterThrown,
+  dusterBurst,
+  shoved,
   itemTaken,
   exitOpened,
   doorOpened,
@@ -36,11 +41,14 @@ enum GameEventType {
 }
 
 class GameEvent {
-  const GameEvent(this.type, this.position, {this.hunter});
+  const GameEvent(this.type, this.position, {this.hunter, this.weight = 1});
 
   final GameEventType type;
   final Vector2 position;
 
   /// Whoever it is about, where that is one of the hunters.
   final HunterProfile? hunter;
+
+  /// How hard it lands beside others of its kind, up to 1.
+  final double weight;
 }

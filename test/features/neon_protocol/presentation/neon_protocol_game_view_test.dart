@@ -237,7 +237,6 @@ void main() {
 
       await play(tester);
       expect(sounds.loads, unorderedEquals(GameSound.values));
-      expect(sounds.loopVolume, 0.5);
     });
 
     testWidgets('loads when a key starts play', (tester) async {
@@ -248,31 +247,24 @@ void main() {
       expect(sounds.loads, isNotEmpty);
     });
 
-    testWidgets('the ambience stops with the game', (tester) async {
+    testWidgets('follows the volume setting, with nothing playing behind '
+        'the game', (tester) async {
       await open(tester);
       await play(tester);
-      expect(sounds.loopVolume, 0.7);
+      final audio = tester
+          .widget<GameWidget<NeonProtocolGame>>(
+            find.byType(GameWidget<NeonProtocolGame>),
+          )
+          .game!
+          .audio;
+      expect(audio.volume, 0.7);
+      expect(sounds.played, isEmpty);
 
-      controller.pause();
-      expect(sounds.loopVolume, isNull);
       controller
+        ..pause()
         ..open(GameScreen.settings)
         ..updateSettings(const GameSettings(volume: 0.2));
-      expect(sounds.loopVolume, isNull);
-      controller
-        ..back()
-        ..resume();
-      expect(sounds.loopVolume, 0.2);
-
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      expect(sounds.loopVolume, isNull, reason: 'the tab is hidden');
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      controller.resume();
-      expect(sounds.loopVolume, 0.2);
-
-      loseLevel(controller);
-      expect(sounds.loopVolume, isNull);
-      await tester.pump(const Duration(seconds: 1));
+      expect(audio.volume, 0.2);
     });
 
     testWidgets('its player goes with the view', (tester) async {
@@ -280,7 +272,6 @@ void main() {
       await play(tester);
       await tester.pumpWidget(const SizedBox());
       expect(sounds.disposals, 1);
-      expect(sounds.loopVolume, isNull);
     });
   });
 }

@@ -18,7 +18,8 @@ class Daylight {
     LevelGrid grid,
     LevelTheme theme, {
     List<CeilingLamp> lamps = const [],
-  }) : _width = grid.width,
+  }) : _grid = grid,
+       _width = grid.width,
        _height = grid.height,
        _lamps = lamps,
        sunlight = _sunlightOf(theme),
@@ -33,9 +34,16 @@ class Daylight {
   /// How far a shadow reaches for each unit of height.
   static const double shadowPerHeight = 2.3;
 
+  static const LightColor fullLight = (red: 1, green: 1, blue: 1);
   static const LightColor shade = (red: 0.47, green: 0.53, blue: 0.64);
   static const LightColor skylight = (red: 0.86, green: 0.84, blue: 0.75);
   static const LightColor lamplight = (red: 0.36, green: 0.35, blue: 0.27);
+
+  /// What the sun's light is multiplied by in the shadow of a wall.
+  static const LightColor castShadow = (red: 0.6, green: 0.66, blue: 0.82);
+
+  /// How tall whatever stands is taken to be, where a wall is 1.
+  static const double _standingHeight = 0.6;
 
   static const double _dimmest = 0.54;
   static const double _lostPerCell = 0.27;
@@ -44,6 +52,7 @@ class Daylight {
   static const double _lampBrightness = 0.3;
 
   final LightColor sunlight;
+  final LevelGrid _grid;
   final int _width;
   final int _height;
   final List<CeilingLamp> _lamps;
@@ -88,6 +97,11 @@ class Daylight {
     return light;
   }
 
+  static bool castsShadow(TileType tile) => switch (tile) {
+    TileType.fence || TileType.climbingFrame => false,
+    _ => tile.isWall,
+  };
+
   static bool _isOpenAir(LevelGrid grid, int x, int y) =>
       !grid.isRoofed(x, y) && !grid.tileAt(x, y).isWall;
 
@@ -123,6 +137,47 @@ class Daylight {
     required double alpha,
     double brightness = 1,
   }) => _colorAt(x, y, alpha, brightness, lampGlowAt(x, y));
+
+  /// The light on what stands here: the colour that the walls have, cooled
+  /// by any shadow that falls across it, and a little brighter than they are
+  /// so that nobody has to be guessed at in the dark.
+  LightColor lightOnWhatStandsAt(double x, double y) {
+    final lampGlow = lampGlowAt(x, y);
+    final inShadow = _shareInShadowAt(x, y);
+    final red =
+        (_ambientAt(x, y, 0) + lampGlow * lamplight.red) *
+        _mix(1, castShadow.red, inShadow);
+    final green =
+        (_ambientAt(x, y, 1) + lampGlow * lamplight.green) *
+        _mix(1, castShadow.green, inShadow);
+    final blue =
+        (_ambientAt(x, y, 2) + lampGlow * lamplight.blue) *
+        _mix(1, castShadow.blue, inShadow);
+    final brightest = math.max(red, math.max(green, blue));
+    final lift = math.min(1, math.sqrt(brightest)) / brightest;
+    return (
+      red: math.min(1, red * lift),
+      green: math.min(1, green * lift),
+      blue: math.min(1, blue * lift),
+    );
+  }
+
+  /// How much of what stands in the open here is in the shadow of a wall,
+  /// from the ground up.
+  double _shareInShadowAt(double x, double y) {
+    if (_grid.isRoofed(x.floor(), y.floor())) return 0;
+    const step = 0.05;
+    for (var toSun = step; toSun < shadowPerHeight; toSun += step) {
+      final tile = _grid.tileAt(
+        (x - sunTravelX * toSun).floor(),
+        (y - sunTravelY * toSun).floor(),
+      );
+      if (!castsShadow(tile)) continue;
+      final shadowTop = 1 - toSun / shadowPerHeight;
+      return math.min(1, shadowTop / _standingHeight);
+    }
+    return 0;
+  }
 
   /// The light without the lamps, for what shows them in its own picture.
   int ambientAt(

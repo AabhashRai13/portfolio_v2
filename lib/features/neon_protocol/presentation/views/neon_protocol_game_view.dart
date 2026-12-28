@@ -160,9 +160,7 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
 
   void _updateAudio() {
     final isPlaying = _controller.screen == GameScreen.playing;
-    _audio
-      ..volume = _controller.settings.volume
-      ..setPaused(paused: !isPlaying);
+    _audio.volume = _controller.settings.volume;
     if (isPlaying) _audio.unlock();
   }
 

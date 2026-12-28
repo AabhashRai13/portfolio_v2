@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
@@ -8,6 +9,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
@@ -140,6 +142,55 @@ void main() {
         ..step(_step, PlayerIntent());
       expect(far.hunters.single.seesPlayer, isFalse);
     });
+
+    test('is pulled out by one who is not yet right beside it', () {
+      final world = lyingBefore(state: HunterState.chasing, at: 5.7)
+        ..step(_step, PlayerIntent());
+      expect(world.player.health, lessThan(Player.fullHealth));
+    });
+  });
+
+  group('the far corner is no safe spot from', () {
+    const roomWithADesk = [
+      '#########',
+      '#P......#',
+      '#...t...#',
+      '#.......#',
+      '#########',
+    ];
+    const roomsWithAHatch = [
+      '#########',
+      '#P..#...#',
+      '#...h...#',
+      '#...#...#',
+      '#########',
+    ];
+    for (final (what, rows, corner) in [
+      ('under a desk', roomWithADesk, Vector2(4.95, 2.9)),
+      ('in a hatch', roomsWithAHatch, Vector2(4.95, 2.75)),
+    ]) {
+      for (final profile in HunterProfile.values) {
+        test('${profile.fullName}, $what', () {
+          final world = _worldOf(rows);
+          world.player.position = corner;
+          world.step(_step, PlayerIntent()..crawl = true);
+          expect(world.player.isTuckedUnder, isTrue);
+          world.hunters.add(
+            Hunter(
+                profile: profile,
+                position: Vector2(2.5, 2.5),
+                grid: world.grid,
+              )
+              ..suspicion = 1
+              ..route.rebuild(4, 2)
+              ..enter(HunterState.chasing),
+          );
+          _run(world, PlayerIntent(), 5);
+          final isPulledOut = world.player.health < Player.fullHealth;
+          expect(isPulledOut || world.status == WorldStatus.caught, isTrue);
+        });
+      }
+    }
   });
 
   test('a ball that is thrown over a desk clears it', () {

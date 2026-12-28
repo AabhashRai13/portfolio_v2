@@ -666,6 +666,111 @@ void main() {
       }
     });
 
+    testWidgets('shows marbles and dusters once he has some', (tester) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      for (final (marbles, dusters, shown) in const [
+        (0, 0, <String>[]),
+        (1, 0, ['1 bag of marbles']),
+        (2, 1, ['2 bags of marbles', '1 duster']),
+        (0, 2, ['2 dusters']),
+      ]) {
+        hud.value = HudState(
+          objective: 'Reach the back door',
+          noise: Noise.still,
+          isHiding: false,
+          balls: 0,
+          marbles: marbles,
+          dusters: dusters,
+          interaction: null,
+        );
+        await tester.pump();
+        expect(
+          find.bySemanticsLabel(RegExp('marbles|duster')),
+          findsNWidgets(shown.length),
+        );
+        for (final label in shown) {
+          expect(find.bySemanticsLabel(label), findsOneWidget);
+        }
+      }
+    });
+
+    testWidgets('keeps all of the status in a narrow window when his pockets '
+        'are full', (tester) async {
+      const window = Size(375, 400);
+      setViewSize(tester, window);
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      hud.value = const HudState(
+        objective: 'Reach the back door',
+        noise: Noise.walking,
+        isHiding: false,
+        balls: Player.mostBalls,
+        marbles: Player.mostMarbles,
+        dusters: Player.mostDusters,
+        detentions: 1,
+        items: [
+          (item: PickupType.radio, isHeld: true),
+          (item: PickupType.keys, isHeld: false),
+          (item: PickupType.phone, isHeld: false),
+        ],
+        interaction: null,
+      );
+      await tester.pump();
+      final status = tester.getRect(find.byKey(GameHud.statusKey));
+      final health = tester.getRect(find.bySemanticsLabel(RegExp('^Health')));
+      expect(status.right, lessThan(window.width));
+      expect(health.right, lessThan(window.width));
+    });
+
+    testWidgets('offers a shove before anything else', (tester) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      for (final isWorthShoving in [true, false]) {
+        hud.value = HudState(
+          objective: 'Reach the back door',
+          noise: Noise.still,
+          isHiding: false,
+          isWorthShoving: isWorthShoving,
+          balls: 0,
+          interaction: Interaction.openDoor,
+        );
+        await tester.pump();
+        final (shove, door) = isWorthShoving
+            ? (findsOneWidget, findsNothing)
+            : (findsNothing, findsOneWidget);
+        expect(find.text('Shove him off'), shove);
+        expect(find.text('Open door'), door);
+      }
+    });
+
     testWidgets('rebuilds only what has changed', (tester) async {
       await show(tester);
       await choose(tester, 'Play');
@@ -796,6 +901,10 @@ void main() {
           'Open doors and hide': isTouched ? 'Use' : 'E',
           'Set off alarms and extinguishers': isTouched ? 'Use' : 'E',
           'Drink, and read the duty rota': isTouched ? 'Use' : 'E',
+          'Spill marbles, throw a chalk duster': isTouched
+              ? 'Marbles\nDuster'
+              : 'R\nG',
+          'Shove off whoever is upon you': isTouched ? 'Shove' : 'F',
         }.entries) {
           expect(
             tester.getSemantics(find.text(action)),

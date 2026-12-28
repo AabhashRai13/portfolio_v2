@@ -11,6 +11,7 @@ void main() {
     int chases = 0,
     int detentions = 0,
     int teachersHit = 0,
+    int teachersShoved = 0,
     int alarmsSounded = 0,
   }) => ReportCard.of(
     seconds: seconds,
@@ -20,6 +21,7 @@ void main() {
     chases: chases,
     detentions: detentions,
     teachersHit: teachersHit,
+    teachersShoved: teachersShoved,
     alarmsSounded: alarmsSounded,
   );
 
@@ -122,6 +124,21 @@ void main() {
 
   test('the worst in every subject is a D', () {
     expect(cardFor(par * 3, blowsTaken: 5, chases: 4).grade, Grade.d);
+  });
+
+  test('a shoved teacher is trouble, and has a comment of his own', () {
+    const onShovingATeacher =
+        'Rice is reminded that members of staff are not to be pushed over.';
+    expect(cardFor(par, teachersShoved: 1).conduct, Grade.a);
+    expect(cardFor(par, teachersShoved: 1).comment, onShovingATeacher);
+    expect(
+      cardFor(par, teachersShoved: 1, alarmsSounded: 1).comment,
+      onShovingATeacher,
+    );
+    expect(
+      cardFor(par, teachersShoved: 1, teachersHit: 1).comment,
+      isNot(onShovingATeacher),
+    );
   });
 
   test('the comment is the first that fits', () {

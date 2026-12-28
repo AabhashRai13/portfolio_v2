@@ -91,8 +91,9 @@ class SpriteRenderer {
       final risesOverWalls = sprite.isProp;
       if (_runs.count == 0 && !risesOverWalls) continue;
       if (sprite.hasBody) {
-        _addRuns(_bodies, sprite, _runs, columnWidth, sprite.bodyTint(fog));
-        if (risesOverWalls) {
+        void addBody(int color) {
+          _addRuns(_bodies, sprite, _runs, columnWidth, color);
+          if (!risesOverWalls) return;
           _addTopsOverWalls(
             _bodies,
             sprite,
@@ -102,10 +103,18 @@ class SpriteRenderer {
             first: first,
             last: last,
             columnWidth: columnWidth,
-            color: sprite.bodyTint(fog),
+            color: color,
           );
         }
-        _bodies.draw(canvas, _artOf(sprite), colorBlend: BlendMode.dstATop);
+
+        final art = _artOf(sprite);
+        addBody(sprite.bodyLight);
+        _bodies.draw(canvas, art);
+        final haze = sprite.bodyHaze(fog);
+        if (_shows(haze)) {
+          addBody(haze);
+          _bodies.draw(canvas, art, colorBlend: BlendMode.dstIn);
+        }
       }
       if (sprite.glow > 0) {
         _addRuns(_glows, sprite, _runs, columnWidth, sprite.glowTint(fog));
@@ -122,6 +131,8 @@ class SpriteRenderer {
         ? _art.props(isShrunk: isShrunk)
         : _art.sprites(isShrunk: isShrunk);
   }
+
+  static bool _shows(int color) => color >> 24 != 0;
 
   static bool _isShrunk(Billboard sprite) =>
       sprite.height < sprite.frame.height;

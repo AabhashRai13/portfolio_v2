@@ -382,6 +382,17 @@ void main() {
         );
       });
 
+      test('has marbles and dusters lying about for a chase', () {
+        final world = GameWorld(level);
+        for (final type in [PickupType.marbles, PickupType.duster]) {
+          expect(
+            world.pickups.where((pickup) => pickup.type == type),
+            hasLength(greaterThanOrEqualTo(3)),
+            reason: type.name,
+          );
+        }
+      });
+
       test('is closed by walls and the way out', () {
         final grid = LevelGrid.parse(level.rows);
         for (final (x, y) in _cellsOf(grid)) {

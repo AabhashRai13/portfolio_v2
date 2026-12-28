@@ -12,6 +12,15 @@ final LevelGrid _porch = LevelGrid.parse(const [
   '#P..D,,,#',
   '#########',
 ]);
+final LevelGrid _yardWithAPillar = LevelGrid.parse(const [
+  '########',
+  '#......#',
+  '#......#',
+  '#.#....#',
+  '#......#',
+  '#P.....#',
+  '########',
+]);
 
 void main() {
   test('a room grows darker away from its window', () {
@@ -82,5 +91,63 @@ void main() {
         0xFF;
     expect(redOn(-1, 0), greaterThan(redOn(1, 0)));
     expect(redOn(0, 1), greaterThan(redOn(0, -1)));
+  });
+
+  group('what stands somewhere', () {
+    test('takes the colour of the sun in the open', () {
+      final daylight = Daylight.of(_yardWithAPillar, LevelTheme.frontYard);
+      final light = daylight.lightOnWhatStandsAt(5.5, 1.5);
+      expect(light.red, greaterThan(light.blue));
+    });
+
+    test('is lit cooler in the shadow that a wall throws', () {
+      final daylight = Daylight.of(_yardWithAPillar, LevelTheme.frontYard);
+      final inTheSun = daylight.lightOnWhatStandsAt(5.5, 1.5);
+      final inShadow = daylight.lightOnWhatStandsAt(3.5, 2.5);
+      expect(inShadow.red, lessThan(inTheSun.red));
+      expect(inShadow.blue / inShadow.red, greaterThan(1));
+    });
+
+    test('leaves a shadow little by little', () {
+      final daylight = Daylight.of(_yardWithAPillar, LevelTheme.frontYard);
+      final reds = [
+        for (var along = 0.0; along <= 2.4; along += 0.2)
+          daylight
+              .lightOnWhatStandsAt(
+                3.01 + along * Daylight.sunTravelX,
+                3 + along * Daylight.sunTravelY,
+              )
+              .red,
+      ];
+      for (var step = 1; step < reds.length; step++) {
+        expect(reds[step], greaterThanOrEqualTo(reds[step - 1]));
+        expect(reds[step] - reds[step - 1], lessThan(0.2));
+      }
+      expect(reds.last, greaterThan(reds.first));
+    });
+
+    test('is lit cool in a dim room, but brighter than the walls there', () {
+      final daylight = Daylight.of(_porch, LevelTheme.playground);
+      final light = daylight.lightOnWhatStandsAt(7.5, 1.5);
+      final onWalls = daylight.colorAt(7.5, 1.5, alpha: 1);
+      expect(light.blue, greaterThan(light.red));
+      expect(light.red * 255, greaterThan(onWalls >> 16 & 0xFF));
+      expect(light.blue * 255, greaterThan(onWalls & 0xFF));
+    });
+
+    test('is lit warmer under a lamp', () {
+      final lit = Daylight.of(
+        _twoRooms,
+        LevelTheme.corridors,
+        lamps: const [CeilingLamp(6.5, 1.5)],
+      );
+      final unlit = Daylight.of(_twoRooms, LevelTheme.corridors);
+      final underLamp = lit.lightOnWhatStandsAt(6.5, 1.5);
+      final inTheDark = unlit.lightOnWhatStandsAt(6.5, 1.5);
+      expect(
+        underLamp.red / underLamp.blue,
+        greaterThan(inTheDark.red / inTheDark.blue),
+      );
+    });
   });
 }

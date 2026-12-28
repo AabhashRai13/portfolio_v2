@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/collision.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
@@ -34,14 +35,23 @@ class Player {
   static const double radius = 0.2;
   static const double maxPitch = 0.6;
   static const int mostBalls = 3;
+
+  /// Bags of them.
+  static const int mostMarbles = 2;
+  static const int mostDusters = 2;
   static const double fullHealth = 100;
 
   /// Cells walked per step.
   static const double stride = 0.6;
+
+  /// Cells between the steps that are heard: one foot's, since both make a
+  /// patter at a run.
+  static const double heardStride = stride * 2;
   static const double _widestLookFromHiding = 0.6;
   static const double _bodyTurnPerSecond = 14;
   static const double _secondsToGetDown = 0.2;
   static const double secondsOfBreath = 5;
+  static const double secondsBetweenShoves = 3;
   static const double _secondsToGetItBack = 4;
 
   /// How much of it he needs back once he has run out.
@@ -59,9 +69,12 @@ class Player {
   double pitch = 0;
   double bobPhase = 0;
   int balls = 0;
+  int marbles = 0;
+  int dusters = 0;
 
   /// Long enough ago at first that no throw shows.
   double secondsSinceThrow = double.infinity;
+  double secondsSinceShove = double.infinity;
 
   /// What the rivals' blows take away, down to nothing.
   double health = fullHealth;
@@ -103,6 +116,13 @@ class Player {
 
   bool get isLeaning => leaningFrom != null;
 
+  /// On his feet or bent double, with his breath back from the last one.
+  bool get canShove =>
+      secondsSinceShove >= secondsBetweenShoves &&
+      !isHiding &&
+      !isTuckedUnder &&
+      !isCrawling;
+
   /// Where his head is, while he has it round a corner.
   Vector2? get headRoundCorner =>
       headOut > 0.5 ? position + headReach * headOut : null;
@@ -127,6 +147,7 @@ class Player {
     bool mustCrouch = false,
   }) {
     secondsSinceThrow += dt;
+    secondsSinceShove += dt;
     secondsSinceHurt += dt;
     pitch = (pitch + intent.lift).clamp(-maxPitch, maxPitch);
     _turn(intent.turn);
@@ -205,9 +226,33 @@ class Player {
 
   void recover() => health = fullHealth;
 
-  /// A throw goes the way he looks, so his body has to turn there.
+  bool hasRoomFor(PickupType thing) => switch (thing) {
+    PickupType.ball => balls < mostBalls,
+    PickupType.marbles => marbles < mostMarbles,
+    PickupType.duster => dusters < mostDusters,
+    _ => true,
+  };
+
+  void pocket(PickupType thing) {
+    if (thing == PickupType.ball) balls++;
+    if (thing == PickupType.marbles) marbles++;
+    if (thing == PickupType.duster) dusters++;
+  }
+
+  void shove() => secondsSinceShove = 0;
+
   void throwBall() {
     balls -= 1;
+    _throw();
+  }
+
+  void throwDuster() {
+    dusters -= 1;
+    _throw();
+  }
+
+  /// A throw goes the way he looks, so his body has to turn there.
+  void _throw() {
     heading = angle;
     secondsSinceThrow = 0;
   }

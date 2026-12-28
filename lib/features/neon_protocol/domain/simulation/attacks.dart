@@ -73,7 +73,7 @@ class Attacks {
       final hasStruck = _goOnWith(weapon, hunter, player, dt);
       if (!hasStruck) continue;
       onStrike(hunter);
-      if (weapon.shoots) {
+      if (weapon.shoots && !_isPointBlank(hunter, player)) {
         _shoot(weapon, hunter, player);
       } else if (_hasInReach(hunter, player, weapon.reach + _followThrough)) {
         onBlow((by: hunter.profile, damage: weapon.damage));
@@ -82,9 +82,9 @@ class Attacks {
     _flyStones(player, dt, onBlow);
   }
 
-  /// Whether his blow falls on this step. A stun breaks one off.
+  /// Whether his blow falls on this step. A stun or a shove breaks one off.
   bool _goOnWith(Weapon weapon, Hunter hunter, Player player, double dt) {
-    if (hunter.isStunned) {
+    if (hunter.isHelpless) {
       hunter.windUp = null;
       return false;
     }
@@ -113,8 +113,11 @@ class Attacks {
       hunter.position.distanceTo(player.position) <= reach &&
       hasLineOfSight(_grid, hunter.position, player.position);
 
+  /// Too near for a stone to fly.
+  static bool _isPointBlank(Hunter hunter, Player player) =>
+      hunter.position.distanceTo(player.position) < Stone._reach;
+
   void _shoot(Weapon weapon, Hunter hunter, Player player) {
-    if (hunter.position.distanceToSquared(player.position) == 0) return;
     stones.add(
       Stone(
         position: hunter.position.clone(),

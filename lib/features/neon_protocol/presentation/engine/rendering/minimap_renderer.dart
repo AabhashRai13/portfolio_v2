@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
@@ -179,7 +178,7 @@ class MinimapRenderer {
 
   void _drawItems(Canvas canvas, GameWorld world) {
     for (final pickup in world.pickups) {
-      if (pickup.collected || pickup.type == PickupType.ball) continue;
+      if (pickup.collected || pickup.type.isForThePocket) continue;
       final (x, y) = (pickup.position.x, pickup.position.y);
       if (!isExplored(x.floor(), y.floor())) continue;
       canvas.drawCircle(Offset(x, y), 0.55, _paint..color = GamePalette.pencil);

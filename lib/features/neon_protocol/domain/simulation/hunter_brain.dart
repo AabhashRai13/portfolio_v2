@@ -29,6 +29,10 @@ class HunterBrain {
   static const double _longestRest = 3;
   static const double _lookAroundSeconds = 4;
   static const double stunSeconds = 4;
+  static const double reelSeconds = 1.5;
+
+  /// How far from the player a shove leaves him, where there is room.
+  static const double _shovedOutTo = 1.6;
   static const double _arrivalDistance = 0.3;
 
   /// From the middle of a desk to somebody who stands right beside it.
@@ -63,6 +67,7 @@ class HunterBrain {
   }) {
     hunter.stateTime += dt;
     if (hunter.isStunned) return _comeRound(hunter);
+    if (hunter.isReeling) return _findHisFeet(hunter, dt);
     _look(hunter, player, dt);
     if (_touches(hunter, player)) setOn(hunter, player);
     if (!hunter.seesPlayer) _listen(hunter, noises);
@@ -77,7 +82,7 @@ class HunterBrain {
 
   /// Being sure of the player is not enough: he has to get hold of him.
   bool catches(Hunter hunter, Player player) {
-    if (hunter.isStunned) return false;
+    if (hunter.isHelpless) return false;
     if (player.hidingEntrance case final entrance?) {
       return hunter.sawPlayerHide &&
           (_hasReached(hunter, entrance) || _isListeningAt(hunter, player));
@@ -85,10 +90,16 @@ class HunterBrain {
     if (player.isTuckedUnder) {
       return hunter.isChasing &&
           hunter.seesPlayer &&
-          hunter.position.distanceTo(player.position) < _reachUnderFurniture;
+          _reachesUnderTo(hunter, player);
     }
     return _touches(hunter, player);
   }
+
+  /// The far corner of a desk is further off than his arm is long, but he
+  /// gets no nearer to it than right beside the desk.
+  bool _reachesUnderTo(Hunter hunter, Player player) =>
+      hunter.position.distanceTo(player.position) < _reachUnderFurniture ||
+      _hasReached(hunter, player.position);
 
   static bool _isListeningAt(Hunter hunter, Player player) =>
       hunter.state == HunterState.listening &&
@@ -118,7 +129,8 @@ class HunterBrain {
       ..hasCalledTheOthers = false
       ..hasMadeOutPlayer = false
       ..isOffRound = true
-      ..windUp = null;
+      ..windUp = null
+      ..reelingLeft = 0;
     if (!hunter.isStunned) _rest(hunter);
   }
 
@@ -128,7 +140,25 @@ class HunterBrain {
     ..seesPlayer = false
     ..sawPlayerHide = false
     ..hasMadeOutPlayer = false
+    ..reelingLeft = 0
     ..enter(HunterState.stunned);
+
+  /// Sends him staggering back from the player, and leaves him in no doubt
+  /// of who did it.
+  void shoveBack(Hunter hunter, Player player) {
+    setOn(hunter, player);
+    final away = hunter.position - player.position;
+    final direction = away.length2 == 0
+        ? Vector2(math.cos(player.angle), math.sin(player.angle))
+        : away.normalized();
+    _move(hunter, direction * math.max(0, _shovedOutTo - away.length));
+    hunter
+      ..windUp = null
+      ..reelingLeft = reelSeconds;
+  }
+
+  void _findHisFeet(Hunter hunter, double dt) =>
+      hunter.reelingLeft = math.max(0, hunter.reelingLeft - dt);
 
   void _comeRound(Hunter hunter) {
     if (hunter.stateTime < stunSeconds) return;
@@ -420,16 +450,20 @@ class HunterBrain {
       hunter.position.y.floor(),
     );
     if (hunter.route.endsAtAnObstacle && cellsLeft == 1) {
-      return hunter.route.goal.distanceTo(hunter.position) < _besideFurniture;
+      return _hasReached(hunter, hunter.route.goal);
     }
     return cellsLeft < 0 ||
         cellsLeft == 0 && _hasReached(hunter, hunter.position);
   }
 
-  /// Whether he stands in the middle of the cell that [place] is in.
+  /// Whether he stands in the middle of the cell that [place] is in, or right
+  /// beside it where he cannot get in.
   bool _hasReached(Hunter hunter, Vector2 place) {
-    final centre = Vector2(place.x.floor() + 0.5, place.y.floor() + 0.5);
-    return hunter.position.distanceTo(centre) < _arrivalDistance;
+    final cell = (x: place.x.floor(), y: place.y.floor());
+    final nearEnough = _grid.blocks(cell.x, cell.y)
+        ? _besideFurniture
+        : _arrivalDistance;
+    return hunter.position.distanceTo(_centreOf(cell)) < nearEnough;
   }
 
   void _keepClearOf(List<Hunter> others, Hunter hunter) {

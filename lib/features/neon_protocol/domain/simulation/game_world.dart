@@ -26,7 +26,9 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_int
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/rice_remarks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/shoulder_eye.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/spilt_marbles.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_duster.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/wall_lean.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -87,6 +89,7 @@ class GameWorld {
       ..blowsTaken = caught.blowsTaken
       ..chases = caught.chases
       ..teachersHit = caught.teachersHit
+      ..teachersShoved = caught.teachersShoved
       ..alarmsSounded = caught.alarmsSounded;
   }
 
@@ -98,6 +101,8 @@ class GameWorld {
   static const double _reachOntoFurniture = 0.9;
   static const double _doorLoudness = 4;
   static const double _ballLoudness = 8;
+  static const double _marblesLoudness = 3;
+  static const double _fallLoudness = 8;
   static const double _callLoudness = 16;
   static const double _hearingRange = 7;
   static const int _mostHuntersHeard = 3;
@@ -115,8 +120,10 @@ class GameWorld {
 
   /// Heard all over the school.
   static const double _alarmLoudness = 60;
-  static const double _secondsBetweenRings = 1.6;
-  static const double _extinguisherLoudness = 5;
+  static const double _secondsBetweenRings = 3;
+  static const double _weightOfAStepAtAWalk = 0.55;
+  static const double _powderLoudness = 5;
+  static const double _armsLength = 1.2;
 
   /// How many times a teacher marches the player off before he has had
   /// enough, and what each one costs on the clock.
@@ -134,6 +141,8 @@ class GameWorld {
   late final List<Pickup> pickups;
   late final List<Errand> remainingErrands;
   final List<ThrownBall> balls = [];
+  final List<ThrownDuster> dusters = [];
+  final List<SpiltMarbles> marbles = [];
 
   /// Where the player is watched from while he is not hiding.
   final ShoulderEye eye = ShoulderEye();
@@ -147,6 +156,7 @@ class GameWorld {
   int blowsTaken = 0;
   int chases = 0;
   int teachersHit = 0;
+  int teachersShoved = 0;
   int alarmsSounded = 0;
   WorldStatus status = WorldStatus.running;
 
@@ -182,7 +192,7 @@ class GameWorld {
   double _nextRing = 0;
   final List<Noise> _noises = [];
 
-  /// Made while the hunters were listening, so heard on the next step.
+  /// Made after the hunters had listened, so heard on the next step.
   final List<Noise> _calls = [];
   List<GameEvent> _events = [];
   Message? _lastMessage;
@@ -225,6 +235,14 @@ class GameWorld {
   bool get isWorthLeaning =>
       !player.isLeaning && _lean.isInReachOf(player) && hunters.any(isAwareOf);
 
+  /// Whether he is ready to push somebody off, and somebody is near enough.
+  bool get isWorthShoving => player.canShove && hunters.any(_isAtArmsLength);
+
+  bool _isAtArmsLength(Hunter hunter) =>
+      !hunter.isHelpless &&
+      _distanceTo(hunter) <= _armsLength &&
+      hasLineOfSight(grid, player.position, hunter.position);
+
   /// Whether somebody stands at a hiding place with an ear to it while the
   /// player is in one.
   bool get isListenedFor =>
@@ -243,6 +261,7 @@ class GameWorld {
     chases: chases,
     detentions: detentionsInAll,
     teachersHit: teachersHit,
+    teachersShoved: teachersShoved,
     alarmsSounded: alarmsSounded,
   );
 
@@ -282,11 +301,16 @@ class GameWorld {
     _movePlayer(intent, time);
     eye.follow(player, grid, time);
     if (intent.throwBall) _throwBall();
+    if (intent.spillMarbles) _spillMarbles();
+    if (intent.throwDuster) _throwDuster();
+    if (intent.shove) _shove();
     if (intent.interact) _interact();
     _ringAlarm();
     _updateBalls(time);
+    _updateDusters(time);
     _updateDoors(time);
     _updateHunters(time);
+    _bringDownWhoeverIsOnTheMarbles();
     _updateAttacks(time);
     _collectPickups();
     _endIfDecided();
@@ -306,7 +330,7 @@ class GameWorld {
   }
 
   void _movePlayer(PlayerIntent intent, double dt) {
-    final steps = player.bobPhase ~/ Player.stride;
+    final steps = player.bobPhase ~/ Player.heardStride;
     if (intent.lean) _lean.toggle(player);
     player.move(
       intent,
@@ -315,9 +339,13 @@ class GameWorld {
       guidedAlong: player.isLeaning ? _lean.guide(player, intent, dt) : null,
       mustCrouch: _lean.isBehindLowThing(player),
     );
-    final hasStepped = player.bobPhase ~/ Player.stride > steps;
+    final hasStepped = player.bobPhase ~/ Player.heardStride > steps;
     if (hasStepped && player.loudness > 0) {
-      _emit(GameEventType.ownFootstep, player.position);
+      _emit(
+        GameEventType.ownFootstep,
+        player.position,
+        weight: player.isRunning ? 1 : _weightOfAStepAtAWalk,
+      );
     }
     final muffling = haze.loudnessShare(underRoof: _isUnderRoof(player));
     _makeNoise(player.position, player.loudness * muffling);
@@ -327,18 +355,73 @@ class GameWorld {
       grid.isRoofed(player.position.x.floor(), player.position.y.floor());
 
   void _throwBall() {
-    if (player.balls == 0 || player.isHiding || player.isTuckedUnder) return;
-    final target = eye.targetOf(player, grid, hunters);
+    if (player.balls == 0 || !_hasRoomToUseHisArms) return;
+    balls.add(_flightFromHisHand());
     player.throwBall();
-    balls.add(
-      ThrownBall(
-        from: player.position,
-        target: target.position,
-        targetHeight: target.height,
-        facing: player.angle,
-      ),
-    );
     _emit(GameEventType.ballThrown, player.position);
+  }
+
+  void _throwDuster() {
+    if (player.dusters == 0 || !_hasRoomToUseHisArms) return;
+    dusters.add(ThrownDuster(_flightFromHisHand()));
+    player.throwDuster();
+    _emit(GameEventType.dusterThrown, player.position);
+  }
+
+  bool get _hasRoomToUseHisArms => !player.isHiding && !player.isTuckedUnder;
+
+  /// To whatever the middle of the view is on.
+  ThrownBall _flightFromHisHand() {
+    final target = eye.targetOf(player, grid, hunters);
+    return ThrownBall(
+      from: player.position,
+      target: target.position,
+      targetHeight: target.height,
+      facing: player.angle,
+    );
+  }
+
+  /// At his own feet, which whoever is after him comes to next.
+  void _spillMarbles() {
+    if (player.marbles == 0 || !_hasRoomToUseHisArms) return;
+    player.marbles--;
+    marbles.add(SpiltMarbles(player.position));
+    _makeNoise(player.position.clone(), _marblesLoudness);
+    _emit(GameEventType.marblesSpilt, player.position);
+  }
+
+  void _bringDownWhoeverIsOnTheMarbles() {
+    for (final spilt in marbles) {
+      hunters
+          .where((hunter) => !hunter.isStunned && spilt.bringDown(hunter))
+          .forEach(_fallOver);
+    }
+  }
+
+  void _fallOver(Hunter hunter) {
+    _brain.stun(hunter);
+    _calls.add((position: hunter.position.clone(), loudness: _fallLoudness));
+    _emit(GameEventType.fellOver, hunter.position, hunter: hunter.profile);
+    _say(_remarkOnAFall(hunter.profile), seconds: _secondsOfARemark);
+  }
+
+  static Message _remarkOnAFall(HunterProfile hunter) => Message(
+    'Rice',
+    'Mind the marbles, ${hunter.isStaff ? 'sir' : hunter.fullName}.',
+  );
+
+  /// All round him, so that he need not turn to whoever is at his back.
+  /// One that meets nobody costs him as much breath.
+  void _shove() {
+    if (!player.canShove) return;
+    hunters.where(_isAtArmsLength).toList().forEach(_shoveBack);
+    player.shove();
+  }
+
+  void _shoveBack(Hunter hunter) {
+    _brain.shoveBack(hunter, player);
+    if (hunter.profile.isStaff) teachersShoved++;
+    _emit(GameEventType.shoved, hunter.position, hunter: hunter.profile);
   }
 
   void _interact() {
@@ -356,9 +439,7 @@ class GameWorld {
         eye.settle(player, grid);
         _emit(GameEventType.leftHiding, player.position);
       case Interaction.openDoor:
-        if (player.pace != Pace.creep) {
-          _makeNoise(_fixtures.facedCentre, _doorLoudness);
-        }
+        if (!player.isLow) _makeNoise(_fixtures.facedCentre, _doorLoudness);
       case Interaction.soundAlarm:
         _soundAlarm();
       case Interaction.useExtinguisher:
@@ -416,16 +497,36 @@ class GameWorld {
 
   /// Hides the player where he stands, and blinds whoever is upon him.
   void _burstExtinguisher() {
-    haze.burst(player.position);
-    for (final hunter in hunters) {
-      final isInTheBurst =
-          hunter.position.distanceTo(player.position) < PowderCloud.radius &&
-          hasLineOfSight(grid, player.position, hunter.position);
-      if (isInTheBurst && !hunter.isStunned) _brain.stun(hunter);
-    }
-    _makeNoise(player.position.clone(), _extinguisherLoudness);
+    _fillWithPowder(player.position);
     _emit(GameEventType.extinguisherBurst, player.position);
   }
+
+  void _fillWithPowder(Vector2 place) {
+    haze.burst(place);
+    for (final hunter in hunters) {
+      final isInTheBurst =
+          hunter.position.distanceTo(place) < PowderCloud.radius &&
+          hasLineOfSight(grid, place, hunter.position);
+      if (isInTheBurst && !hunter.isStunned) _brain.stun(hunter);
+    }
+    _makeNoise(place.clone(), _powderLoudness);
+  }
+
+  void _updateDusters(double dt) => dusters.removeWhere((duster) {
+    final hasComeDown = duster.update(dt, grid);
+    if (!hasComeDown && !_isStoppedBySomebody(duster)) return false;
+    _fillWithPowder(duster.position);
+    _emit(GameEventType.dusterBurst, duster.position);
+    return true;
+  });
+
+  bool _isStoppedBySomebody(ThrownDuster duster) => hunters.any(
+    (hunter) => duster.strikes(
+      hunter.position,
+      within: _ballReach,
+      tall: Hunter.height,
+    ),
+  );
 
   void _updateBalls(double dt) {
     for (final ball in balls) {
@@ -500,7 +601,12 @@ class GameWorld {
     final walkers = hunters.where((hunter) => hunter.hasMoved);
     for (final hunter in _nearestInEarshot(walkers)) {
       if (!hunter.hasTakenAStep) continue;
-      _emit(GameEventType.footstep, hunter.position, hunter: hunter.profile);
+      _emit(
+        GameEventType.footstep,
+        hunter.position,
+        hunter: hunter.profile,
+        weight: hunter.isChasing ? 1 : _weightOfAStepAtAWalk,
+      );
     }
   }
 
@@ -554,9 +660,8 @@ class GameWorld {
   void _collectPickups() {
     if (player.isHiding) return;
     for (final pickup in pickups) {
-      if (pickup.collected) continue;
-      if (!_isInReach(pickup)) continue;
-      pickup.type == PickupType.ball ? _takeBall(pickup) : _takeItem(pickup);
+      if (pickup.collected || !_isInReach(pickup)) continue;
+      pickup.type.isForThePocket ? _pocket(pickup) : _takeItem(pickup);
     }
   }
 
@@ -568,11 +673,11 @@ class GameWorld {
     return pickup.position.distanceTo(player.position) <= reach;
   }
 
-  void _takeBall(Pickup ball) {
-    if (player.balls == Player.mostBalls) return;
-    ball.collected = true;
-    player.balls++;
-    _emit(GameEventType.ballTaken, ball.position);
+  void _pocket(Pickup pickup) {
+    if (!player.hasRoomFor(pickup.type)) return;
+    pickup.collected = true;
+    player.pocket(pickup.type);
+    _emit(GameEventType.ballTaken, pickup.position);
   }
 
   void _takeItem(Pickup item) {
@@ -586,6 +691,8 @@ class GameWorld {
       angle: player.angle,
       itemsHeld: _itemsHeld,
       balls: player.balls,
+      marbles: player.marbles,
+      dusters: player.dusters,
     );
     if (isExitOpen) _emit(GameEventType.exitOpened, item.position);
   }
@@ -601,7 +708,9 @@ class GameWorld {
       ..position = from.position.clone()
       ..angle = from.angle
       ..heading = from.angle
-      ..balls = from.balls;
+      ..balls = from.balls
+      ..marbles = from.marbles
+      ..dusters = from.dusters;
     remainingErrands.removeWhere(
       (errand) => from.itemsHeld.contains(errand.item),
     );
@@ -707,11 +816,8 @@ class GameWorld {
       : 'Detention again. Once more and it is the Head’s office.';
 
   void _dragOut(Hunter rival) {
-    if (player.isTuckedUnder) {
-      player.standAt(rival.position.clone());
-    } else {
-      player.leaveHiding();
-    }
+    player.leaveHiding();
+    if (player.isTuckedUnder) player.standAt(rival.position.clone());
     eye.settle(player, grid);
     _brain.setOn(rival, player);
     _hurt((by: rival.profile, damage: _hurtOfBeingDraggedOut));
@@ -726,5 +832,8 @@ class GameWorld {
     GameEventType type,
     Vector2 position, {
     HunterProfile? hunter,
-  }) => _events.add(GameEvent(type, position.clone(), hunter: hunter));
+    double weight = 1,
+  }) => _events.add(
+    GameEvent(type, position.clone(), hunter: hunter, weight: weight),
+  );
 }

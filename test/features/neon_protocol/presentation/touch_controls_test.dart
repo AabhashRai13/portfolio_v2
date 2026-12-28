@@ -1,10 +1,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
+import 'package:vector_math/vector_math.dart' show Vector2;
 
 import '../../../helpers/site_test_harness.dart';
 import '../helpers/fake_pointer_lock.dart';
@@ -122,6 +125,74 @@ void main() {
     expect(control('Throw'), findsNothing);
   });
 
+  testWidgets('Marbles and Duster show only while he has some', (tester) async {
+    await show(tester);
+    expect(control('Marbles'), findsNothing);
+    expect(control('Duster'), findsNothing);
+    controller.world!.player
+      ..marbles = 1
+      ..dusters = 1;
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    final spill = await touch(tester, 'Marbles');
+    final lob = await touch(tester, 'Duster');
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.world!.marbles, hasLength(1));
+    expect(controller.world!.dusters, hasLength(1));
+    await spill.up();
+    await lob.up();
+    await tester.pump();
+    expect(control('Marbles'), findsNothing);
+    expect(control('Duster'), findsNothing);
+  });
+
+  testWidgets('Shove shows only with somebody at arm’s length', (tester) async {
+    await show(tester);
+    expect(control('Shove'), findsNothing);
+    final world = controller.world!;
+    final rival = Hunter(
+      profile: HunterProfile.moose,
+      position: world.player.position + Vector2(0.8, 0),
+      grid: world.grid,
+    )..restSeconds = 60;
+    world.hunters.add(rival);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    final push = await touch(tester, 'Shove');
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(rival.isReeling, isTrue);
+    await push.up();
+    await tester.pump();
+    expect(control('Shove'), findsNothing);
+  });
+
+  testWidgets('Shove takes no other button’s place', (tester) async {
+    await show(tester);
+    final world = controller.world!;
+    world.player
+      ..balls = 1
+      ..marbles = 1
+      ..dusters = 1;
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    Map<String, Rect> places() => {
+      for (final label in ['Throw', 'Marbles', 'Duster'])
+        label: tester.getRect(control(label)),
+    };
+    final placesWithoutShove = places();
+    world.hunters.add(
+      Hunter(
+        profile: HunterProfile.moose,
+        position: world.player.position + Vector2(0.8, 0),
+        grid: world.grid,
+      )..restSeconds = 60,
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    expect(control('Shove'), findsOneWidget);
+    expect(places(), placesWithoutShove);
+  });
+
   testWidgets('Crawl keeps him down until it is touched again', (tester) async {
     await show(tester);
     await (await touch(tester, 'Crawl')).up();
@@ -189,12 +260,21 @@ void main() {
   ]) {
     testWidgets('controls are roomy and apart at $size', (tester) async {
       await show(tester, level: _doorAhead, size: size);
-      controller.world!.player.balls = 1;
+      controller.world!.player
+        ..balls = 1
+        ..marbles = 1
+        ..dusters = 1;
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       expect(tester.takeException(), isNull);
       final areas = {
-        for (final label in [..._alwaysShown, 'Throw', 'Use'])
+        for (final label in [
+          ..._alwaysShown,
+          'Throw',
+          'Marbles',
+          'Duster',
+          'Use',
+        ])
           label: tester.getRect(control(label)),
       };
       final screen = (Offset.zero & size).deflate(12);

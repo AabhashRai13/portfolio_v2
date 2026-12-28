@@ -45,6 +45,10 @@ class Hunter {
 
   /// Cells walked per step.
   static const double stride = 0.6;
+
+  /// Cells between the steps that are heard: one foot's, since both make a
+  /// patter at a run.
+  static const double heardStride = stride * 2;
   static const int _shortestWalk = 3;
 
   final HunterProfile profile;
@@ -97,6 +101,9 @@ class Hunter {
   /// Seconds before he can begin another.
   double restLeft = 0;
 
+  /// Seconds for which a shove still has him staggering.
+  double reelingLeft = 0;
+
   /// As they were when he was last told to [remember].
   HunterState stateBefore = HunterState.waiting;
   double walkedBefore = 0;
@@ -106,6 +113,11 @@ class Hunter {
   bool get isChasing => state.isChase;
 
   bool get isStunned => state == HunterState.stunned;
+
+  bool get isReeling => reelingLeft > 0;
+
+  /// Seeing stars or staggering, he can do nothing to anybody.
+  bool get isHelpless => isStunned || isReeling;
 
   /// Whoever shoots stands still to do it.
   bool get isTakingAim => windUp != null && (profile.weapon?.shoots ?? false);
@@ -118,7 +130,7 @@ class Hunter {
 
   bool get hasMoved => walked > walkedBefore;
 
-  bool get hasTakenAStep => walked ~/ stride > walkedBefore ~/ stride;
+  bool get hasTakenAStep => walked ~/ heardStride > walkedBefore ~/ heardStride;
 
   void remember() {
     stateBefore = state;

@@ -24,6 +24,8 @@ class ControlsOverlay extends StatelessWidget {
     'Set off alarms and extinguishers': [KeyCap('E')],
     'Drink, and read the duty rota': [KeyCap('E')],
     'Throw a ball': [KeyCap('Left click')],
+    'Spill marbles, throw a chalk duster': [KeyCap('R'), KeyCap('G')],
+    'Shove off whoever is upon you': [KeyCap('F')],
     'Show or hide map': [KeyCap('M')],
     'Pause': [KeyCap('Esc')],
   };
@@ -47,6 +49,13 @@ class ControlsOverlay extends StatelessWidget {
       KeyCap.icon(TouchIcons.use, label: 'Use'),
     ],
     'Throw a ball': [KeyCap.icon(TouchIcons.throwBall, label: 'Throw')],
+    'Spill marbles, throw a chalk duster': [
+      KeyCap.icon(TouchIcons.marbles, label: 'Marbles'),
+      KeyCap.icon(TouchIcons.duster, label: 'Duster'),
+    ],
+    'Shove off whoever is upon you': [
+      KeyCap.icon(TouchIcons.shove, label: 'Shove'),
+    ],
     'Pause': [KeyCap.icon(TouchIcons.pause, label: 'Pause')],
   };
 
@@ -68,7 +77,7 @@ class ControlsOverlay extends StatelessWidget {
   );
 
   static Widget _line(String action, List<Widget> caps) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
+    padding: const EdgeInsets.symmetric(vertical: 3),
     child: MergeSemantics(
       child: Row(
         children: [

@@ -79,6 +79,7 @@ class GameHud extends StatelessWidget {
       ),
       Positioned(
         left: _margin,
+        right: _margin,
         bottom: _margin,
         child: _Status(hud: hud),
       ),
@@ -413,6 +414,32 @@ class _Status extends StatelessWidget {
         ),
         _HudValue(
           hud: hud,
+          select: (hud) => hud.marbles == 0 ? null : hud.marbles,
+          builder: (bags) => _Slot(
+            label: bags == 1 ? '1 bag of marbles' : '$bags bags of marbles',
+            isLit: true,
+            child: _Tally(
+              PixelArt.marbles,
+              count: bags,
+              outOf: Player.mostMarbles,
+            ),
+          ),
+        ),
+        _HudValue(
+          hud: hud,
+          select: (hud) => hud.dusters == 0 ? null : hud.dusters,
+          builder: (dusters) => _Slot(
+            label: dusters == 1 ? '1 duster' : '$dusters dusters',
+            isLit: true,
+            child: _Tally(
+              PixelArt.duster,
+              count: dusters,
+              outOf: Player.mostDusters,
+            ),
+          ),
+        ),
+        _HudValue(
+          hud: hud,
           select: (hud) => hud.health,
           builder: (health) => _Slot(
             label: 'Health: $health of ${HudState.healthSteps}',
@@ -456,6 +483,8 @@ class _Status extends StatelessWidget {
     PickupType.frontDoorKey => 'Door key',
     PickupType.boltCutters => 'Bolt cutters',
     PickupType.ball => 'Ball',
+    PickupType.marbles => 'Marbles',
+    PickupType.duster => 'Duster',
   };
 }
 
@@ -706,8 +735,13 @@ class _Prompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _HudValue(
     hud: hud,
-    select: (hud) => hud.interaction != null || hud.isWorthLeaning
-        ? (interaction: hud.interaction, isHiding: hud.isHiding)
+    select: (hud) =>
+        hud.interaction != null || hud.isWorthLeaning || hud.isWorthShoving
+        ? (
+            interaction: hud.interaction,
+            isHiding: hud.isHiding,
+            isWorthShoving: hud.isWorthShoving,
+          )
         : null,
     builder: (offers) => HudArea(
       child: Row(
@@ -715,7 +749,13 @@ class _Prompt extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          if (offers.interaction case final interaction?) ...[
+          if (offers.isWorthShoving) ...[
+            if (isTouched)
+              const KeyCap.icon(TouchIcons.shove, label: 'Shove')
+            else
+              const KeyCap('F'),
+            _words('Shove him off'),
+          ] else if (offers.interaction case final interaction?) ...[
             if (isTouched)
               const KeyCap.icon(TouchIcons.use, label: 'Use')
             else

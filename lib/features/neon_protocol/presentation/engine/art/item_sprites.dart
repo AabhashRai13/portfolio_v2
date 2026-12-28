@@ -18,6 +18,9 @@ enum ItemSprite {
   frontDoorKey(_paintFrontDoorKey),
   boltCutters(_paintBoltCutters),
   ball(_paintBall),
+  marbles(_paintMarbles),
+  duster(_paintDuster),
+  spiltMarbles(_paintSpiltMarbles),
   openExit(_paintOpenExit),
   closedExit(_paintClosedExit),
   alarm(_paintAlarm),
@@ -39,6 +42,8 @@ enum ItemSprite {
     PickupType.frontDoorKey => frontDoorKey,
     PickupType.boltCutters => boltCutters,
     PickupType.ball => ball,
+    PickupType.marbles => marbles,
+    PickupType.duster => duster,
   };
 
   final void Function(SpriteBrush brush) _paint;
@@ -282,6 +287,62 @@ void _paintFootballPatches(SpriteBrush brush, Corner centre, double radius) {
         around(turn - 0.3, 1.1),
         around(turn - 0.36, 0.86),
       ], SchoolColors.ballPatch);
+  }
+}
+
+/// A drawstring bag, with two that have got out of it.
+void _paintMarbles(SpriteBrush brush) => brush
+  ..plate(const [(17, 5), (31, 5), (29, 15), (19, 15)], SchoolColors.playBlue)
+  ..plate(const [
+    (15, 17),
+    (33, 17),
+    (40, 38),
+    (35, 45),
+    (13, 45),
+    (8, 38),
+  ], SchoolColors.playBlue)
+  ..plate(const [
+    (29, 17),
+    (33, 17),
+    (40, 38),
+    (35, 45),
+    (30, 45),
+  ], SchoolColors.playBlueShade)
+  ..box(16, 14, 16, 3, SchoolColors.paintYellow)
+  ..disc(const (9, 42), 4.5, SchoolColors.playRed)
+  ..disc(const (8, 41), 1.5, SchoolColors.white)
+  ..disc(const (40, 43), 4, SchoolColors.playYellow)
+  ..disc(const (39, 42), 1.3, SchoolColors.white);
+
+/// A block of felt on a wooden back, white with chalk underneath.
+void _paintDuster(SpriteBrush brush) => brush
+  ..box(5, 13, 38, 10, SchoolColors.wood)
+  ..box(5, 13, 38, 3, SchoolColors.woodLight)
+  ..box(5, 23, 38, 13, SchoolColors.plastic)
+  ..box(5, 23, 38, 3, SchoolColors.plasticLight)
+  ..box(5, 32, 38, 4, SchoolColors.enamelLight)
+  ..disc(const (11, 40), 3, SchoolColors.enamelLight)
+  ..disc(const (24, 42), 2.5, SchoolColors.enamelLight)
+  ..disc(const (37, 40), 3, SchoolColors.enamelLight);
+
+/// A bagful all over the floor, from above.
+void _paintSpiltMarbles(SpriteBrush brush) {
+  const colors = [
+    SchoolColors.playRed,
+    SchoolColors.playBlue,
+    SchoolColors.playYellow,
+    SchoolColors.glassFromInside,
+    SchoolColors.signGreen,
+  ];
+  const marbles = 14;
+  const goldenAngle = 2.4;
+  for (var marble = 0; marble < marbles; marble++) {
+    final reach = 4 + 16 * math.sqrt(marble / marbles);
+    final x = 24 + math.cos(marble * goldenAngle) * reach;
+    final y = 24 + math.sin(marble * goldenAngle) * reach;
+    brush
+      ..disc((x, y), 2.6, colors[marble % colors.length])
+      ..disc((x - 0.8, y - 0.8), 0.9, SchoolColors.white);
   }
 }
 

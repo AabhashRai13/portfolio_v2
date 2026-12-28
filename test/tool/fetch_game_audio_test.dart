@@ -24,13 +24,6 @@ case "$last" in
 esac
 ''';
 
-const _unzip = r'''
-mkdir -p "$4/OGG"
-for name in footstep05 doorOpen_1 cloth1 handleSmallLeather handleCoins; do
-  echo sound > "$4/OGG/$name.ogg"
-done
-''';
-
 /// Refuses a page, reports a loudness, and otherwise writes its last argument.
 const _ffmpeg = r'''
 for last; do :; done
@@ -66,7 +59,6 @@ void main() {
     ).copySync('${sandbox.path}/tool/fetch_game_audio.sh');
     File('${sounds.path}/door.wav').writeAsStringSync('committed');
     install('curl', _curl);
-    install('unzip', _unzip);
     install('ffmpeg', _ffmpeg);
     install('bc', 'echo 0');
   });
@@ -87,7 +79,7 @@ void main() {
       folder.listSync().map((entry) => entry.uri.pathSegments.last);
 
   test('a sound that is gone leaves the old ones alone, and no litter', () {
-    final result = fetch(gone: '153092');
+    final result = fetch(gone: '217486');
     expect(result.exitCode, isNot(0));
     expect(File('${sounds.path}/door.wav').readAsStringSync(), 'committed');
     expect(namesIn(sounds), ['door.wav']);
@@ -98,7 +90,7 @@ void main() {
     File('${sounds.path}/dropped.wav').writeAsStringSync('committed');
     final result = fetch(gone: 'nothing');
     expect(result.exitCode, 0, reason: '${result.stderr}');
-    expect(namesIn(sounds), hasLength(21));
+    expect(namesIn(sounds), hasLength(26));
     expect(namesIn(sounds), isNot(contains('dropped.wav')));
     expect(File('${sounds.path}/door.wav').readAsStringSync(), 'wav\n');
     expect(namesIn(temporary), isEmpty);

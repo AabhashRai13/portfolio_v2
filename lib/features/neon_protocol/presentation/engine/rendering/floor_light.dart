@@ -47,7 +47,12 @@ class FloorLight {
   static const double _indoorFloor = 0.86;
 
   static const Color _sunPatch = Color(0xFFFFF2D0);
-  static const Color _castShadow = Color(0xFF9AA8D1);
+  static final Color _castShadow = Color.from(
+    alpha: 1,
+    red: Daylight.castShadow.red,
+    green: Daylight.castShadow.green,
+    blue: Daylight.castShadow.blue,
+  );
   static const List<(double, int)> _wallShadowBands = [
     (0.4, 0xF2),
     (0.26, 0xE4),
@@ -155,7 +160,7 @@ class FloorLight {
         if (!tile.isWall && !grid.isRoofed(x, y)) {
           openGround.addRect(Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1));
         }
-        if (!_castsShadow(tile)) continue;
+        if (!Daylight.castsShadow(tile)) continue;
         shadows.addPolygon([
           Offset(x.toDouble(), y + 1),
           Offset(x + 1, y + 1),
@@ -177,11 +182,6 @@ class FloorLight {
       )
       ..restore();
   }
-
-  static bool _castsShadow(TileType tile) => switch (tile) {
-    TileType.fence || TileType.climbingFrame => false,
-    _ => tile.isWall,
-  };
 
   static void _paintLampPool(
     Canvas canvas,

@@ -32,7 +32,7 @@ void main() {
   });
 
   Widget page() => NeonProtocolPage(
-    gameBuilder: (_) => FakeGame(onStart: () => starts++),
+    gameBuilder: (_, _) => FakeGame(onStart: () => starts++),
   );
 
   final game = find.byType(FakeGame);
@@ -197,6 +197,59 @@ void main() {
     expect(starts, 3);
   });
 
+  group('while a level is played', () {
+    late NeonProtocolController controller;
+
+    Future<void> showPlaying(WidgetTester tester) async {
+      setViewSize(tester, _desktop);
+      controller = sessionOf([levelOf(openField)]);
+      addTearDown(controller.dispose);
+      await pumpRouted(
+        tester,
+        NeonProtocolPage(
+          gameBuilder: (_, isPlaying) => NeonProtocolGameView(
+            controller: controller,
+            pointerLock: FakePointerLock(),
+            soundPlayer: FakeSoundPlayer(),
+            isPlaying: isPlaying,
+          ),
+        ),
+        settle: false,
+      );
+      await letGameLoad(tester);
+      await tester.tap(find.text('Play'), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+    }
+
+    Future<void> clickBack(WidgetTester tester) async {
+      await tester.tapAt(
+        tester.getCenter(back),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    testWidgets('a stray click on the header does not end it', (tester) async {
+      await showPlaying(tester);
+      controller
+        ..pause()
+        ..resume();
+      await tester.pump();
+      await clickBack(tester);
+      expect(find.byType(NeonProtocolPage), findsOneWidget);
+      expect(controller.screen, GameScreen.playing);
+    });
+
+    testWidgets('pausing makes the header work again', (tester) async {
+      await showPlaying(tester);
+      controller.pause();
+      await tester.pump();
+      await clickBack(tester);
+      expect(find.byType(NeonProtocolPage), findsNothing);
+    });
+  });
+
   testWidgets('expanding during play keeps the run and the mouse', (
     tester,
   ) async {
@@ -207,7 +260,7 @@ void main() {
     await pumpRouted(
       tester,
       NeonProtocolPage(
-        gameBuilder: (_) => NeonProtocolGameView(
+        gameBuilder: (_, _) => NeonProtocolGameView(
           controller: controller,
           pointerLock: lock,
           soundPlayer: FakeSoundPlayer(),

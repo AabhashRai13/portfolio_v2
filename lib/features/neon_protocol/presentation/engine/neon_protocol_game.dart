@@ -28,6 +28,8 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/screen_effects.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/sprite_renderer.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/view_finish.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/view_look.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/load_error.dart';
 
@@ -63,6 +65,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   final MinimapRenderer _minimap = MinimapRenderer();
   final ScreenEffects _effects = ScreenEffects();
   final HidingView _hidingView = HidingView();
+  final ViewFinish _finish = ViewFinish();
   final AutoDetail _autoDetail = AutoDetail();
   late final Listenable _whatIsDrawn = Listenable.merge([
     controller,
@@ -125,6 +128,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _lines.dispose();
     _minimap.dispose();
     _effects.dispose();
+    _finish.dispose();
     _renderers?.scene.dispose();
     _art.then((art) => art.dispose()).ignore();
     super.onRemove();
@@ -139,6 +143,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     if (_isInterrupted || dt == 0) return;
     if (_adaptsDetail) _autoDetail.frameTook(dt);
     _time += dt;
+    _finish.easeTowards(ViewLook.around(_worldInView), dt);
     _widenWhileChased(dt);
     input.beforeStep(dt);
     final wasPlaying = controller.screen == GameScreen.playing;
@@ -159,7 +164,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
   RenderDetail get _detail => switch (controller.settings.quality) {
     GraphicsQuality.low => RenderDetail.low,
     GraphicsQuality.medium => RenderDetail.medium,
-    GraphicsQuality.high => RenderDetail.high,
+    GraphicsQuality.high => RenderDetail.finest,
     GraphicsQuality.auto => _autoDetail.detail,
   };
 
@@ -169,6 +174,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _dressing = SceneDressing.of(world.level, world.grid);
     _time = 0;
     _widening = 0;
+    _finish.settleOn(ViewLook.around(world));
     _voices.clear();
   }
 
@@ -194,25 +200,33 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    scene.render(
+    _finish.render(
       canvas,
       size,
-      world.grid,
-      _view,
-      detail,
-      world.level.theme,
-      dressing: _dressing,
-    );
-    sprites.render(
-      canvas,
-      size,
-      world,
-      _view,
-      scene.depth,
-      scene.wallsUnderRoof,
-      detail.rayCount,
-      _time,
-      furniture: scene.furniture,
+      glows: detail.glows,
+      time: controller.reducedMotion ? 0 : _time,
+      paintWorld: (canvas) {
+        scene.render(
+          canvas,
+          size,
+          world.grid,
+          _view,
+          detail,
+          world.level.theme,
+          dressing: _dressing,
+        );
+        sprites.render(
+          canvas,
+          size,
+          world,
+          _view,
+          scene.depth,
+          scene.wallsUnderRoof,
+          detail.rayCount,
+          _time,
+          furniture: scene.furniture,
+        );
+      },
     );
     if (world.player.isHiding) _hidingView.render(canvas, size);
     if (world.player.isTuckedUnder) _hidingView.renderUnderneath(canvas, size);
