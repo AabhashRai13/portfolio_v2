@@ -284,6 +284,24 @@ void main() {
     });
   });
 
+  test('marbles spilt at his own feet draw nobody off', () {
+    final world = _worldOf(const ['########', '#P.3...#', '########']);
+    world.player.marbles = 1;
+    world.hunters.single.facing = 0;
+    final events = _run(
+      world,
+      seconds: 0.2,
+      intent: PlayerIntent()..spillMarbles = true,
+    );
+    final heard = events.singleWhere(
+      (event) => event.type == GameEventType.heardSomething,
+    );
+    expect(heard.cause, Giveaway.heardMarbles);
+    expect(heard.isADecoyTaken, isFalse);
+    expect(world.decoys, 0);
+    expect(world.said, isNot(contains(Aside.decoy)));
+  });
+
   group('his feet', () {
     /// Moose is behind a wall, three cells off.
     GameWorld besideMoose() => _worldOf(const [

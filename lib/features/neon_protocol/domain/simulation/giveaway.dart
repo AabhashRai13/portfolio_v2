@@ -51,9 +51,9 @@ enum Giveaway {
 
   final String words;
 
-  /// Whether it was the player's own doing, and not a noise that he made on
-  /// purpose somewhere else.
-  bool get isADecoy => this == heardABall || this == heardMarbles;
+  /// Whether it was a noise that the player made somewhere else to draw him
+  /// there. Marbles are spilt at his own feet.
+  bool get isADecoy => this == heardABall;
 }
 
 /// How a chase came about: who began it, what brought him over and what he
