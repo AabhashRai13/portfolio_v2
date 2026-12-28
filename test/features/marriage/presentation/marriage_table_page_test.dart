@@ -12,22 +12,31 @@ import '../marriage_fakes.dart';
 void main() {
   late FakeMarriageTable table;
 
-  setUp(() => table = FakeMarriageTable());
+  late int controllersMade;
+
+  setUp(() {
+    table = FakeMarriageTable();
+    controllersMade = 0;
+  });
+
+  MarriageTableController seatAt(String tableId) {
+    controllersMade++;
+    return MarriageTableController(
+      repository: table,
+      guest: memoryGuest(name: 'Asha'),
+      tableId: tableId,
+    );
+  }
 
   Future<void> pumpTable(
     WidgetTester tester, {
     Size size = const Size(1200, 900),
   }) async {
     setViewSize(tester, size);
-    final controller = MarriageTableController(
-      repository: table,
-      guest: memoryGuest(name: 'Asha'),
-      tableId: 'table1',
-    );
     await tester.pumpWidget(
       MaterialApp(
         theme: kLightTheme,
-        home: MarriageTablePage(controller: controller),
+        home: MarriageTablePage(tableId: 'table1', controllerFor: seatAt),
       ),
     );
     await tester.pump();
@@ -38,6 +47,19 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  testWidgets('a page the router builds again keeps its one controller', (
+    tester,
+  ) async {
+    await pumpTable(tester);
+    await show(tester, tableView(status: 'lobby'));
+
+    await pumpTable(tester);
+
+    expect(controllersMade, 1);
+    expect(table.asked, ['hand']);
+    expect(find.text('Deal the cards'), findsOneWidget);
+  });
 
   testWidgets('a newcomer is asked for a name before sitting', (tester) async {
     table.held = null;

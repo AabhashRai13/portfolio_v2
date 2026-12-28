@@ -88,9 +88,9 @@ class AppRouter {
                 state,
                 AppThemeScope(
                   child: MarriageTablePage(
-                    controller: getIt.get<MarriageTableController>(
-                      param1: state.pathParameters['tableId'],
-                    ),
+                    tableId: state.pathParameters['tableId']!,
+                    controllerFor: (tableId) =>
+                        getIt.get<MarriageTableController>(param1: tableId),
                   ),
                 ),
               ),

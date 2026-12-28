@@ -22,9 +22,18 @@ import 'package:my_portfolio/features/marriage/presentation/widgets/watch_view.d
 /// One Marriage table, reached by its link. A guest who has no seat yet is
 /// asked for a name; after that the page follows the table.
 class MarriageTablePage extends StatefulWidget {
-  const MarriageTablePage({required this.controller, super.key});
+  const MarriageTablePage({
+    required this.tableId,
+    required this.controllerFor,
+    super.key,
+  });
 
-  final MarriageTableController controller;
+  final String tableId;
+
+  /// Called once, when the page goes up. The router builds this widget again
+  /// whenever its routes change, so the page makes the controller it will
+  /// also dispose, instead of being handed a new one each time.
+  final MarriageTableController Function(String tableId) controllerFor;
 
   @override
   State<MarriageTablePage> createState() => _MarriageTablePageState();
@@ -33,7 +42,9 @@ class MarriageTablePage extends StatefulWidget {
 class _MarriageTablePageState extends State<MarriageTablePage> {
   static const double _maxWidth = 1080;
 
-  MarriageTableController get _controller => widget.controller;
+  late final MarriageTableController _controller = widget.controllerFor(
+    widget.tableId,
+  );
 
   String get _link => Uri.base
       .replace(path: AppRoutes.marriageTable(_controller.tableId), query: '')
