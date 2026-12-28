@@ -129,6 +129,10 @@ class _SeatResult extends StatelessWidget {
                 color: MarriageColors.onFelt,
               ),
             ),
+            _figure(
+              laid.isEmpty ? 'not seen' : 'seen',
+              MarriageColors.onFeltMuted,
+            ),
             _figure('maal $maal', MarriageColors.onFeltMuted),
             _figure(
               '${signed(change)} this round',

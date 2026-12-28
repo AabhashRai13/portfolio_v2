@@ -39,16 +39,18 @@ class PlayingCard {
 }
 
 enum JokerRole {
-  tiplu('Tiplu', 3),
-  poplu('Poplu', 2),
-  jhiplu('Jhiplu', 2),
-  alter('Alter', 5),
-  joker('Joker', 0);
+  tiplu('Tiplu', 'T'),
+  poplu('Poplu', 'P'),
+  jhiplu('Jhiplu', 'Jh'),
+  alter('Alter', 'A'),
+  joker('Joker', 'Jk');
 
-  const JokerRole(this.label, this.maal);
+  const JokerRole(this.label, this.tag);
 
   final String label;
-  final int maal;
+
+  /// Short enough for a card's corner.
+  final String tag;
 }
 
 /// What the tiplu makes of every other card, for showing a seen player

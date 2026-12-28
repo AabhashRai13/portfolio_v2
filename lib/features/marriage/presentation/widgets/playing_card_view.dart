@@ -34,6 +34,7 @@ class PlayingCardView extends StatelessWidget {
         : MarriageColors.blackSuit;
     return Semantics(
       label: role == null ? card.name : '${card.name}, ${role!.label}',
+      excludeSemantics: true,
       child: CardShape(
         width: width,
         color: MarriageColors.cardFace,
@@ -82,7 +83,7 @@ class PlayingCardView extends StatelessWidget {
       ),
     ),
     child: Text(
-      role!.label[0],
+      role!.tag,
       style: TextStyle(
         fontSize: width * 0.2,
         fontWeight: FontWeight.w900,

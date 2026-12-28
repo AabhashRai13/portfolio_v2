@@ -1,18 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/app/navigation/site_navigation.dart';
 import 'package:my_portfolio/app/navigation/site_page.dart';
 import 'package:my_portfolio/app/router/app_router.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
+import 'package:my_portfolio/features/marriage/data/guest_store.dart';
+import 'package:my_portfolio/features/marriage/domain/repositories/marriage_table_repository.dart';
+import 'package:my_portfolio/features/marriage/presentation/controllers/marriage_table_controller.dart';
+import 'package:my_portfolio/features/marriage/presentation/views/games_page.dart';
+import 'package:my_portfolio/features/marriage/presentation/views/marriage_lobby_page.dart';
+import 'package:my_portfolio/features/marriage/presentation/views/marriage_table_page.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
 import 'package:my_portfolio/features/projects/presentation/views/all_projects_page.dart';
 import 'package:my_portfolio/features/projects/presentation/views/work_page.dart';
 import 'package:my_portfolio/features/projects/presentation/widgets/project_carousel.dart';
 
+import '../../features/marriage/marriage_fakes.dart';
 import '../../helpers/site_test_harness.dart';
+
+FakeMarriageTable registerMarriageFakes() {
+  final table = FakeMarriageTable();
+  final guest = memoryGuest(name: 'Asha');
+  getIt
+    ..registerSingleton<MarriageTableRepository>(table)
+    ..registerSingleton<GuestStore>(guest)
+    ..registerFactoryParam<MarriageTableController, String, void>(
+      (tableId, _) => MarriageTableController(
+        repository: table,
+        guest: guest,
+        tableId: tableId,
+      ),
+    );
+  return table;
+}
 
 void main() {
   setUp(registerSiteFakes);
@@ -60,10 +84,28 @@ void main() {
     expect(find.byType(NeonProtocolPage), findsOneWidget);
   });
 
-  testWidgets('/game leads to the one game there is', (tester) async {
-    final router = await pumpAt(tester, '/game');
-    expect(find.byType(NeonProtocolPage), findsOneWidget);
-    expect(router.routeInformationProvider.value.uri.path, '/game/bunk');
+  testWidgets('/game shows the shelf of games', (tester) async {
+    await pumpAt(tester, '/game');
+    expect(find.byType(GamesPage), findsOneWidget);
+    expect(find.text('MARRIAGE'), findsOneWidget);
+  });
+
+  testWidgets('/game/marriage is where a table is opened', (tester) async {
+    registerMarriageFakes();
+    await pumpAt(tester, '/game/marriage');
+    expect(find.byType(MarriageLobbyPage), findsOneWidget);
+    expect(find.text('Open a table'), findsOneWidget);
+  });
+
+  testWidgets('/game/marriage/<id> is a table', (tester) async {
+    final table = registerMarriageFakes();
+    await pumpAt(tester, '/game/marriage/table1');
+    table.views.add(tableView(status: 'lobby'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(MarriageTablePage), findsOneWidget);
+    expect(find.text('Deal the cards'), findsOneWidget);
   });
 
   testWidgets('the game is no longer under /work', (tester) async {

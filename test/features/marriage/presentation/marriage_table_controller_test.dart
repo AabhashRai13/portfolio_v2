@@ -1,0 +1,152 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/marriage/presentation/controllers/marriage_table_controller.dart';
+
+import '../marriage_fakes.dart';
+
+void main() {
+  late FakeMarriageTable table;
+
+  setUp(() => table = FakeMarriageTable());
+
+  MarriageTableController controllerAt() {
+    final controller = MarriageTableController(
+      repository: table,
+      guest: memoryGuest(name: 'Asha'),
+      tableId: 'table1',
+    );
+    addTearDown(controller.dispose);
+    return controller;
+  }
+
+  test('a guest with a seat gets their hand on entering', () async {
+    final controller = controllerAt();
+
+    await controller.enter();
+
+    expect(controller.isSeated, isTrue);
+    expect(controller.seat, 0);
+  });
+
+  test('a guest without a seat is asked to sit, then sits', () async {
+    table.held = null;
+    final controller = controllerAt();
+    await controller.enter();
+    expect(controller.isSeated, isFalse);
+    expect(controller.notice, isNull);
+
+    table.held = handView(seat: 1);
+    await controller.sit('Binod');
+
+    expect(table.asked, contains('sit Binod'));
+    expect(controller.seat, 1);
+    expect(controller.guestName, 'Binod');
+  });
+
+  test('whose move it is follows the table', () async {
+    final controller = controllerAt();
+    await controller.enter();
+
+    table.views.add(tableView());
+    await pumpEventQueue();
+    expect(controller.mustDraw, isTrue);
+
+    table.views.add(tableView(phase: 'discard'));
+    await pumpEventQueue();
+    expect(controller.mustDiscard, isTrue);
+
+    table.views.add(tableView(turn: 1));
+    await pumpEventQueue();
+    expect(controller.isMyTurn, isFalse);
+  });
+
+  test('the selected card is the one thrown', () async {
+    final controller = controllerAt();
+    await controller.enter();
+
+    controller.select(card('KD'));
+    await controller.discardSelected();
+
+    expect(table.asked, contains('discard K of diamonds'));
+    expect(controller.selected, isNull);
+  });
+
+  test('tapping the selected card again lets go of it', () async {
+    final controller = controllerAt();
+    await controller.enter();
+
+    controller
+      ..select(card('KD'))
+      ..select(card('KD'));
+
+    expect(controller.selected, isNull);
+  });
+
+  test('a refused move is told to the player and keeps the hand', () async {
+    final controller = controllerAt();
+    await controller.enter();
+    final before = controller.hand;
+
+    table.refusal = 'It is not your turn.';
+    await controller.drawFromStock();
+
+    expect(controller.notice, 'It is not your turn.');
+    expect(controller.hand, same(before));
+    expect(controller.isBusy, isFalse);
+  });
+
+  test('a hand the table changed is fetched again', () async {
+    final controller = controllerAt();
+    await controller.enter();
+    table.asked.clear();
+
+    table.held = handView(handVersion: 2, loose: '2S 5S 9H');
+    table.views.add(
+      tableView(seats: [seatJson('Asha', handVersion: 2), seatJson('Maili')]),
+    );
+    await pumpEventQueue();
+
+    expect(table.asked, ['hand']);
+    expect(controller.hand!.handVersion, 2);
+  });
+
+  testWidgets('an overdue turn is nudged, and not over and over', (
+    tester,
+  ) async {
+    final controller = MarriageTableController(
+      repository: table,
+      guest: memoryGuest(name: 'Asha'),
+      tableId: 'table1',
+      now: tester.binding.clock.now,
+    );
+    await controller.enter();
+    final deadline = tester.binding.clock.now().add(
+      const Duration(seconds: 10),
+    );
+    table.views.add(tableView(turn: 1, deadline: deadline));
+    await tester.pump();
+    expect(controller.secondsLeft.value, 10);
+
+    await tester.pump(const Duration(seconds: 9));
+    expect(table.asked, isNot(contains('nudge')));
+
+    await tester.pump(const Duration(seconds: 6));
+    expect(table.asked.where((ask) => ask == 'nudge'), hasLength(1));
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(table.asked.where((ask) => ask == 'nudge'), hasLength(2));
+
+    // The test binding counts a running clock as a leak, so it stops here.
+    controller.dispose();
+  });
+
+  test('a table that is gone says so', () async {
+    final controller = controllerAt();
+    await controller.enter();
+
+    table.views.addError(Exception('lost'));
+    await pumpEventQueue();
+
+    expect(controller.isGone, isTrue);
+    expect(controller.notice, isNotNull);
+  });
+}

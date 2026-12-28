@@ -140,6 +140,7 @@ class MarriageTableController extends ChangeNotifier {
   }
 
   void _onTable(TableView view) {
+    if (_isDisposed) return;
     table = view;
     _onTick();
     _changed();
@@ -170,7 +171,9 @@ class MarriageTableController extends ChangeNotifier {
       return;
     }
     final left = view.deadline.difference(_now());
-    secondsLeft.value = left.isNegative ? 0 : left.inSeconds + 1;
+    secondsLeft.value = left.isNegative
+        ? 0
+        : (left.inMilliseconds / Duration.millisecondsPerSecond).ceil();
     if (left < -_graceBeforeNudging) unawaited(_nudge());
   }
 
