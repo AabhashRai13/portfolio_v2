@@ -19,7 +19,7 @@ class ChangesOfMind {
     required List<GameEvent> events,
   }) {
     for (final hunter in hunters) {
-      if (HunterBrain.hasSpottedPlayer(hunter)) hunter.hasMadeOutPlayer = true;
+      if (_makesOutPlayer(hunter)) hunter.hasMadeOutPlayer = true;
       final change = _changeOf(hunter);
       if (change == null) continue;
       if (_endsHisSearch(change)) hunter.hasMadeOutPlayer = false;
@@ -43,6 +43,10 @@ class ChangesOfMind {
     }
     _isPursuitOn = false;
   }
+
+  /// One whom a rival turned aside as he caught sight of the player does not.
+  static bool _makesOutPlayer(Hunter hunter) =>
+      hunter.isAlert && HunterBrain.hasSpottedPlayer(hunter);
 
   static bool _endsHisSearch(GameEventType change) =>
       change == GameEventType.gaveUp || change == GameEventType.foundNothing;

@@ -111,6 +111,52 @@ void main() {
       expect(world.report.extraCredit, contains(ExtraCredit.tellTale));
     });
 
+    group('with the player in a locker on his round', () {
+      /// Mr Stroud's round takes him past the locker that the player is in.
+      GameWorld withThePlayerHidden() {
+        final world = GameWorld(
+          levelOf(
+            const ['###L########', '#2.P.....3.#', '############'],
+            rounds: const {
+              HunterProfile.stroud: [
+                [(x: 1, y: 1), (x: 3, y: 1)],
+              ],
+            },
+          ),
+          random: math.Random(7),
+        );
+        world.player.hideIn(3, 0, outwards: Vector2(0, 1));
+        return world;
+      }
+
+      test('has forgotten that he watched him get in by the time he walks '
+          'past it', () {
+        final world = withThePlayerHidden();
+        final teacher = _the(HunterProfile.stroud, world)
+          ..sawPlayerHide = true
+          ..hasMadeOutPlayer = true
+          ..enter(HunterState.searching);
+        _run(world);
+        expect(teacher.state, HunterState.scolding);
+        _run(world, seconds: HunterBrain.scoldSeconds + 10);
+        expect(teacher.sawPlayerHide, isFalse);
+        expect(teacher.hasMadeOutPlayer, isFalse);
+        expect(world.status, WorldStatus.running);
+      });
+
+      test('has not made out a player whom he glimpsed as he turned to the '
+          'rival', () {
+        final world = withThePlayerHidden();
+        final teacher = _the(HunterProfile.stroud, world)..suspicion = 0.5;
+        world.player.leaveHiding();
+        _run(world);
+        expect(teacher.state, HunterState.scolding);
+        world.player.hideIn(3, 0, outwards: Vector2(0, 1));
+        _run(world, seconds: HunterBrain.scoldSeconds + 1);
+        expect(teacher.hasMadeOutPlayer, isFalse);
+      });
+    });
+
     test('has less notice to spare for the player while he is at it', () {
       double suspicionAfterAMoment({required bool withARival}) {
         final world = _worldOf([

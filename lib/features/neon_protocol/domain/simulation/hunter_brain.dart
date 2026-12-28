@@ -309,8 +309,11 @@ class HunterBrain {
         hasLineOfSight(_grid, hunter.position, other.position);
   }
 
+  /// The rival puts the player out of the teacher's head.
   void _scold(Hunter teacher, Hunter rival) {
     teacher
+      ..sawPlayerHide = false
+      ..hasMadeOutPlayer = false
       ..scolded = rival
       ..enter(HunterState.scolding);
     _forgetThePlayer(rival);
