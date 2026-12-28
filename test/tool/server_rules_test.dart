@@ -51,29 +51,59 @@ void main() {
   });
 
   test('the sitemap lists only pages the app has', () {
-    final listed = RegExp(
-      '<loc>https://aabhashrai.com(/.*)</loc>',
-    ).allMatches(File('web/sitemap.xml').readAsStringSync()).map((m) => m[1]!);
-    expect(listed, isNotEmpty);
-    expect(_appPaths(), containsAll(listed));
+    final pages = [
+      for (final path in _pagePaths()) 'https://aabhashrai.com$path',
+    ];
+    expect(_sitemapAddresses(), isNotEmpty);
+    expect(_sitemapAddresses(), everyElement(isIn(pages)));
+  });
+
+  test('the sitemap lists only the address every page names as canonical', () {
+    final canonical = RegExp(
+      '<link rel="canonical" href="(.+?)">',
+    ).firstMatch(File('web/index.html').readAsStringSync())![1];
+    expect(_sitemapAddresses(), everyElement(canonical));
   });
 }
 
-List<String> _appPaths() {
+typedef _AppRoute = ({String path, bool redirects});
+
+final RegExp _parameter = RegExp(':[A-Za-z]+');
+
+List<String> _appPaths() => [
+  for (final route in _appRoutes())
+    route.path.replaceAll(_parameter, 'any-post'),
+];
+
+List<String> _pagePaths() => [
+  for (final route in _appRoutes())
+    if (!route.redirects && !route.path.contains(_parameter)) route.path,
+];
+
+List<_AppRoute> _appRoutes() {
   final router = AppRouter.createRouter();
   addTearDown(router.dispose);
-  return [..._pathsOf(router.configuration.routes)];
+  return [..._routesIn(router.configuration.routes)];
 }
 
-Iterable<String> _pathsOf(List<RouteBase> routes, [String parent = '']) sync* {
-  for (final route in routes.whereType<GoRoute>()) {
-    final path = route.path.startsWith('/')
-        ? route.path
-        : '$parent/${route.path}';
-    yield path.replaceAll(RegExp(':[A-Za-z]+'), 'any-post');
-    yield* _pathsOf(route.routes, path);
+// A shell route has no path of its own, so its routes sit under its parent's.
+Iterable<_AppRoute> _routesIn(
+  List<RouteBase> routes, [
+  String parent = '',
+]) sync* {
+  for (final route in routes) {
+    var path = parent;
+    if (route is GoRoute) {
+      path = route.path.startsWith('/') ? route.path : '$parent/${route.path}';
+      yield (path: path, redirects: route.redirect != null);
+    }
+    yield* _routesIn(route.routes, path);
   }
 }
+
+Iterable<String> _sitemapAddresses() => RegExp(
+  '<loc>(.*?)</loc>',
+).allMatches(File('web/sitemap.xml').readAsStringSync()).map((m) => m[1]!);
 
 final RegExp _appRoutesRule = RegExp(
   RegExp(
