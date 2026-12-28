@@ -74,10 +74,14 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.whistleBlown ||
   GameEventType.detentionGiven => GameSound.whistle,
   GameEventType.chaseBegan when event.hunter?.isStaff ?? false => null,
-  GameEventType.shouted || GameEventType.chaseBegan => GameSound.shout,
+  GameEventType.toldOff when event.hunter?.callsTheOthers ?? false =>
+    GameSound.whistle,
+  GameEventType.shouted ||
+  GameEventType.chaseBegan ||
+  GameEventType.wentForHelp => GameSound.shout,
   GameEventType.noticed => GameSound.noticed,
   GameEventType.chased => GameSound.chased,
-  GameEventType.allClear => GameSound.allClear,
+  GameEventType.allClear || GameEventType.closeShave => GameSound.allClear,
   GameEventType.alarmRang => GameSound.alarmBell,
   GameEventType.extinguisherBurst ||
   GameEventType.dusterBurst => GameSound.spray,
@@ -89,6 +93,9 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.gaveUp ||
   GameEventType.foundNothing ||
   GameEventType.cameRound ||
+  GameEventType.toldOff ||
+  GameEventType.sentPacking ||
+  GameEventType.noiseMade ||
   GameEventType.caught => null,
 };
 

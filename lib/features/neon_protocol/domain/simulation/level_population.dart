@@ -16,6 +16,7 @@ class LevelPopulation {
     LevelGrid grid, {
     Map<HunterProfile, List<Round>> rounds = const {},
     Map<HunterProfile, int> roundsGiven = const {},
+    Map<HunterProfile, Round> firstStops = const {},
     math.Random? random,
   }) {
     final chance = random ?? math.Random();
@@ -37,6 +38,7 @@ class LevelPopulation {
               grid: grid,
               round: index == null ? const [] : choices[index],
               roundIndex: index,
+              firstStops: firstStops[profile] ?? const [],
             ),
           );
         case PickupSpawn(:final type):

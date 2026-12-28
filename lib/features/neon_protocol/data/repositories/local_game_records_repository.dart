@@ -4,9 +4,11 @@ import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_rec
 
 class LocalGameRecordsRepository implements GameRecordsRepository {
   LocalGameRecordsRepository({Map<String, String> Function()? storage})
-    : _store = LocalJsonStore('neonProtocol.records', storage: storage);
+    : _store = LocalJsonStore('neonProtocol.records', storage: storage),
+      _creditStore = LocalJsonStore('neonProtocol.credit', storage: storage);
 
   final LocalJsonStore _store;
+  final LocalJsonStore _creditStore;
 
   @override
   ReportCard? bestOf(String levelName) => switch (_records[levelName]) {
@@ -26,8 +28,31 @@ class LocalGameRecordsRepository implements GameRecordsRepository {
       'stealth': ?card.stealth?.name,
       'chases': ?card.chases,
       'blowsTaken': ?card.blowsTaken,
+      'closeShaves': ?card.closeShaves,
     },
   });
+
+  @override
+  Set<ExtraCredit> creditOf(String levelName) => switch (_credit[levelName]) {
+    final List<dynamic> earned => {
+      for (final name in earned) ?ExtraCredit.values.asNameMap()[name],
+    },
+    _ => const {},
+  };
+
+  @override
+  void addCredit(String levelName, Set<ExtraCredit> earned) =>
+      _creditStore.write({
+        ..._credit,
+        levelName: [
+          for (final credit in {...creditOf(levelName), ...earned}) credit.name,
+        ],
+      });
+
+  Map<String, dynamic> get _credit => switch (_creditStore.read()) {
+    final Map<String, dynamic> credit => credit,
+    _ => const {},
+  };
 
   static ReportCard? _cardIn(Map<String, dynamic> record) => switch (record) {
     {
@@ -45,6 +70,7 @@ class LocalGameRecordsRepository implements GameRecordsRepository {
         stealth: _markIn(record['stealth']),
         chases: _countIn(record['chases']),
         blowsTaken: _countIn(record['blowsTaken']),
+        closeShaves: _countIn(record['closeShaves']),
       ),
     _ => null,
   };

@@ -19,12 +19,17 @@ class ChangesOfMind {
     required List<GameEvent> events,
   }) {
     for (final hunter in hunters) {
-      if (HunterBrain.hasSpottedPlayer(hunter)) hunter.hasMadeOutPlayer = true;
+      if (_makesOutPlayer(hunter)) hunter.hasMadeOutPlayer = true;
       final change = _changeOf(hunter);
       if (change == null) continue;
       if (_endsHisSearch(change)) hunter.hasMadeOutPlayer = false;
       events.add(
-        GameEvent(change, hunter.position.clone(), hunter: hunter.profile),
+        GameEvent(
+          change,
+          hunter.position.clone(),
+          hunter: hunter.profile,
+          cause: hunter.drawnBy,
+        ),
       );
     }
     final change = _changeForThePlayer(hunters);
@@ -39,6 +44,10 @@ class ChangesOfMind {
     _isPursuitOn = false;
   }
 
+  /// One whom a rival turned aside as he caught sight of the player does not.
+  static bool _makesOutPlayer(Hunter hunter) =>
+      hunter.isAlert && HunterBrain.hasSpottedPlayer(hunter);
+
   static bool _endsHisSearch(GameEventType change) =>
       change == GameEventType.gaveUp || change == GameEventType.foundNothing;
 
@@ -49,9 +58,14 @@ class ChangesOfMind {
     (final before, final after) when before == after => null,
     (HunterState.stunned, _) => GameEventType.cameRound,
     (_, HunterState.chasing) => GameEventType.chaseBegan,
+    (_, HunterState.scolding) => GameEventType.toldOff,
+    (_, HunterState.fleeing) =>
+      hunter.helper == null
+          ? GameEventType.sentPacking
+          : GameEventType.wentForHelp,
     // He is there already when the noise is at his own feet.
     (
-      HunterState.waiting || HunterState.patrolling,
+      HunterState.waiting || HunterState.patrolling || HunterState.scolding,
       HunterState.searching || HunterState.lookingAround,
     ) =>
       HunterBrain.hasSpottedPlayer(hunter)

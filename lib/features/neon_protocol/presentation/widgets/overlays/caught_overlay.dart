@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/weapon.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/overlay_frame.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/story_text.dart';
@@ -12,6 +13,26 @@ class CaughtOverlay extends StatelessWidget {
       'Stay behind things and watch which way they face. Running is loud, '
       'but nobody keeps up with you for long. A ball in the face stops '
       'anyone for a few seconds.';
+
+  /// What to know about each of them next time.
+  static String _adviceOn(HunterProfile? catcher) => switch (catcher) {
+    HunterProfile.grimsby =>
+      'The Head is slow, hears everything and will not bend down. Walk '
+          'away from him, never run near him, and a desk will hide you.',
+    HunterProfile.stroud =>
+      'Mr Stroud is quick but soon gives up, and he cannot pass a St '
+          'Aldric’s boy without stopping to send him off.',
+    HunterProfile.moose =>
+      'Moose sees badly, turns slowly and never looks in a locker. Keep '
+          'low at a distance, or step round him.',
+    HunterProfile.slink =>
+      'Slink sees a long way and shoots from where he stands. Keep a wall '
+          'or a desk between you, and he will not come and look.',
+    HunterProfile.stub =>
+      'Stub is no match for a shove, but he comes back with the others. '
+          'Better that he never sees you.',
+    null => _advice,
+  };
   static const String _secondChance =
       'You still have what you took, and you go on from where you took it.';
 
@@ -21,6 +42,7 @@ class CaughtOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final catcher = controller.world?.caughtBy;
     final detentions = controller.world?.detentions ?? 0;
+    final undoing = controller.world?.undoing;
     return OverlayFrame(
       controller: controller,
       title: _titleFor(catcher, detentions),
@@ -35,8 +57,9 @@ class CaughtOverlay extends StatelessWidget {
         StoryText(
           [
             _endingFor(catcher, detentions),
+            if (undoing != null) 'How it began: ${tellOf(undoing)}',
             if (controller.hasCheckpoint) _secondChance,
-            _advice,
+            _adviceOn(catcher),
           ].join('\n\n'),
         ),
       ],

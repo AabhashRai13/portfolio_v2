@@ -23,12 +23,16 @@ enum TileType {
   table,
   cabinet,
   door,
-  exit;
+  exit,
+  sideGate;
 
   bool get isWall => switch (this) {
-    floor || door || exit || table || cabinet => false,
+    floor || door || exit || sideGate || table || cabinet => false,
     _ => true,
   };
+
+  /// Leads off the map, once it is open.
+  bool get isWayOut => this == exit || this == sideGate;
 
   /// How high the tiles that [isLow] stand, where a wall is 1.
   static const double lowHeight = 0.5;

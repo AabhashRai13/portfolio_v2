@@ -4,6 +4,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profi
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 
@@ -63,17 +64,23 @@ void winLevel(NeonProtocolController controller) {
 }
 
 /// A teacher only has to get hold of the player. A rival has to land the
-/// blow that finishes him.
+/// blow that finishes him, and came after him for what [drewHim] and
+/// [madeHimSure].
 void loseLevel(
   NeonProtocolController controller, {
   HunterProfile to = HunterProfile.stroud,
+  Giveaway? drewHim,
+  Giveaway? madeHimSure,
 }) {
   final world = controller.world!;
-  final hunter = Hunter(
-    profile: to,
-    position: world.player.position.clone(),
-    grid: world.grid,
-  );
+  final hunter =
+      Hunter(
+          profile: to,
+          position: world.player.position.clone(),
+          grid: world.grid,
+        )
+        ..drawnBy = drewHim
+        ..sureBy = madeHimSure;
   world.hunters.add(hunter);
   if (to.weapon != null) {
     world.player.health = 1;

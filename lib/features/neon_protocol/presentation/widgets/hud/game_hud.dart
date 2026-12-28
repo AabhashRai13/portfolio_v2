@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
@@ -469,8 +470,12 @@ class _Status extends StatelessWidget {
         const SizedBox(width: 4),
         _HudValue(
           hud: hud,
-          select: (hud) => hud.isHiding ? Noise.still : hud.noise,
-          builder: _NoiseMeter.new,
+          select: (hud) => (
+            noise: hud.isHiding ? Noise.still : hud.noise,
+            isOverheard: hud.isOverheard,
+          ),
+          builder: (feet) =>
+              _NoiseMeter(feet.noise, isOverheard: feet.isOverheard),
         ),
       ],
     ),
@@ -559,15 +564,16 @@ class _Tally extends StatelessWidget {
   );
 }
 
-/// A shoe and the bars of the noise it makes. Nothing shows while the player
-/// stands still.
+/// A shoe and the bars of the noise it makes, red while somebody hears it.
+/// Nothing shows while the player stands still.
 class _NoiseMeter extends StatelessWidget {
-  const _NoiseMeter(this.noise);
+  const _NoiseMeter(this.noise, {this.isOverheard = false});
 
   static const int _bars = 4;
   static const double _barWidth = 4;
 
   final Noise noise;
+  final bool isOverheard;
 
   int get _loudBars => switch (noise) {
     Noise.still || Noise.crawling || Noise.creeping => 0,
@@ -579,12 +585,13 @@ class _NoiseMeter extends StatelessWidget {
     Noise.still => 'Standing still',
     Noise.crawling => 'Crawling',
     Noise.creeping => 'Creeping',
-    Noise.walking => 'Walking',
-    Noise.running => 'Running',
+    Noise.walking => isOverheard ? 'Walking, and heard' : 'Walking',
+    Noise.running => isOverheard ? 'Running, and heard' : 'Running',
   };
 
-  Color get _color =>
-      noise == Noise.running ? GamePalette.alarm : GamePalette.chalk;
+  Color get _color => isOverheard || noise == Noise.running
+      ? GamePalette.alarm
+      : GamePalette.chalk;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -617,8 +624,8 @@ class _NoiseMeter extends StatelessWidget {
   );
 }
 
-/// Whether anybody has noticed the player. Nothing shows while nobody has,
-/// unless the player is hiding or in cover.
+/// Whether anybody has noticed the player, and how well he is kept from
+/// whoever is near. Nothing shows while nobody is.
 class _Detection extends StatelessWidget {
   const _Detection({required this.hud});
 
@@ -630,16 +637,18 @@ class _Detection extends StatelessWidget {
     select: (hud) => (
       awareness: hud.awareness,
       suspicion: hud.suspicion,
-      isHiding: hud.isHiding,
-      isInCover: hud.isInCover,
+      concealment: hud.concealment,
+      isCoastClear: hud.isCoastClear,
       isListenedFor: hud.isListenedFor,
       breath: hud.breath,
+      undoing: hud.undoing,
     ),
     builder: (seen) => switch (seen.awareness) {
-      Awareness.chased => const _DetectionPlate(
+      Awareness.chased => _DetectionPlate(
         'Run!',
         color: GamePalette.alarm,
         eye: PixelArt.eyeOpen,
+        reason: seen.undoing,
       ),
       Awareness.spotted => const _DetectionPlate(
         'Spotted!',
@@ -658,18 +667,35 @@ class _Detection extends StatelessWidget {
         eye: PixelArt.eyeOpen,
         pips: (lit: seen.suspicion, outOf: HudState.suspicionSteps),
       ),
-      Awareness.unnoticed when seen.isHiding => _DetectionPlate(
-        'Hidden',
-        color: GamePalette.chalkDim,
-        eye: PixelArt.eyeShut,
-        pips: (lit: seen.breath, outOf: HudState.breathSteps),
-      ),
-      Awareness.unnoticed when seen.isInCover => const _DetectionPlate(
-        'In cover',
-        color: GamePalette.chalkDim,
+      Awareness.unnoticed when seen.isCoastClear => const _DetectionPlate(
+        'Coast is clear',
+        color: GamePalette.exitGreen,
         eye: PixelArt.eyeShut,
       ),
-      Awareness.unnoticed => const SizedBox.shrink(),
+      Awareness.unnoticed => switch (seen.concealment) {
+        Concealment.hidden => _DetectionPlate(
+          'Hidden. Wait.',
+          color: GamePalette.chalkDim,
+          eye: PixelArt.eyeShut,
+          pips: (lit: seen.breath, outOf: HudState.breathSteps),
+        ),
+        Concealment.outOfSight => const _DetectionPlate(
+          'Out of sight',
+          color: GamePalette.chalkDim,
+          eye: PixelArt.eyeShut,
+        ),
+        Concealment.keepingLow => const _DetectionPlate(
+          'Keeping low',
+          color: GamePalette.chalk,
+          eye: PixelArt.eyeOpen,
+        ),
+        Concealment.exposed => const _DetectionPlate(
+          'In the open',
+          color: GamePalette.pencil,
+          eye: PixelArt.eyeOpen,
+        ),
+        null => const SizedBox.shrink(),
+      },
     },
   );
 }
@@ -680,11 +706,17 @@ class _DetectionPlate extends StatelessWidget {
     required this.color,
     required this.eye,
     this.pips,
+    this.reason,
   });
+
+  static const double _widestReason = 220;
 
   final String words;
   final Color color;
   final PixelArt eye;
+
+  /// How it came to this.
+  final String? reason;
 
   /// How sure the hunters are, or how much breath is left.
   final ({int lit, int outOf})? pips;
@@ -719,6 +751,14 @@ class _DetectionPlate extends StatelessWidget {
                   ),
               ],
             ),
+          if (reason case final reason?)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _widestReason),
+              child: Text(
+                reason,
+                style: GameText.pixel(GamePalette.chalk, height: 1.2),
+              ),
+            ),
         ],
       ),
     ),
@@ -736,11 +776,15 @@ class _Prompt extends StatelessWidget {
   Widget build(BuildContext context) => _HudValue(
     hud: hud,
     select: (hud) =>
-        hud.interaction != null || hud.isWorthLeaning || hud.isWorthShoving
+        hud.interaction != null ||
+            hud.isWorthLeaning ||
+            hud.isWorthShoving ||
+            hud.lesson != null
         ? (
             interaction: hud.interaction,
             isHiding: hud.isHiding,
             isWorthShoving: hud.isWorthShoving,
+            lesson: hud.lesson,
           )
         : null,
     builder: (offers) => HudArea(
@@ -761,6 +805,9 @@ class _Prompt extends StatelessWidget {
             else
               const KeyCap('E'),
             _words(_offer(interaction)),
+          ] else if (offers.lesson case final lesson?) ...[
+            _capFor(lesson),
+            _words(_teaching(lesson)),
           ] else ...[
             if (isTouched)
               const KeyCap.icon(TouchIcons.lean, label: 'Lean')
@@ -782,6 +829,42 @@ class _Prompt extends StatelessWidget {
 
   static Widget _words(String words) =>
       Text(words, style: GameText.pixel(GamePalette.chalk, shadow: true));
+
+  Widget _capFor(Lesson lesson) => switch (lesson) {
+    Lesson.keepLow =>
+      isTouched
+          ? const KeyCap.picture(TouchIcons.creep, label: 'Creep')
+          : const KeyCap('Space'),
+    Lesson.crawlUnder =>
+      isTouched
+          ? const KeyCap.icon(TouchIcons.crawl, label: 'Crawl')
+          : const KeyCap('X'),
+    Lesson.throwBall =>
+      isTouched
+          ? const KeyCap.icon(TouchIcons.throwBall, label: 'Throw')
+          : const KeyCap('Click'),
+    Lesson.spillMarbles =>
+      isTouched
+          ? const KeyCap.icon(TouchIcons.marbles, label: 'Marbles')
+          : const KeyCap('R'),
+    Lesson.throwDuster =>
+      isTouched
+          ? const KeyCap.icon(TouchIcons.duster, label: 'Duster')
+          : const KeyCap('G'),
+    Lesson.run =>
+      isTouched
+          ? const KeyCap.icon(TouchIcons.run, label: 'Run')
+          : const KeyCap('Shift'),
+  };
+
+  static String _teaching(Lesson lesson) => switch (lesson) {
+    Lesson.keepLow => 'Keep low',
+    Lesson.crawlUnder => 'Crawl under it',
+    Lesson.throwBall => 'Throw a ball to draw him off',
+    Lesson.spillMarbles => 'Spill marbles behind you',
+    Lesson.throwDuster => 'Chalk duster in his face',
+    Lesson.run => 'Run',
+  };
 
   static String _offer(Interaction interaction) => switch (interaction) {
     Interaction.openDoor => 'Open door',

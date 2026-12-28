@@ -3,6 +3,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/game_setting
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
@@ -56,6 +57,33 @@ void main() {
       expect(events.first.type, GameEventType.ballThrown);
       expect(controller.world!.elapsed, frame);
       expect(controller.world!.takeEvents(), isEmpty);
+    });
+
+    test('a throw is still to be learned by one who lost his ball to a '
+        'retry, and is learned by throwing', () {
+      final session = sessionOf([
+        levelOf(const ['########', '#P...3.#', '########']),
+      ]);
+      addTearDown(session.dispose);
+      session.startNewGame();
+      session.world!.player.balls = 1;
+      session.tick(frame);
+      expect(session.hud.value!.lesson, Lesson.throwBall);
+
+      loseLevel(session);
+      session
+        ..retry()
+        ..tick(frame);
+      session.world!.player.balls = 1;
+      session.tick(frame);
+      expect(session.hud.value!.lesson, Lesson.throwBall);
+
+      session
+        ..intent.throwBall = true
+        ..tick(frame);
+      session.world!.player.balls = 1;
+      session.tick(frame);
+      expect(session.hud.value!.lesson, isNot(Lesson.throwBall));
     });
 
     test('pausing stops time and drops held input', () {

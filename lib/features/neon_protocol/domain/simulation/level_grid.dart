@@ -56,6 +56,7 @@ const Map<String, TileType> _tileLegend = {
   'm': TileType.cabinet,
   'D': TileType.door,
   'X': TileType.exit,
+  'Y': TileType.sideGate,
 };
 
 const Map<String, HunterProfile> _hunterLegend = {

@@ -9,10 +9,13 @@ import '../../helpers/rendered_pixels.dart';
 import '../../helpers/test_levels.dart';
 
 const _size = Size(400, 400);
+const double _frame = 1 / 60;
 
 void main() {
-  GameWorld watched({required double suspicion}) => GameWorld(
-    levelOf(['######', '#P..1#', '######']),
+  GameWorld watched({required double suspicion, int cellsOff = 6}) => GameWorld(
+    levelOf(
+      ['#P${'.' * (cellsOff - 1)}1#'.padRight(3)].expand(_walled).toList(),
+    ),
   )..hunters.single.suspicion = suspicion;
 
   Future<RenderedPixels> view(WidgetTester tester, GameWorld world) => drawn(
@@ -45,6 +48,73 @@ void main() {
     final slight = await edgeAt(0.3);
     expect(slight, greaterThan(0));
     expect(await edgeAt(0.9), greaterThan(slight));
+  });
+
+  group('the edges, with somebody near who has not found the player', () {
+    /// The darkness of the corner in each of the views that [effects] draws
+    /// of the [world], one after another.
+    Future<List<int>> edgesOver(
+      WidgetTester tester,
+      GameWorld world, {
+      required int frames,
+      ScreenEffects? effects,
+      bool isStill = false,
+      void Function()? betweenFrames,
+    }) async {
+      final drawing = effects ?? ScreenEffects();
+      final edges = <int>[];
+      for (var frame = 0; frame < frames; frame++) {
+        final pixels = await drawn(
+          tester,
+          _size,
+          (canvas) => drawing.render(canvas, _size, world, isStill: isStill),
+        );
+        edges.add(pixels.alphaAt(2, 2));
+        world.elapsed += _frame;
+        betweenFrames?.call();
+      }
+      return edges;
+    }
+
+    Future<int> edgeWith(WidgetTester tester, {required int cellsOff}) async =>
+        (await edgesOver(
+          tester,
+          watched(suspicion: 0, cellsOff: cellsOff),
+          frames: 1,
+        )).single;
+
+    testWidgets('close in as he comes nearer', (tester) async {
+      expect(await edgeWith(tester, cellsOff: 6), 0);
+      final near = await edgeWith(tester, cellsOff: 3);
+      expect(near, greaterThan(0));
+      expect(await edgeWith(tester, cellsOff: 1), greaterThan(near));
+    });
+
+    testWidgets('throb, unless the view is kept still', (tester) async {
+      GameWorld world() => watched(suspicion: 0, cellsOff: 3);
+      final throbbing = await edgesOver(tester, world(), frames: 12);
+      expect(throbbing.toSet().length, greaterThan(1));
+      final still = await edgesOver(tester, world(), frames: 12, isStill: true);
+      expect(still.toSet(), hasLength(1));
+    });
+
+    testWidgets('throb no more wildly late in a level, as he walks up', (
+      tester,
+    ) async {
+      final world = watched(suspicion: 0, cellsOff: 4)..elapsed = 100;
+      final hunter = world.hunters.single;
+      final edges = await edgesOver(
+        tester,
+        world,
+        frames: 40,
+        betweenFrames: () => hunter.position.x -= 1.5 * _frame,
+      );
+      final jumps = [
+        for (var frame = 1; frame < edges.length; frame++)
+          (edges[frame] - edges[frame - 1]).abs(),
+      ];
+      expect(jumps.reduce(math.max), lessThan(6));
+    });
   });
 
   testWidgets('water comes down only under a roof with the sprinklers on', (
@@ -94,3 +164,9 @@ void main() {
     expect((await view(tester, world)).alphaAt(40, 40), 0);
   });
 }
+
+Iterable<String> _walled(String row) => [
+  '#' * row.length,
+  row,
+  '#' * row.length,
+];

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/hunter_voices.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/hunter_lines.dart';
 import 'package:vector_math/vector_math.dart';
@@ -25,6 +26,43 @@ void main() {
     expect(voices.lineOf(moose, at: 12.4), isNotNull);
     expect(voices.lineOf(moose, at: 12.6), isNull);
     expect(voices.lineOf(HunterProfile.slink, at: 10), isNull);
+  });
+
+  test('one who goes to look at a ball says so, and one who hears feet '
+      'does not', () {
+    voices.hear(
+      GameEvent(
+        GameEventType.heardSomething,
+        Vector2.zero(),
+        hunter: moose,
+        cause: Giveaway.heardABall,
+      ),
+      at: 0,
+    );
+    expect(
+      voices.lineOf(moose, at: 1),
+      isIn(HunterLines.of(moose, HunterMoment.fellForIt)),
+    );
+    voices.hear(
+      GameEvent(
+        GameEventType.heardSomething,
+        Vector2.zero(),
+        hunter: moose,
+        cause: Giveaway.heardHisSteps,
+      ),
+      at: 5,
+    );
+    expect(
+      voices.lineOf(moose, at: 6),
+      isIn(HunterLines.of(moose, HunterMoment.heardSomething)),
+    );
+  });
+
+  test('nobody speaks at a moment that never comes to him', () {
+    voices.hear(eventOf(GameEventType.toldOff), at: 0);
+    expect(voices.lineOf(moose, at: 1), isNull);
+    voices.hear(eventOf(GameEventType.toldOff, HunterProfile.stroud), at: 0);
+    expect(voices.lineOf(HunterProfile.stroud, at: 1), isNotNull);
   });
 
   test('a newer line replaces the one he was saying', () {

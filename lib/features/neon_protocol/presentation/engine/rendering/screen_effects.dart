@@ -14,6 +14,12 @@ class ScreenEffects {
   static const double _secondsOfHurt = 0.4;
   static const double _secondsOutOfDetention = 1.5;
 
+  /// How dark the edges go when somebody who has not found the player is
+  /// right on top of him, and how fast they then throb.
+  static const double _dreadAtItsWorst = 0.5;
+  static const double _slowestThrob = 5;
+  static const double _quickestThrob = 11;
+
   static const double _arcRadius = 92;
   static const double _narrowestArc = 0.25;
   static const double _widestArc = 1.1;
@@ -31,13 +37,27 @@ class ScreenEffects {
   Gradient? _edge;
   Size? _edgeSize;
 
+  /// How far through a beat the dread is, and when it was last moved on.
+  double _throb = 0;
+  double _throbbedAt = 0;
+
   /// Whether the view is still coming back after a detention.
   static bool isDark(GameWorld world) =>
       world.secondsSinceDetention < _secondsOutOfDetention;
 
-  void render(Canvas canvas, Size size, GameWorld world) {
+  /// The edges hold steady where the view [isStill].
+  void render(
+    Canvas canvas,
+    Size size,
+    GameWorld world, {
+    bool isStill = false,
+  }) {
     if (_isUnderSprinklers(world)) _drawWater(canvas, size, world.elapsed);
-    _drawEdge(canvas, size, world.danger);
+    _drawEdge(
+      canvas,
+      size,
+      math.max(world.danger, _dreadOf(world, isStill: isStill)),
+    );
     _washOver(
       canvas,
       size,
@@ -87,6 +107,27 @@ class ScreenEffects {
     if (since >= seconds) return;
     _wash.color = color.withValues(alpha: strength * (1 - since / seconds));
     canvas.drawRect(Offset.zero & size, _wash);
+  }
+
+  /// Closes in and throbs like a pulse as somebody comes near who does not
+  /// know that the player is there.
+  double _dreadOf(GameWorld world, {required bool isStill}) {
+    final closeness = world.closeness;
+    final isBesideThePoint =
+        world.awareness == Awareness.chased || isDark(world);
+    if (closeness <= 0 || isBesideThePoint) return 0;
+    final rate = lerpDouble(_slowestThrob, _quickestThrob, closeness)!;
+    final throb = isStill ? 0.8 : _throbAt(world.elapsed, rate: rate);
+    return closeness * _dreadAtItsWorst * throb;
+  }
+
+  /// Moved on from where it was and not worked out from the clock, which a
+  /// change of pace late in a level would send it leaping round.
+  double _throbAt(double elapsed, {required double rate}) {
+    final sinceLast = (elapsed - _throbbedAt).clamp(0, GameWorld.longestStep);
+    _throbbedAt = elapsed;
+    _throb = (_throb + rate * sinceLast) % (2 * math.pi);
+    return 0.6 + 0.4 * math.sin(_throb);
   }
 
   static bool _isUnderSprinklers(GameWorld world) {

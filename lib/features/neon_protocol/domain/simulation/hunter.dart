@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -16,13 +17,19 @@ enum HunterState {
   /// On his way to a hiding place, and then at the door of it.
   checking,
   listening,
+
+  /// A teacher giving one of the rivals a piece of his mind.
+  scolding,
+
+  /// Running off, from a teacher or to fetch somebody.
+  fleeing,
   stunned;
 
   bool get isChase => this == chasing;
 
   bool get isAlert => switch (this) {
     searching || lookingAround || chasing || checking || listening => true,
-    waiting || patrolling || stunned => false,
+    waiting || patrolling || scolding || fleeing || stunned => false,
   };
 
   /// A hunter who sees stars is still to be reckoned with.
@@ -36,7 +43,9 @@ class Hunter {
     required LevelGrid grid,
     this.round = const [],
     this.roundIndex,
+    List<Cell> firstStops = const [],
   }) : home = position.clone(),
+       firstStops = [...firstStops],
        route = FlowField(grid, passesDoors: true),
        beat = _cellsAround(position, grid, profile.patrolRange);
 
@@ -67,6 +76,9 @@ class Hunter {
   /// Which of the level's rounds for him his [round] is, if it has any.
   final int? roundIndex;
 
+  /// Where he goes once, before he takes up his [round].
+  final List<Cell> firstStops;
+
   /// The index in [round] of where he goes next.
   int nextStop = 0;
 
@@ -89,8 +101,35 @@ class Hunter {
   /// Since he last became alert. One who only heard something has not.
   bool hasMadeOutPlayer = false;
 
-  /// The hiding place that he means to look into.
+  /// The most that his [suspicion] has come to since it was last nothing.
+  double peakSuspicion = 0;
+
+  /// What first brought him over, and what then left him in no doubt, since
+  /// he was last at his ease.
+  Giveaway? drawnBy;
+  Giveaway? sureBy;
+
+  /// The hiding place that he means to look into, and how many he has
+  /// looked into since he last became alert.
   Cell? placeToCheck;
+  int placesChecked = 0;
+
+  /// Where a noise came from that he only turns to look at.
+  Vector2? watchedPlace;
+
+  /// Where he last knew the player to be.
+  Vector2? lastSawPlayerAt;
+
+  /// Whom he is running to fetch, or giving a piece of his mind.
+  Hunter? helper;
+  Hunter? scolded;
+
+  /// Whether he came close to finding the player and missed him, which has
+  /// yet to be counted.
+  bool hasJustMissedHim = false;
+
+  /// Seconds since a teacher last sent him packing.
+  double secondsSinceScolded = double.infinity;
 
   /// Seconds for which he has heard somebody breathe in it.
   double breathHeard = 0;
@@ -112,6 +151,11 @@ class Hunter {
 
   bool get isChasing => state.isChase;
 
+  bool get isFleeing => state == HunterState.fleeing;
+
+  /// After the player or away from somebody.
+  bool get isRunning => isChasing || isFleeing;
+
   bool get isStunned => state == HunterState.stunned;
 
   bool get isReeling => reelingLeft > 0;
@@ -126,7 +170,7 @@ class Hunter {
       state == HunterState.patrolling ||
       state == HunterState.searching ||
       state == HunterState.checking ||
-      isChasing;
+      isRunning;
 
   bool get hasMoved => walked > walkedBefore;
 

@@ -43,6 +43,9 @@ LevelDefinition levelOf(
   Cell? detention,
   List<LevelArea> areas = const [],
   LevelDressing dressing = LevelDressing.none,
+  Map<HunterProfile, Round> firstStops = const {},
+  Message? opening,
+  BackWay? backWay,
 }) => LevelDefinition(
   name: 'Test level',
   briefing: briefing,
@@ -55,6 +58,9 @@ LevelDefinition levelOf(
   detention: detention,
   areas: areas,
   dressing: dressing,
+  firstStops: firstStops,
+  opening: opening,
+  backWay: backWay,
 );
 
 /// Walks along the player's row, stopping early only if the level ends.

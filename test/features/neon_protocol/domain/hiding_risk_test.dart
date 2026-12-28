@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:vector_math/vector_math.dart';
@@ -17,7 +16,7 @@ void main() {
   /// In the locker at (3, 0), with a hunter who has given up on finding him.
   GameWorld hidden({required bool hasMadeOutPlayer}) {
     final world = GameWorld(
-      levelOf(const ['###L#######', '#P......1.#', '###########']),
+      levelOf(const ['###L#######', '#P......2.#', '###########']),
       random: math.Random(7),
     );
     world.player
@@ -78,7 +77,10 @@ void main() {
       () => !world.player.isHiding || world.status != WorldStatus.running,
       PlayerIntent(),
     );
-    expect(world.elapsed - before, lessThan(HunterBrain.listenSeconds));
+    expect(
+      world.elapsed - before,
+      lessThan(world.hunters.single.profile.listenSeconds),
+    );
   });
 
   test('he goes away from one who holds his breath in time', () {
@@ -92,6 +94,59 @@ void main() {
     expect(world.player.isHiding, isTrue);
     expect(world.status, WorldStatus.running);
     expect(world.hunters.single.state, HunterState.patrolling);
+  });
+
+  group('a close shave', () {
+    /// In the locker at (7, 0) with the Head beside it, who looks into two.
+    GameWorld hiddenFromTheHead() {
+      final world = GameWorld(
+        levelOf(const ['###L###L###', '#P......1.#', '###########']),
+        random: math.Random(7),
+      );
+      world.player
+        ..position = Vector2(7.5, 1.5)
+        ..hideIn(7, 0, outwards: Vector2(0, 1));
+      world.hunters.single
+        ..position.setValues(6.5, 1.5)
+        ..enter(HunterState.lookingAround);
+      return world;
+    }
+
+    test('is counted for one who listened at his door, though he went on to '
+        'another before he gave up', () {
+      final world = hiddenFromTheHead();
+      final head = world.hunters.single;
+      runUntil(world, () => isListening(world), PlayerIntent());
+      expect(world.isListenedFor, isTrue);
+      runUntil(
+        world,
+        () => !isListening(world),
+        PlayerIntent()..holdBreath = true,
+      );
+      expect(head.state, HunterState.checking);
+      expect(world.closeShaves, 0);
+      final events = runUntil(world, () => !head.isAlert, PlayerIntent());
+      expect(world.closeShaves, 1);
+      expect(events, contains(GameEventType.closeShave));
+    });
+
+    test('is not counted for a miss that a detention came after', () {
+      final world = GameWorld(
+        levelOf(
+          const ['##########', '#P...2.#3#', '##########'],
+          detention: (x: 6, y: 1),
+        ),
+      );
+      final [teacher, rival] = world.hunters;
+      rival.hasJustMissedHim = true;
+      teacher.enter(HunterState.searching);
+      world.step(_step, PlayerIntent());
+      expect(world.closeShaves, 0);
+      world.player.position = teacher.position + Vector2(-0.3, 0);
+      runUntil(world, () => world.detentions > 0, PlayerIntent());
+      world.step(_step, PlayerIntent());
+      expect(world.closeShaves, 0);
+    });
   });
 
   test('breath held from the start runs out before he has gone', () {

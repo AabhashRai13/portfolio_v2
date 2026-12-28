@@ -3,6 +3,8 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 
 /// How much noise the player's feet make.
@@ -38,7 +40,11 @@ class HudState extends Equatable {
     this.location,
     this.marbles = 0,
     this.dusters = 0,
-    this.isInCover = false,
+    this.concealment,
+    this.isCoastClear = false,
+    this.isOverheard = false,
+    this.undoing,
+    this.lesson,
     this.isWorthLeaning = false,
     this.isWorthShoving = false,
     this.isListenedFor = false,
@@ -52,7 +58,7 @@ class HudState extends Equatable {
     this.message,
   });
 
-  factory HudState.of(GameWorld world) => HudState(
+  factory HudState.of(GameWorld world, {Lesson? lesson}) => HudState(
     objective: world.objectiveTitle,
     location: world.location,
     time: stopwatchTime(world.elapsed),
@@ -60,7 +66,14 @@ class HudState extends Equatable {
     detentions: world.level.detention == null ? null : world.detentions,
     noise: Noise.of(world.player),
     isHiding: world.player.isHiding,
-    isInCover: world.cover.isUsedBy(world.player),
+    concealment: world.concealment,
+    isCoastClear: world.isCoastClear,
+    isOverheard: world.isOverheard,
+    undoing: switch (world.freshUndoing) {
+      final undoing? => tellOf(undoing),
+      null => null,
+    },
+    lesson: lesson,
     isWorthLeaning: world.isWorthLeaning,
     isWorthShoving: world.isWorthShoving,
     isListenedFor: world.isListenedFor,
@@ -74,6 +87,8 @@ class HudState extends Equatable {
           item: errand.item,
           isHeld: !world.remainingErrands.contains(errand),
         ),
+      if (world.level.backWay case final backWay? when world.hasTheOpener)
+        (item: backWay.opener, isHeld: true),
     ],
     awareness: world.awareness,
     suspicion: (world.danger * suspicionSteps).ceil(),
@@ -101,8 +116,20 @@ class HudState extends Equatable {
   final Noise noise;
   final bool isHiding;
 
-  /// Down behind or under something, or with his back to a wall.
-  final bool isInCover;
+  /// How well he is kept from whoever is about, while somebody is.
+  final Concealment? concealment;
+
+  /// Whether he could leave his hiding place with nobody the wiser.
+  final bool isCoastClear;
+
+  /// Whether somebody hears his feet.
+  final bool isOverheard;
+
+  /// How the chase that has just begun came about.
+  final String? undoing;
+
+  /// What he might try now, that he has not tried before.
+  final Lesson? lesson;
   final bool isWorthLeaning;
   final bool isWorthShoving;
 
@@ -132,7 +159,11 @@ class HudState extends Equatable {
     detentions,
     noise,
     isHiding,
-    isInCover,
+    concealment,
+    isCoastClear,
+    isOverheard,
+    undoing,
+    lesson,
     isWorthLeaning,
     isWorthShoving,
     isListenedFor,

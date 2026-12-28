@@ -9,7 +9,6 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/spilt_marbles.dart';
@@ -440,11 +439,11 @@ void main() {
     bool hasBurst() =>
         standing().any((sprite) => sprite.frame == art.item(ItemSprite.burst));
 
-    hunter.reelingLeft = HunterBrain.reelSeconds;
+    hunter.reelingLeft = hunter.profile.reelSeconds;
     final slumped = standing().singleWhere((sprite) => sprite.sheet != null);
     expect(slumped.top, greaterThan(top));
     expect(hasBurst(), isTrue);
-    hunter.reelingLeft = HunterBrain.reelSeconds - 1;
+    hunter.reelingLeft = hunter.profile.reelSeconds - 1;
     expect(hasBurst(), isFalse);
   });
 

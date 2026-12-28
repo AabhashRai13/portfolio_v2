@@ -17,8 +17,9 @@ class HunterVoices {
 
   void hear(GameEvent event, {required double at}) {
     final hunter = event.hunter;
-    final moment = HunterMoment.of(event.type);
+    final moment = momentOf(event);
     if (hunter == null || moment == null) return;
+    if (HunterLines.of(hunter, moment).isEmpty) return;
     _spoken[hunter] = (line: _nextLine(hunter, moment), since: at);
   }
 

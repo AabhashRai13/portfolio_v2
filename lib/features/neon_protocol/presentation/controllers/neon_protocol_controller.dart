@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_rec
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 
@@ -47,12 +48,16 @@ class NeonProtocolController extends ChangeNotifier {
   final PlayerIntent intent = PlayerIntent();
   final ValueNotifier<HudState?> hud = ValueNotifier(null);
 
+  /// Kept for the whole visit, so that nothing is taught twice.
+  final Lessons _lessons = Lessons();
+
   GameScreen _screen = GameScreen.mainMenu;
   GameScreen _screenBehind = GameScreen.mainMenu;
   GameWorld? _world;
   int _levelIndex = 0;
   GameSettings _settings;
   ReportCard? _bestBefore;
+  Set<ExtraCredit> _creditBefore = const {};
 
   GameScreen get screen => _screen;
 
@@ -74,6 +79,13 @@ class NeonProtocolController extends ChangeNotifier {
   /// The best that the first level has been finished with so far.
   ReportCard? get bestOfFirstLevel =>
       _recordsRepository.bestOf(firstLevel.name);
+
+  /// The extra credit earned in the first level over all attempts.
+  Set<ExtraCredit> get creditOfFirstLevel =>
+      _recordsRepository.creditOf(firstLevel.name);
+
+  /// The extra credit earned in the level just finished before this attempt.
+  Set<ExtraCredit> get creditBefore => _creditBefore;
 
   /// Whether being caught sends the player back less than the whole level.
   bool get hasCheckpoint => _world?.checkpoint != null;
@@ -144,8 +156,9 @@ class NeonProtocolController extends ChangeNotifier {
     final world = _world;
     if (world == null || _screen != GameScreen.playing) return const [];
     world.step(dt, intent);
-    hud.value = HudState.of(world);
     final events = world.takeEvents();
+    _lessons.watch(world, events, dt);
+    hud.value = _hudOf(world);
     _leaveIfEnded(world);
     return events;
   }
@@ -165,7 +178,7 @@ class NeonProtocolController extends ChangeNotifier {
 
   void _play(GameWorld world, {GameScreen? behind}) {
     _world = world;
-    hud.value = HudState.of(world);
+    hud.value = _hudOf(world);
     intent.clear();
     _show(behind ?? GameScreen.playing);
   }
@@ -184,10 +197,17 @@ class NeonProtocolController extends ChangeNotifier {
     }
   }
 
+  HudState _hudOf(GameWorld world) =>
+      HudState.of(world, lesson: _lessons.suggestionFor(world));
+
   void _keepRecord(GameWorld world) {
-    final best = _bestBefore = _recordsRepository.bestOf(world.level.name);
-    if (best != null && !world.report.isBetterThan(best)) return;
-    _recordsRepository.save(world.level.name, world.report);
+    final name = world.level.name;
+    final report = world.report;
+    _creditBefore = _recordsRepository.creditOf(name);
+    _recordsRepository.addCredit(name, report.extraCredit);
+    final best = _bestBefore = _recordsRepository.bestOf(name);
+    if (best != null && !report.isBetterThan(best)) return;
+    _recordsRepository.save(name, report);
   }
 
   void _show(GameScreen screen) {

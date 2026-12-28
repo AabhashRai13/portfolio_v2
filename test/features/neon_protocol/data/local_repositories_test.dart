@@ -126,6 +126,44 @@ void main() {
       expect((best.chases, best.blowsTaken), (2, 3));
     });
 
+    test('a card keeps its close shaves', () {
+      repository.save(
+        'Last Period',
+        const ReportCard(
+          seconds: 60,
+          timesCaught: 0,
+          grade: Grade.a,
+          closeShaves: 4,
+        ),
+      );
+      expect(repository.bestOf('Last Period')!.closeShaves, 4);
+    });
+
+    test('extra credit adds up over attempts, each level with its own, and '
+        'survives a reload', () {
+      expect(repository.creditOf('Last Period'), isEmpty);
+      repository
+        ..addCredit('Last Period', {ExtraCredit.unseen})
+        ..addCredit('Last Period', {ExtraCredit.prompt, ExtraCredit.unseen})
+        ..addCredit('Another', {ExtraCredit.gentle});
+      final reloaded = LocalGameRecordsRepository(storage: () => stored);
+      expect(reloaded.creditOf('Last Period'), {
+        ExtraCredit.unseen,
+        ExtraCredit.prompt,
+      });
+      expect(reloaded.creditOf('Another'), {ExtraCredit.gentle});
+    });
+
+    test('credit that cannot be read counts as none, and a better card does '
+        'not wipe what was earned', () {
+      stored['neonProtocol.credit'] = jsonEncode({
+        'Last Period': ['unseen', 'no such credit', 7],
+      });
+      expect(repository.creditOf('Last Period'), {ExtraCredit.unseen});
+      repository.save('Last Period', card);
+      expect(repository.creditOf('Last Period'), {ExtraCredit.unseen});
+    });
+
     test('a record from before the subjects still loads', () {
       stored['neonProtocol.records'] = jsonEncode({
         'Last Period': {'seconds': 60, 'timesCaught': 2, 'grade': 'c'},

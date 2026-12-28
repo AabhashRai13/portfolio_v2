@@ -10,7 +10,13 @@ enum HunterMoment {
   checksHidingPlace,
   gaveUp,
   foundNothing,
-  cameRound;
+  cameRound,
+  fellForIt,
+
+  /// What a teacher says to a rival, and what the rival says as he goes.
+  toldOff,
+  sentPacking,
+  wentForHelp;
 
   static HunterMoment? of(GameEventType type) => switch (type) {
     GameEventType.heardSomething => heardSomething,
@@ -21,11 +27,19 @@ enum HunterMoment {
     GameEventType.gaveUp => gaveUp,
     GameEventType.foundNothing => foundNothing,
     GameEventType.cameRound => cameRound,
+    GameEventType.toldOff => toldOff,
+    GameEventType.sentPacking => sentPacking,
+    GameEventType.wentForHelp => wentForHelp,
     _ => null,
   };
 }
 
-/// What each of the five says, in his own way of putting it.
+/// The moment that an event is for whoever it is about.
+HunterMoment? momentOf(GameEvent event) =>
+    event.isADecoyTaken ? HunterMoment.fellForIt : HunterMoment.of(event.type);
+
+/// What each of the five says, in his own way of putting it. He has nothing
+/// to say at a moment that never comes to him.
 abstract final class HunterLines {
   static List<String> of(HunterProfile hunter, HunterMoment moment) =>
       switch (hunter) {
@@ -76,6 +90,17 @@ abstract final class HunterLines {
       'Somebody will answer for that.',
       'I shall remember that, Rice.',
     ],
+    HunterMoment.fellForIt => const [
+      'A ball. In my school.',
+      'Who threw that?',
+      'This will be confiscated.',
+    ],
+    HunterMoment.toldOff => const [
+      'You are not one of mine. Out.',
+      'Off my premises, young man.',
+      'St Aldric’s. I might have known.',
+    ],
+    HunterMoment.sentPacking || HunterMoment.wentForHelp => const [],
   };
 
   static List<String> _stroud(HunterMoment moment) => switch (moment) {
@@ -118,6 +143,17 @@ abstract final class HunterLines {
       'Right. Who did that?',
       'That’s a detention, that is.',
     ],
+    HunterMoment.fellForIt => const [
+      'Whose is this ball?',
+      'Who’s playing silly beggars?',
+      'No ball games indoors!',
+    ],
+    HunterMoment.toldOff => const [
+      'Oi! St Aldric’s! Hop it!',
+      'You’re not one of ours! Out!',
+      'Off the grounds, the lot of you!',
+    ],
+    HunterMoment.sentPacking || HunterMoment.wentForHelp => const [],
   };
 
   static List<String> _moose(HunterMoment moment) => switch (moment) {
@@ -157,6 +193,10 @@ abstract final class HunterLines {
       'Whatever.',
     ],
     HunterMoment.cameRound => const ['Ow.', 'My head.'],
+    HunterMoment.fellForIt => const ['Ball.', 'Ooh. Ball.', 'Mine now.'],
+    HunterMoment.sentPacking => const ['Teacher.', 'Going, sir.', 'Leg it.'],
+    HunterMoment.wentForHelp => const ['Lads!', 'Wait there.', 'Oi! Lads!'],
+    HunterMoment.toldOff => const [],
   };
 
   static List<String> _slink(HunterMoment moment) => switch (moment) {
@@ -199,6 +239,22 @@ abstract final class HunterLines {
       'Lucky, Rice. Very lucky.',
       'You’ll pay for that one.',
     ],
+    HunterMoment.fellForIt => const [
+      'Now who dropped that?',
+      'A ball. How careless.',
+      'I’ll watch that corner.',
+    ],
+    HunterMoment.sentPacking => const [
+      'Just leaving, sir.',
+      'We were never here.',
+      'Time to be elsewhere.',
+    ],
+    HunterMoment.wentForHelp => const [
+      'Back in a moment, Rice.',
+      'Don’t go anywhere.',
+      'I shan’t be long.',
+    ],
+    HunterMoment.toldOff => const [],
   };
 
   static List<String> _stub(HunterMoment moment) => switch (moment) {
@@ -241,5 +297,21 @@ abstract final class HunterLines {
       'Who did that? Not funny!',
       'I’m telling Moose.',
     ],
+    HunterMoment.fellForIt => const [
+      'Lads? Is that your ball?',
+      'Who threw that? Not funny!',
+      'A ball! Somebody’s here!',
+    ],
+    HunterMoment.sentPacking => const [
+      'Teacher! Run!',
+      'It wasn’t me, sir!',
+      'Leg it! Leg it!',
+    ],
+    HunterMoment.wentForHelp => const [
+      'I’m getting the others!',
+      'You wait there! Moose!',
+      'Right. I’m telling Moose.',
+    ],
+    HunterMoment.toldOff => const [],
   };
 }

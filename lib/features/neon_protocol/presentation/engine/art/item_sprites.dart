@@ -24,6 +24,7 @@ enum ItemSprite {
   openExit(_paintOpenExit),
   closedExit(_paintClosedExit),
   alarm(_paintAlarm),
+  query(_paintQuery),
   stars(_paintStars),
   burst(_paintBurst),
   swoosh(_paintSwoosh),
@@ -65,6 +66,28 @@ void _paintAlarm(SpriteBrush brush) => brush
   ..plate(const [(19, 4), (29, 4), (27, 30), (21, 30)], SchoolColors.playYellow)
   ..disc(const (24, 39), 4.5, SchoolColors.playYellow)
   ..halo(_centre, 22, SchoolColors.playYellow, strength: 0.5);
+
+/// Stands over the head of a hunter who is not sure what he has noticed.
+void _paintQuery(SpriteBrush brush) {
+  const hook = [
+    (15.0, 13.0),
+    (18.0, 7.0),
+    (24.0, 5.0),
+    (30.0, 7.0),
+    (33.0, 13.0),
+    (30.0, 19.0),
+    (24.0, 24.0),
+    (24.0, 30.0),
+  ];
+  for (var bend = 0; bend < hook.length - 1; bend++) {
+    brush
+      ..strut(hook[bend], hook[bend + 1], 6, SchoolColors.paintWhite)
+      ..disc(hook[bend + 1], 3, SchoolColors.paintWhite);
+  }
+  brush
+    ..disc(const (24, 39), 4.5, SchoolColors.paintWhite)
+    ..halo(_centre, 22, SchoolColors.paintWhite, strength: 0.4);
+}
 
 /// Go round the head of a hunter whom a ball has knocked silly.
 void _paintStars(SpriteBrush brush) {

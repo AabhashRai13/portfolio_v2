@@ -9,8 +9,8 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
@@ -83,6 +83,21 @@ void main() {
       expect(world.status, WorldStatus.escaped);
     });
 
+    test('with nobody about, the bolt cutters and the side gate do instead '
+        'of the gate key', () {
+      final world = GameWorld(school)..hunters.clear();
+      final sideGate = _cellsOf(world.grid).singleWhere(
+        (cell) => world.grid.tileAt(cell.$1, cell.$2) == TileType.sideGate,
+      );
+      walkTo(world, cellOf(world, PickupType.phone));
+      walkTo(world, cellOf(world, PickupType.boltCutters));
+      expect(world.isExitOpen, isFalse);
+      expect(world.objectiveTitle, contains('side gate'));
+      walkTo(world, sideGate);
+      expect(world.status, WorldStatus.escaped);
+      expect(world.hasLeftByTheBackWay, isTrue);
+    });
+
     test('walking straight out past everyone gets the player caught', () {
       final world = GameWorld(school, random: math.Random(1));
       walkTo(world, cellOf(world, PickupType.phone));
@@ -90,13 +105,43 @@ void main() {
       expect(world.status, WorldStatus.caught);
     });
 
-    test('nobody finds a player who waits where the day starts', () {
-      final world = GameWorld(school, random: math.Random(1));
-      for (var i = 0; i < 60 * 90; i++) {
-        world.step(step, PlayerIntent());
+    test('nobody notices a player who takes his first few seconds to look '
+        'about him', () {
+      for (var seed = 1; seed <= 8; seed++) {
+        final world = GameWorld(school, random: math.Random(seed));
+        while (world.elapsed < 8) {
+          world.step(step, PlayerIntent());
+        }
+        expect(world.danger, 0, reason: 'with seed $seed');
+        expect(world.awareness, Awareness.unnoticed, reason: 'with seed $seed');
       }
-      expect(world.status, WorldStatus.running);
-      expect(world.danger, 0);
+    });
+
+    test('Stub finds a player who only stands where the day starts', () {
+      for (var seed = 1; seed <= 8; seed++) {
+        final world = GameWorld(school, random: math.Random(seed));
+        while (world.undoing == null && world.elapsed < 60) {
+          world.step(step, PlayerIntent());
+        }
+        expect(world.undoing?.by, HunterProfile.stub, reason: 'seed $seed');
+        expect(world.undoing?.sureBy, Giveaway.sawHimInTheOpen);
+      }
+    });
+
+    test('Stub goes over the whole hall and then leaves it for his round', () {
+      final world = GameWorld(school, random: math.Random(1));
+      final stub = world.hunters.singleWhere(
+        (hunter) => hunter.profile == HunterProfile.stub,
+      );
+      world.player.hideIn(0, 4, outwards: Vector2(1, 0));
+      final visited = <String?>{};
+      while (world.elapsed < 120) {
+        world.step(step, PlayerIntent()..holdBreath = world.isListenedFor);
+        final (x, y) = (stub.position.x.floor(), stub.position.y.floor());
+        if (stub.firstStops.isEmpty) visited.add(school.areaAt(x, y)?.name);
+      }
+      expect(stub.firstStops, isEmpty);
+      expect(visited, contains('Front yard'));
     });
 
     void sendStroudOn(GameWorld world, Round round) {
@@ -111,21 +156,25 @@ void main() {
       );
     }
 
-    test('nobody chases a player who stands still in the hall for the first '
-        'minute, whichever round Mr Stroud is on', () {
-      const cells = [(x: 3, y: 3), (x: 4, y: 3), (x: 4, y: 5), (x: 6, y: 8)];
+    test('neither teacher comes into the hall in the first minute, whichever '
+        'round Mr Stroud is on', () {
       for (final round in school.rounds[HunterProfile.stroud]!) {
-        for (final (:x, :y) in cells) {
-          for (var seed = 1; seed <= 4; seed++) {
-            final world = GameWorld(school, random: math.Random(seed));
-            sendStroudOn(world, round);
-            world.player.position = Vector2(x + 0.5, y + 0.5);
-            while (world.elapsed < 60) {
-              world.step(step, PlayerIntent());
+        for (var seed = 1; seed <= 4; seed++) {
+          final world = GameWorld(school, random: math.Random(seed));
+          sendStroudOn(world, round);
+          world.player.hideIn(0, 4, outwards: Vector2(1, 0));
+          while (world.elapsed < 60) {
+            world.step(step, PlayerIntent());
+            for (final teacher in world.hunters) {
+              if (!teacher.profile.isStaff) continue;
+              final (x, y) = (
+                teacher.position.x.floor(),
+                teacher.position.y.floor(),
+              );
               expect(
-                world.takeEvents().map((event) => event.type),
-                isNot(contains(GameEventType.chaseBegan)),
-                reason: 'at $x, $y on $round with seed $seed',
+                school.areaAt(x, y)?.name,
+                isNot('Assembly hall'),
+                reason: '${teacher.profile.fullName} on $round, seed $seed',
               );
             }
           }
@@ -172,15 +221,15 @@ void main() {
     });
 
     test('every hunter keeps going round his part of the school', () {
-      const hall = (x: 2, y: 2);
+      const hall = (x: 0, y: 4);
       for (var seed = 1; seed <= 8; seed++) {
         final world = GameWorld(school, random: math.Random(seed));
-        world.player.position = Vector2(hall.x + 0.5, hall.y + 0.5);
+        world.player.hideIn(hall.x, hall.y, outwards: Vector2(1, 0));
         final stopsLeft = {
           for (final hunter in world.hunters) hunter: hunter.round.toSet(),
         };
-        for (var i = 0; i < 60 * 90; i++) {
-          world.step(step, PlayerIntent());
+        for (var i = 0; i < 60 * 300; i++) {
+          world.step(step, PlayerIntent()..holdBreath = world.isListenedFor);
           for (final MapEntry(key: hunter, value: stops) in stopsLeft.entries) {
             if (hunter.state != HunterState.waiting) continue;
             stops.remove((
@@ -272,7 +321,7 @@ void main() {
       final hatches = _cellsOf(
         grid,
       ).where((cell) => grid.tileAt(cell.$1, cell.$2) == TileType.hatch);
-      expect(hatches, hasLength(4));
+      expect(hatches, hasLength(5));
       for (final (x, y) in hatches) {
         final across = [(x - 1, y), (x + 1, y)];
         final down = [(x, y - 1), (x, y + 1)];
@@ -399,7 +448,7 @@ void main() {
           final isEdge =
               x == 0 || y == 0 || x == grid.width - 1 || y == grid.height - 1;
           final tile = grid.tileAt(x, y);
-          if (isEdge) expect(tile.isWall || tile == TileType.exit, isTrue);
+          if (isEdge) expect(tile.isWall || tile.isWayOut, isTrue);
         }
       });
 
@@ -446,9 +495,17 @@ void main() {
         }
       });
 
-      test('nobody sees the player at the start', () {
+      test('nobody sees the player at the start, but for whoever the level '
+          'sets on him, who is too far off to make him out', () {
         final world = GameWorld(level);
         for (final hunter in world.hunters) {
+          if (level.firstStops.containsKey(hunter.profile)) {
+            expect(
+              hunter.position.distanceTo(world.player.position),
+              greaterThan(hunter.profile.sightRange),
+            );
+            continue;
+          }
           expect(
             hasLineOfSight(world.grid, hunter.position, world.player.position),
             isFalse,

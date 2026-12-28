@@ -176,6 +176,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _widening = 0;
     _finish.settleOn(ViewLook.around(world));
     _voices.clear();
+    _minimap.forgetNoises();
   }
 
   @override
@@ -231,7 +232,12 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     if (world.player.isHiding) _hidingView.render(canvas, size);
     if (world.player.isTuckedUnder) _hidingView.renderUnderneath(canvas, size);
     if (!identical(world, _backdrop)) {
-      _effects.render(canvas, size, world);
+      _effects.render(
+        canvas,
+        size,
+        world,
+        isStill: controller.reducedMotion,
+      );
       if (!ScreenEffects.isDark(world)) {
         _lines.render(
           canvas,
@@ -305,6 +311,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       bearing: player.bearingOf(event.position - player.position),
     );
     _voices.hear(event, at: world.elapsed);
+    _minimap.hear(event, at: world.elapsed);
   }
 
   @override

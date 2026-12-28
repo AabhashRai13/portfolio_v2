@@ -200,4 +200,90 @@ void main() {
     expect(cardFor(65.9).time, '1:05');
     expect(cardFor(600).time, '10:00');
   });
+
+  group('extra credit', () {
+    ReportCard quietAfternoon({
+      double seconds = par,
+      int chases = 0,
+      int timesCaught = 0,
+      int blowsTaken = 0,
+      int detentions = 0,
+      int alarmsSounded = 0,
+      int decoys = 0,
+      int rivalsSentPacking = 0,
+      bool hasFoughtBack = false,
+      bool hasLeftByTheBackWay = false,
+    }) => ReportCard.of(
+      seconds: seconds,
+      parSeconds: par,
+      timesCaught: timesCaught,
+      chases: chases,
+      blowsTaken: blowsTaken,
+      detentions: detentions,
+      alarmsSounded: alarmsSounded,
+      decoys: decoys,
+      rivalsSentPacking: rivalsSentPacking,
+      hasFoughtBack: hasFoughtBack,
+      hasLeftByTheBackWay: hasLeftByTheBackWay,
+    );
+
+    test('a quiet, quick afternoon earns the four that need no trick', () {
+      expect(quietAfternoon().extraCredit, {
+        ExtraCredit.unseen,
+        ExtraCredit.gentle,
+        ExtraCredit.prompt,
+        ExtraCredit.unmarked,
+      });
+    });
+
+    test('each is lost by what it forbids', () {
+      bool has(ExtraCredit credit, ReportCard card) =>
+          card.extraCredit.contains(credit);
+
+      expect(has(ExtraCredit.unseen, quietAfternoon(chases: 1)), isFalse);
+      expect(
+        has(ExtraCredit.gentle, quietAfternoon(hasFoughtBack: true)),
+        isFalse,
+      );
+      expect(
+        has(ExtraCredit.gentle, quietAfternoon(alarmsSounded: 1)),
+        isFalse,
+      );
+      expect(
+        has(ExtraCredit.prompt, quietAfternoon(seconds: par + 1)),
+        isFalse,
+      );
+      expect(has(ExtraCredit.unmarked, quietAfternoon(blowsTaken: 1)), isFalse);
+      expect(has(ExtraCredit.unmarked, quietAfternoon(detentions: 1)), isFalse);
+    });
+
+    test('the rest are earned by a trick', () {
+      expect(
+        quietAfternoon(decoys: 2).extraCredit,
+        isNot(contains(ExtraCredit.conjurer)),
+      );
+      expect(
+        quietAfternoon(
+          decoys: 3,
+          rivalsSentPacking: 1,
+          hasLeftByTheBackWay: true,
+        ).extraCredit,
+        containsAll([
+          ExtraCredit.conjurer,
+          ExtraCredit.tellTale,
+          ExtraCredit.ownWayOut,
+        ]),
+      );
+    });
+
+    test('each has a title and a task of its own', () {
+      expect(
+        ExtraCredit.values.map((credit) => credit.title).toSet(),
+        hasLength(ExtraCredit.values.length),
+      );
+      for (final credit in ExtraCredit.values) {
+        expect(credit.task, isNotEmpty);
+      }
+    });
+  });
 }

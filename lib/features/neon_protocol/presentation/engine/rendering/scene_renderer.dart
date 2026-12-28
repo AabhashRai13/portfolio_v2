@@ -2,7 +2,6 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
@@ -386,7 +385,7 @@ class _WallFace {
     facingX = -stepX.toDouble();
     facingY = -stepY.toDouble();
     isUnderRoof = grid.isRoofed(frontX, frontY);
-    isWayOut = isAtEdge && grid.tileAt(frontX, frontY) == TileType.exit;
+    isWayOut = isAtEdge && grid.tileAt(frontX, frontY).isWayOut;
   }
 }
 

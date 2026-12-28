@@ -4,12 +4,22 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event
 import 'package:my_portfolio/features/neon_protocol/presentation/hunter_lines.dart';
 
 void main() {
-  test('every hunter has three lines for every moment, and two for coming '
-      'round', () {
+  bool comesTo(HunterMoment moment, HunterProfile hunter) => switch (moment) {
+    HunterMoment.toldOff => hunter.isStaff,
+    HunterMoment.sentPacking || HunterMoment.wentForHelp => !hunter.isStaff,
+    _ => true,
+  };
+
+  test('every hunter has three lines for every moment that comes to him, '
+      'and two for coming round', () {
     for (final hunter in HunterProfile.values) {
       for (final moment in HunterMoment.values) {
         final lines = HunterLines.of(hunter, moment);
         final reason = '$hunter, $moment';
+        if (!comesTo(moment, hunter)) {
+          expect(lines, isEmpty, reason: reason);
+          continue;
+        }
         final count = moment == HunterMoment.cameRound ? 2 : 3;
         expect(lines, hasLength(count), reason: reason);
         expect(lines.toSet(), hasLength(count), reason: reason);
