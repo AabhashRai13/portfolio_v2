@@ -156,9 +156,9 @@ class NeonProtocolController extends ChangeNotifier {
     final world = _world;
     if (world == null || _screen != GameScreen.playing) return const [];
     world.step(dt, intent);
-    _lessons.watch(world, dt);
-    hud.value = _hudOf(world);
     final events = world.takeEvents();
+    _lessons.watch(world, events, dt);
+    hud.value = _hudOf(world);
     _leaveIfEnded(world);
     return events;
   }

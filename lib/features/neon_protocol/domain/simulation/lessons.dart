@@ -1,3 +1,4 @@
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 
@@ -20,9 +21,6 @@ class Lessons {
 
   final Set<Lesson> _learned = {};
   double _secondsKeptLow = 0;
-  int _balls = 0;
-  int _marbles = 0;
-  int _dusters = 0;
 
   /// What would help the player now, if he has yet to learn it.
   Lesson? suggestionFor(GameWorld world) {
@@ -35,24 +33,26 @@ class Lessons {
   }
 
   /// Notes what the player has done in the [dt] seconds since it last
-  /// looked.
-  void watch(GameWorld world, double dt) {
+  /// looked, in which the [events] happened.
+  void watch(GameWorld world, Iterable<GameEvent> events, double dt) {
     final player = world.player;
     if (player.isLow) _secondsKeptLow += dt;
     _learnIf(_secondsKeptLow >= _secondsThatTeachKeepingLow, Lesson.keepLow);
     _learnIf(player.isTuckedUnder, Lesson.crawlUnder);
     _learnIf(player.isRunning && _isChased(world), Lesson.run);
-    _learnIf(player.balls < _balls, Lesson.throwBall);
-    _learnIf(player.marbles < _marbles, Lesson.spillMarbles);
-    _learnIf(player.dusters < _dusters, Lesson.throwDuster);
-    _balls = player.balls;
-    _marbles = player.marbles;
-    _dusters = player.dusters;
+    events.map(_lessonIn).nonNulls.forEach(_learned.add);
   }
 
   void _learnIf(bool hasDoneIt, Lesson lesson) {
     if (hasDoneIt) _learned.add(lesson);
   }
+
+  static Lesson? _lessonIn(GameEvent event) => switch (event.type) {
+    GameEventType.ballThrown => Lesson.throwBall,
+    GameEventType.marblesSpilt => Lesson.spillMarbles,
+    GameEventType.dusterThrown => Lesson.throwDuster,
+    _ => null,
+  };
 
   static bool _isTheMomentFor(Lesson lesson, GameWorld world) {
     final player = world.player;

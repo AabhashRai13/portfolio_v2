@@ -26,7 +26,7 @@ void main() {
   }) {
     for (var time = 0.0; time < seconds; time += _step) {
       world.step(_step, intent ?? PlayerIntent());
-      lessons.watch(world, _step);
+      lessons.watch(world, world.takeEvents(), _step);
     }
   }
 
@@ -67,6 +67,29 @@ void main() {
     );
     world.player.balls = 1;
     expect(lessons.suggestionFor(world), isNot(Lesson.throwBall));
+  });
+
+  test('what a retry takes out of his pockets was never thrown', () {
+    final caught = besideMoose();
+    final lessons = Lessons();
+    caught.player
+      ..balls = 1
+      ..marbles = 1
+      ..dusters = 1;
+    play(caught, lessons, seconds: _step);
+    final again = GameWorld.retrying(caught);
+    play(again, lessons, seconds: _step);
+    again.player
+      ..balls = 1
+      ..marbles = 1
+      ..dusters = 1;
+    expect(lessons.suggestionFor(again), Lesson.throwBall);
+    again.hunters.single
+      ..suspicion = 1
+      ..enter(HunterState.chasing);
+    expect(lessons.suggestionFor(again), Lesson.spillMarbles);
+    again.player.marbles = 0;
+    expect(lessons.suggestionFor(again), Lesson.throwDuster);
   });
 
   test('in a chase the marbles come first, then the duster, then running', () {
