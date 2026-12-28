@@ -27,6 +27,8 @@ class PlayingCardView extends StatelessWidget {
 
   static double heightFor(double width) => width * heightPerWidth;
 
+  static double cornerFor(double width) => width * 0.1;
+
   @override
   Widget build(BuildContext context) {
     final ink = card.suit.isRed
@@ -168,7 +170,7 @@ class CardShape extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: color,
-      borderRadius: BorderRadius.circular(width * 0.1),
+      borderRadius: BorderRadius.circular(PlayingCardView.cornerFor(width)),
       border: Border.all(color: edge, width: edgeWidth),
       boxShadow: [
         if (hasShadow)

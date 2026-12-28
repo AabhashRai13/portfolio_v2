@@ -18,6 +18,10 @@ class CardCluster extends StatelessWidget {
   });
 
   static const double _shownPerCard = 0.46;
+
+  /// The least of a card that shows when it is there to be tapped, so a
+  /// finger can find it on a phone.
+  static const double _leastToTap = 24;
   static const double _lift = 10;
   static const double _labelHeight = 14;
 
@@ -29,19 +33,22 @@ class CardCluster extends StatelessWidget {
   final PlayingCard? justDrawn;
   final ValueChanged<PlayingCard>? onTap;
 
-  static double widthFor(int cards, double cardWidth) =>
-      cardWidth + (cards - 1) * cardWidth * _shownPerCard;
+  double get _step {
+    final overlapped = cardWidth * _shownPerCard;
+    if (onTap == null || overlapped >= _leastToTap) return overlapped;
+    return _leastToTap;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final step = cardWidth * _shownPerCard;
+    final step = _step;
     final canLift = onTap != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: widthFor(cards.length, cardWidth),
+          width: cardWidth + (cards.length - 1) * step,
           height: PlayingCardView.heightFor(cardWidth) + (canLift ? _lift : 0),
           child: Stack(
             children: [
@@ -76,10 +83,60 @@ class CardCluster extends StatelessWidget {
       isMarked: card == selected || card == justDrawn,
     );
     if (onTap == null) return view;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return _CardToPick(
+      isSelected: card == selected,
+      isJustDrawn: card == justDrawn,
+      corner: PlayingCardView.cornerFor(cardWidth),
       onTap: () => onTap!(card),
-      child: MouseRegion(cursor: SystemMouseCursors.click, child: view),
+      child: view,
     );
   }
+}
+
+/// A card in the hand that can be picked: by pointer, or from the keyboard
+/// once it has focus. It tells a screen reader what its gold ring tells the
+/// eye.
+class _CardToPick extends StatefulWidget {
+  const _CardToPick({
+    required this.isSelected,
+    required this.isJustDrawn,
+    required this.corner,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool isSelected;
+  final bool isJustDrawn;
+  final double corner;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_CardToPick> createState() => _CardToPickState();
+}
+
+class _CardToPickState extends State<_CardToPick> {
+  bool _hasFocus = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: widget.isSelected,
+    value: widget.isJustDrawn ? 'just drawn' : null,
+    child: InkWell(
+      onTap: widget.onTap,
+      onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+      borderRadius: BorderRadius.circular(widget.corner),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.corner),
+          border: _hasFocus
+              ? Border.all(color: MarriageColors.cardFocus, width: 3)
+              : null,
+        ),
+        child: widget.child,
+      ),
+    ),
+  );
 }

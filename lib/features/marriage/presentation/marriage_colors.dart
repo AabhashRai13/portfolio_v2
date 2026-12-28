@@ -12,6 +12,7 @@ abstract final class MarriageColors {
   static const Color onGold = Color(0xFF2A2110);
   static const Color cardFace = Color(0xFFFFFDF8);
   static const Color cardEdge = Color(0x33000000);
+  static const Color cardFocus = Color(0xFF0B57D0);
   static const Color cardBack = Color(0xFF7A2E3A);
   static const Color cardBackLine = Color(0xFFE9C9A8);
   static const Color redSuit = Color(0xFFC0392B);
