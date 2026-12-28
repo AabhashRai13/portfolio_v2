@@ -36,7 +36,8 @@ class _NameFormState extends State<NameForm> {
 
   void _submit() {
     final name = _name.text.trim();
-    if (name.isNotEmpty) widget.onSubmit(name);
+    if (widget.isBusy || name.isEmpty) return;
+    widget.onSubmit(name);
   }
 
   @override

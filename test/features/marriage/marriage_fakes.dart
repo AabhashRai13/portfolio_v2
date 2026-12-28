@@ -145,6 +145,7 @@ class FakeMarriageTable implements MarriageTableRepository {
   @override
   Future<String> open({required String name, required int seats}) async {
     asked.add('open $name $seats');
+    await holdUp?.future;
     return openedId;
   }
 
