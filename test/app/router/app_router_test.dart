@@ -55,9 +55,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('/work/neon-protocol shows the game page', (tester) async {
-    await pumpAt(tester, '/work/neon-protocol');
+  testWidgets('/game/bunk shows the game page', (tester) async {
+    await pumpAt(tester, '/game/bunk');
     expect(find.byType(NeonProtocolPage), findsOneWidget);
+  });
+
+  testWidgets('/game leads to the one game there is', (tester) async {
+    final router = await pumpAt(tester, '/game');
+    expect(find.byType(NeonProtocolPage), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, '/game/bunk');
+  });
+
+  testWidgets('the game is no longer under /work', (tester) async {
+    await pumpAt(tester, '/work/neon-protocol');
+    expect(find.byType(NeonProtocolPage), findsNothing);
   });
 
   testWidgets('/about shows the about page', (tester) async {

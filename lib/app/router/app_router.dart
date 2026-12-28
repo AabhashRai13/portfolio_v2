@@ -55,14 +55,18 @@ class AppRouter {
                 ),
               ),
             ),
-            GoRoute(
-              path: AppRoutes.neonProtocolSegment,
-              pageBuilder: (context, state) => _sitePage(
-                state,
-                const AppThemeScope(child: NeonProtocolPage()),
-              ),
-            ),
           ],
+        ),
+        GoRoute(
+          path: AppRoutes.game,
+          redirect: (context, state) => AppRoutes.bunk,
+        ),
+        GoRoute(
+          path: AppRoutes.bunk,
+          pageBuilder: (context, state) => _sitePage(
+            state,
+            const AppThemeScope(child: NeonProtocolPage()),
+          ),
         ),
         GoRoute(
           path: AppRoutes.about,

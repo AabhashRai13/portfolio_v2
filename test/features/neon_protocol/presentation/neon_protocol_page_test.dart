@@ -140,7 +140,7 @@ void main() {
     testWidgets('leads to the work page from a deep link', (tester) async {
       setViewSize(tester, _desktop);
       final router = AppRouter.createRouter(
-        initialLocation: '/work/neon-protocol',
+        initialLocation: '/game/bunk',
       );
       addTearDown(router.dispose);
       await tester.pumpWidget(
