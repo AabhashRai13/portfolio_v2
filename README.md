@@ -18,7 +18,9 @@
 ## What's inside
 
 A Flutter Web app with a home page, projects, skills, contact form, a Markdown-driven
-blog, a newsletter signup, and a tiny game tucked away for fun. Backend is Firebase
+blog, a newsletter signup, and Bunk: a third-person stealth game, not linked from
+the site yet, in which you sneak out of school past three rivals and two teachers.
+None of it downloads until you open its page. Backend is Firebase
 (Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR
 merged to `main`.
 
@@ -48,10 +50,10 @@ lib/
     ├── skills/
     ├── contact/
     ├── newsletter/
-    └── game/
-        ├── data/         # datasources, models, repositories
-        ├── domain/       # entities, repository contracts, usecases
-        └── presentation/ # controllers, views, widgets
+    └── neon_protocol/
+        ├── data/         # the school's map, story, saved settings
+        ├── domain/       # game rules in pure Dart
+        └── presentation/ # controllers, engine (Flame), views, widgets
 ```
 
 ## Run it locally
@@ -61,6 +63,30 @@ flutter pub get
 flutter run -d chrome
 ```
 
+The game's sounds are CC0 recordings, credited in
+`assets/audio/neon_protocol/CREDITS.md`. To download and cut them again (needs
+ffmpeg):
+
+```bash
+tool/fetch_game_audio.sh
+```
+
+Its pixel font is drawn in a script too. After changing a letter, rebuild the font file:
+
+```bash
+dart run tool/generate_bunk_font.dart
+```
+
+Its characters are walk sheets drawn in Claude Design, one PNG for each side a
+character is seen from: `<name>_<front|front_diag|side|back_diag|back>.png` in
+`assets/images/neon_protocol/`.
+
+The player's crouching and crawling sheets, `rice_crouch_*.png` and
+`rice_crawl_*.png`, are drawn by a script that poses the same jointed figure. After changing a pose, draw them again (needs Chrome):
+
+```bash
+dart run tool/generate_player_sheets.dart
+```
 
 ## Contributing — blog contributions are *very* welcome 🎉
 
