@@ -27,7 +27,7 @@ AddDefaultCharset UTF-8
     Header append Vary Accept
   </FilesMatch>
   <FilesMatch "^index\.html$">
-    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </index.md>; rel=\"alternate\"; type=\"text/markdown\""
+    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
   </FilesMatch>
   # index.html requests main.dart.js?v=<hash>, so each build has its own URL.
   <FilesMatch "^main\.dart\.js$">
