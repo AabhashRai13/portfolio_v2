@@ -17,6 +17,7 @@ import 'package:my_portfolio/features/marriage/presentation/widgets/play_view.da
 import 'package:my_portfolio/features/marriage/presentation/widgets/round_result_view.dart';
 import 'package:my_portfolio/features/marriage/presentation/widgets/rules_dialog.dart';
 import 'package:my_portfolio/features/marriage/presentation/widgets/waiting_room.dart';
+import 'package:my_portfolio/features/marriage/presentation/widgets/watch_view.dart';
 
 /// One Marriage table, reached by its link. A guest who has no seat yet is
 /// asked for a name; after that the page follows the table.
@@ -129,6 +130,9 @@ class _MarriageTablePageState extends State<MarriageTablePage> {
         result: table.result!,
         onDeal: _whenFree(_controller.startRound),
       ),
+      TableStatus.playing
+          when table.round != null && table.seats[hand.seat].isJoining =>
+        WatchView(table: table, round: table.round!, seat: hand.seat),
       TableStatus.playing when table.round != null && hand.cards.count > 0 =>
         PlayView(
           controller: _controller,
@@ -165,9 +169,8 @@ class _MarriageTablePageState extends State<MarriageTablePage> {
         ),
         const SizedBox(height: 8),
         Text(
-          isFull
-              ? 'Every seat here is taken.'
-              : 'Tell the table your name and take a seat.',
+          _invitation(table, isFull: isFull),
+          textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 16,
             color: MarriageColors.onFeltMuted,
@@ -183,6 +186,15 @@ class _MarriageTablePageState extends State<MarriageTablePage> {
           ),
       ],
     );
+  }
+
+  String _invitation(TableView table, {required bool isFull}) {
+    if (isFull) return 'Every seat here is taken.';
+    if (table.isPlaying) {
+      return 'A round is being played. Take a seat now and you are dealt in '
+          'at the next deal.';
+    }
+    return 'Tell the table your name and take a seat.';
   }
 
   Widget _gone(BuildContext context) => Column(

@@ -40,6 +40,9 @@ export interface Seat {
   bot: boolean;
   tokenHash: string | null;
   away: boolean;
+  /// Sat down in the middle of a round: the table plays the cards already in
+  /// this seat, and the guest is dealt in at the next deal.
+  joining: boolean;
   handVersion: number;
 }
 
@@ -106,8 +109,8 @@ export function seatOf(table: Table, tokenHash: string): number {
   return seat;
 }
 
-/// Returning players get their own seat back; a newcomer takes over a bot's,
-/// cards and all, even in the middle of a round.
+/// Returning players get their own seat back; a newcomer takes a bot's. The
+/// cards a bot holds in the middle of a round are not handed over with it.
 export function sit(
   table: Table,
   name: string,
@@ -117,7 +120,10 @@ export function sit(
   const own = table.seats.findIndex((each) => each.tokenHash === tokenHash);
   const seat = own >= 0 ? own : table.seats.findIndex((each) => each.bot);
   if (seat < 0) throw new RuleError("Every seat at this table is taken.");
-  advance(table, clock, () => seatGuest(table, seat, name, tokenHash));
+  advance(table, clock, () => {
+    if (seat === own) welcomeBack(table.seats[seat], name);
+    else seatGuest(table, seat, name, tokenHash);
+  });
   return seat;
 }
 
@@ -157,6 +163,9 @@ export function play(
   clock: Clock,
 ): void {
   const round = roundInPlay(table);
+  if (table.seats[seat].joining) {
+    throw new RuleError("You are dealt in at the next deal.");
+  }
   advance(table, clock, () => {
     make(round, seat, action, clock.random);
     table.seats[seat].away = false;
@@ -187,6 +196,7 @@ export function publicView(table: Table) {
       name: seat.name,
       bot: seat.bot,
       away: seat.away,
+      joining: seat.joining,
       score: table.scores[index],
       handVersion: seat.handVersion,
       cards: round ? round.hands[index].length : 0,
@@ -211,7 +221,7 @@ export function publicView(table: Table) {
 export function handView(table: Table, seat: number) {
   const round = table.round;
   const base = { seat, handVersion: table.seats[seat].handVersion };
-  if (!round) return { ...base, inRound: false };
+  if (!round || table.seats[seat].joining) return { ...base, inRound: false };
   const isMyDiscard = round.turn === seat && round.phase === "discard";
   return {
     ...base,
@@ -273,6 +283,7 @@ function botSeat(seat: number, handVersion: number): Seat {
     bot: true,
     tokenHash: null,
     away: false,
+    joining: false,
     handVersion,
   };
 }
@@ -288,8 +299,15 @@ function seatGuest(
     bot: false,
     tokenHash,
     away: false,
+    joining: table.status === "playing",
     handVersion: table.seats[seat].handVersion + 1,
   };
+}
+
+function welcomeBack(seat: Seat, name: string): void {
+  seat.name = guestName(name);
+  seat.away = false;
+  seat.handVersion++;
 }
 
 function guestName(name: string): string {
@@ -331,11 +349,12 @@ function beginTurn(table: Table): void {
   if (round) table.seats[round.turn].handVersion++;
 }
 
-/// Bots and away players move at once. With nobody at the table to watch, the
+/// Bots and away players move at once, and so do the cards in a seat whose
+/// guest is waiting for the next deal. With nobody at the table to watch, the
 /// game waits instead of playing itself out.
 function letOthersPlay(table: Table, clock: Clock): void {
   const round = table.round;
-  if (!round || !table.seats.some(isPresent)) return;
+  if (!round || !table.seats.some(isWatching)) return;
   while (!round.ending && !isPresent(table.seats[round.turn])) {
     const seat = round.turn;
     playTurn(round, seat, clock.random);
@@ -343,7 +362,8 @@ function letOthersPlay(table: Table, clock: Clock): void {
   }
 }
 
-const isPresent = (seat: Seat): boolean => !seat.bot && !seat.away;
+const isWatching = (seat: Seat): boolean => !seat.bot && !seat.away;
+const isPresent = (seat: Seat): boolean => isWatching(seat) && !seat.joining;
 
 function recordMoves(table: Table): void {
   const round = table.round;
@@ -382,6 +402,7 @@ function conclude(table: Table): void {
   table.status = "roundOver";
   table.roundsPlayed++;
   table.round = null;
+  for (const seat of table.seats) seat.joining = false;
   touchAllHands(table);
 }
 

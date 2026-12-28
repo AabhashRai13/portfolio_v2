@@ -40,6 +40,7 @@ class MemoryStore implements TableStore {
 interface Hand {
   seat: number;
   handVersion: number;
+  inRound: boolean;
   groups: { cards: number[] }[];
   loose: number[];
   drawn: number | null;
@@ -97,6 +98,21 @@ class Room {
 
 const sizeOf = (hand: Hand): number =>
   hand.groups.flatMap((group) => group.cards).length + hand.loose.length;
+
+/// Plays Asha's turns until the round is over, the table playing the rest.
+async function playRoundOut(room: Room): Promise<void> {
+  for (let turns = 0; room.view.status === "playing"; turns++) {
+    assert.ok(turns < 500, "the round never ended");
+    let hand = await room.hand(ASHA, "draw");
+    if (hand.canSee) hand = await room.hand(ASHA, "see");
+    if (hand.canFinish) {
+      await room.ask(ASHA, "finish");
+      return;
+    }
+    const spare = [...hand.loose, ...hand.groups.flatMap((g) => g.cards)];
+    await room.ask(ASHA, "discard", { card: spare[0] });
+  }
+}
 
 /// Swaps a card into a seat's hand from wherever the deal put it.
 function giveCard(round: Round, seat: number, card: Card): void {
@@ -209,18 +225,7 @@ test("rounds play to the end and the scores sum to zero", async () => {
   await room.open(4);
   for (let round = 1; round <= 3; round++) {
     await room.ask(ASHA, "start");
-    let turns = 0;
-    while (room.view.status === "playing") {
-      assert.ok(turns++ < 500, "the round never ended");
-      let hand = await room.hand(ASHA, "draw");
-      if (hand.canSee) hand = await room.hand(ASHA, "see");
-      if (hand.canFinish) {
-        await room.ask(ASHA, "finish");
-        break;
-      }
-      const spare = [...hand.loose, ...hand.groups.flatMap((g) => g.cards)];
-      await room.ask(ASHA, "discard", { card: spare[0] });
-    }
+    await playRoundOut(room);
     const view = room.view;
     assert.equal(view.status, "roundOver");
     assert.equal(view.result!.round, round);
@@ -283,4 +288,56 @@ test("a seen guest is not offered a joker the guest before them threw", async ()
   const fresh = await room.hand(second, "hand");
   assert.equal(fresh.canTakeDiscard, false);
   await assert.rejects(room.ask(second, "take"), RuleError);
+});
+
+test("a newcomer mid-round watches a bot play on and is dealt in next", async () => {
+  const room = new Room();
+  await room.open(3);
+  await room.ask(ASHA, "start");
+
+  const watching = await room.hand(STRANGER, "sit", { name: "Chirag" });
+
+  assert.equal(watching.seat, 1);
+  assert.equal(watching.inRound, false, "a bot's cards are not handed over");
+  assert.deepEqual(await room.hand(STRANGER, "hand"), watching);
+  assert.ok(room.view.seats[1].joining);
+  assert.equal(room.view.seats[1].name, "Chirag");
+  await assert.rejects(room.ask(STRANGER, "draw"), RuleError);
+  const drawn = await room.hand(ASHA, "draw");
+  await room.ask(ASHA, "discard", { card: drawn.drawn! });
+  assert.equal(room.view.round!.turn, 0, "the table still plays seat 1");
+
+  await playRoundOut(room);
+  assert.ok(!room.view.seats[1].joining);
+  await room.ask(STRANGER, "start");
+  const dealt = await room.hand(STRANGER, "hand");
+  assert.ok(dealt.inRound);
+  assert.ok(sizeOf(dealt) >= 21);
+});
+
+test("leaving and sitting again mid-round shows no second hand", async () => {
+  const room = new Room();
+  await room.open(3);
+  await room.ask(BINOD, "sit", { name: "Binod" });
+  await room.ask(ASHA, "start");
+
+  await room.ask(BINOD, "leave");
+  const back = await room.hand(BINOD, "sit", { name: "Binod" });
+
+  assert.equal(back.inRound, false);
+  assert.ok(room.view.seats[back.seat].joining);
+});
+
+test("with only a newcomer watching, the table plays the round out", async () => {
+  const room = new Room();
+  await room.open(3);
+  await room.ask(ASHA, "start");
+  await room.ask(STRANGER, "sit", { name: "Chirag" });
+
+  room.clock.now += TURN_MS + 1;
+  await room.ask(STRANGER, "nudge");
+
+  assert.equal(room.view.status, "roundOver");
+  assert.ok(room.view.seats[0].away);
+  assert.ok(!room.view.seats[1].joining);
 });

@@ -58,6 +58,32 @@ void main() {
     expect(table.asked, contains('sit Asha'));
   });
 
+  testWidgets('a newcomer mid-round is told they are dealt in next', (
+    tester,
+  ) async {
+    table.held = null;
+    await pumpTable(tester);
+    await show(tester, tableView());
+
+    expect(find.textContaining('dealt in at the next deal'), findsOneWidget);
+  });
+
+  testWidgets('a guest who sat down mid-round watches without cards', (
+    tester,
+  ) async {
+    table.held = seatWithoutCards(seat: 1);
+    await pumpTable(tester);
+    await show(
+      tester,
+      tableView(seats: [seatJson('Binod'), seatJson('Asha', joining: true)]),
+    );
+
+    expect(find.textContaining('plays the cards already in'), findsOneWidget);
+    expect(find.textContaining('joins next deal'), findsOneWidget);
+    expect(find.text('Throw'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
   testWidgets('the waiting room shares the link and deals', (tester) async {
     await pumpTable(tester);
     await show(tester, tableView(status: 'lobby'));

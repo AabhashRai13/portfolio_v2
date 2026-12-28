@@ -43,6 +43,7 @@ Json seatJson(
   String name, {
   bool bot = false,
   bool away = false,
+  bool joining = false,
   int handVersion = 1,
   int cards = 21,
   bool seen = false,
@@ -50,6 +51,7 @@ Json seatJson(
   'name': name,
   'bot': bot,
   'away': away,
+  'joining': joining,
   'score': 0,
   'handVersion': handVersion,
   'cards': cards,
@@ -109,6 +111,14 @@ HandView handView({
   'canSee': canSee,
   'canFinish': canFinish,
 });
+
+/// What a guest holds who sat down mid-round: a seat and no cards.
+HandView seatWithoutCards({int seat = 0, int handVersion = 1}) =>
+    HandView.fromJson({
+      'seat': seat,
+      'handVersion': handVersion,
+      'inRound': false,
+    });
 
 /// A table that answers from what the test set, and remembers what it was
 /// asked.

@@ -16,6 +16,7 @@ class SeatView {
     required this.name,
     required this.isBot,
     required this.isAway,
+    required this.isJoining,
     required this.score,
     required this.handVersion,
     required this.cardCount,
@@ -27,6 +28,7 @@ class SeatView {
     name: json['name'] as String,
     isBot: json['bot'] as bool,
     isAway: json['away'] as bool,
+    isJoining: json['joining'] as bool? ?? false,
     score: json['score'] as int,
     handVersion: json['handVersion'] as int,
     cardCount: json['cards'] as int,
@@ -37,6 +39,9 @@ class SeatView {
   final String name;
   final bool isBot;
   final bool isAway;
+
+  /// Sat down mid-round: the table plays this seat until the next deal.
+  final bool isJoining;
   final int score;
   final int handVersion;
   final int cardCount;

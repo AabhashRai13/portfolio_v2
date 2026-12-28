@@ -64,6 +64,7 @@ class SeatChip extends StatelessWidget {
     if (seat.hasSeen) 'seen',
     if (isDealer) 'dealer',
     if (seat.isAway) 'away',
+    if (seat.isJoining) 'joins next deal',
     if (seat.isBot) 'bot',
     signed(seat.score),
   ].join(' · ');
