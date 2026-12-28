@@ -173,6 +173,26 @@ void main() {
     expect(table.asked, contains('draw'));
   });
 
+  testWidgets('the discard can be taken once another guest has thrown', (
+    tester,
+  ) async {
+    // The pile reads out its top card after its own label.
+    final discardPile = find.bySemanticsLabel(RegExp('^Take the discard'));
+    final seats = [seatJson('Asha'), seatJson('Binod')];
+    await pumpTable(tester);
+    await show(tester, tableView(turn: 1, seats: seats));
+    expect(discardPile, findsNothing);
+
+    table.heldAfter['hand'] = handView(handVersion: 2, canTakeDiscard: true);
+    seats[0] = seatJson('Asha', handVersion: 2);
+    await show(tester, tableView(seats: seats));
+
+    expect(find.textContaining('or take the discard'), findsOneWidget);
+    await tester.tap(discardPile);
+    await tester.pump();
+    expect(table.asked, containsAllInOrder(['hand', 'hand', 'take']));
+  });
+
   testWidgets('a card is tapped and then thrown', (tester) async {
     table.held = handView(drawn: 'KD');
     await pumpTable(tester);
