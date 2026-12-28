@@ -21,7 +21,7 @@ class MarriageTableController extends ChangeNotifier {
 
   static const Duration _tick = Duration(seconds: 1);
   static const Duration _graceBeforeNudging = Duration(seconds: 2);
-  static const Duration _betweenNudges = Duration(seconds: 5);
+  static const Duration _betweenRetries = Duration(seconds: 5);
   static const String _unreachable =
       'The table could not be reached. Check your connection.';
 
@@ -44,6 +44,7 @@ class MarriageTableController extends ChangeNotifier {
   StreamSubscription<TableView>? _watching;
   Timer? _clock;
   DateTime? _lastNudge;
+  DateTime? _lastHandFetch;
   bool _isDisposed = false;
 
   /// How far the table's clock is ahead of this device's, as of the table's
@@ -129,7 +130,14 @@ class MarriageTableController extends ChangeNotifier {
     _changed();
   }
 
+  /// A table snapshot that lands while a move is in flight is not acted on
+  /// then, so the hand is checked against it once the move is back.
   Future<void> _send(Future<HandView?> Function() move) async {
+    await _ask(move);
+    await _fetchHandIfStale();
+  }
+
+  Future<void> _ask(Future<HandView?> Function() move) async {
     if (isBusy) return;
     isBusy = true;
     notice = null;
@@ -166,18 +174,28 @@ class MarriageTableController extends ChangeNotifier {
     _changed();
   }
 
-  /// The hand changes without this guest doing anything when cards are dealt
-  /// and when the table plays an overdue turn for them.
+  /// The hand changes without this guest doing anything when cards are dealt,
+  /// when the turn comes round to them, and when the table plays an overdue
+  /// turn for them.
   Future<void> _fetchHandIfStale() async {
+    if (!_isHandStale || isBusy) return;
+    _lastHandFetch = _now();
+    await _ask(() => _repository.hand(tableId));
+  }
+
+  /// An answer to a move can be ahead of the table as last shown, so only a
+  /// table that is ahead of the hand makes the hand stale.
+  bool get _isHandStale {
     final mine = seat;
     final view = table;
-    if (mine == null || view == null || isBusy) return;
-    if (mine >= view.seats.length) return;
-    if (view.seats[mine].handVersion == hand!.handVersion) return;
-    await _send(() => _repository.hand(tableId));
+    if (mine == null || view == null || mine >= view.seats.length) return false;
+    return view.seats[mine].handVersion > hand!.handVersion;
   }
 
   void _onTick() {
+    if (_isHandStale && _isTimeToRetry(_lastHandFetch)) {
+      unawaited(_fetchHandIfStale());
+    }
     final view = table;
     if (view == null || !view.isPlaying) {
       secondsLeft.value = 0;
@@ -199,9 +217,11 @@ class MarriageTableController extends ChangeNotifier {
     return !view.seats[round.turn].isAway;
   }
 
+  bool _isTimeToRetry(DateTime? last) =>
+      last == null || _now().difference(last) >= _betweenRetries;
+
   Future<void> _nudge() async {
-    final last = _lastNudge;
-    if (last != null && _now().difference(last) < _betweenNudges) return;
+    if (!_isTimeToRetry(_lastNudge)) return;
     _lastNudge = _now();
     try {
       await _repository.nudge(tableId);

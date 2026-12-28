@@ -129,7 +129,14 @@ class FakeMarriageTable implements MarriageTableRepository {
 
   /// Null means this guest has no seat.
   HandView? held = handView();
+
+  /// Answers to particular requests, where they differ from [held].
+  final Map<String, HandView> heldAfter = {};
   String? refusal;
+  bool isUnreachable = false;
+
+  /// Set to keep every answer back until it completes.
+  Completer<void>? holdUp;
   String openedId = 'table1';
 
   @override
@@ -183,8 +190,10 @@ class FakeMarriageTable implements MarriageTableRepository {
 
   Future<HandView> _answer(String request) async {
     asked.add(request);
+    await holdUp?.future;
+    if (isUnreachable) throw const TableUnreachable();
     if (refusal case final String message) throw TableRefusal(message);
-    final answer = held;
+    final answer = heldAfter[request] ?? held;
     if (answer == null) {
       throw const TableRefusal('You are not sitting at this table.');
     }

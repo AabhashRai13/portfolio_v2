@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/marriage/presentation/controllers/marriage_table_controller.dart';
 
@@ -109,6 +111,42 @@ void main() {
     expect(controller.hand!.handVersion, 2);
   });
 
+  test('a hand the table changed during a move is fetched after it', () async {
+    final controller = controllerAt();
+    await controller.enter();
+    table
+      ..asked.clear()
+      ..heldAfter['hand'] = handView(handVersion: 2)
+      ..holdUp = Completer<void>();
+
+    final drawing = controller.drawFromStock();
+    table.views.add(
+      tableView(seats: [seatJson('Asha', handVersion: 2), seatJson('Maili')]),
+    );
+    await pumpEventQueue();
+    expect(table.asked, ['draw'], reason: 'one call at a time');
+
+    table.holdUp!.complete();
+    await drawing;
+
+    expect(table.asked, ['draw', 'hand']);
+    expect(controller.hand!.handVersion, 2);
+  });
+
+  test('a hand newer than the table has shown yet is kept', () async {
+    table.held = handView(handVersion: 3);
+    final controller = controllerAt();
+    await controller.enter();
+    table.asked.clear();
+
+    table.views.add(
+      tableView(seats: [seatJson('Asha', handVersion: 2), seatJson('Maili')]),
+    );
+    await pumpEventQueue();
+
+    expect(table.asked, isEmpty);
+  });
+
   /// Runs [check] on a controller that is at the table, on a device whose
   /// clock is [deviceAhead] of the test's, which is the table's own time. The
   /// test binding counts a running clock as a leak, so the controller is
@@ -180,6 +218,32 @@ void main() {
       });
     });
   }
+
+  testWidgets('a hand that could not be fetched is asked for again', (
+    tester,
+  ) async {
+    await atTable(tester, (controller) async {
+      table
+        ..asked.clear()
+        ..isUnreachable = true
+        ..views.add(
+          tableView(
+            seats: [seatJson('Asha', handVersion: 2), seatJson('Maili')],
+          ),
+        );
+      await tester.pump();
+      expect(table.asked, ['hand']);
+      expect(controller.notice, isNotNull);
+
+      table
+        ..isUnreachable = false
+        ..held = handView(handVersion: 2);
+      await tester.pump(const Duration(seconds: 6));
+
+      expect(table.asked, ['hand', 'hand']);
+      expect(controller.hand!.handVersion, 2);
+    });
+  });
 
   testWidgets('nobody is nudged over their own slow turn', (tester) async {
     await atTable(tester, (_) async {
