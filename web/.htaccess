@@ -28,4 +28,9 @@
   <FilesMatch "(_(front|side|back)(_diag)?\.png|\.wav|^BunkPixel\.ttf)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
+  # Each build keeps only the icons in use, under the same file names, so a
+  # cached copy from before a deploy lacks whatever icons that deploy added.
+  <FilesMatch "^(MaterialIcons-Regular\.otf|CupertinoIcons\.ttf|Font-Awesome-.+\.otf)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
 </IfModule>
