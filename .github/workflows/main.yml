@@ -101,9 +101,16 @@ jobs:
 
         # Left to itself lftp waits five minutes on a dead connection and tries
         # a thousand times, which hung a deploy for hours without a word.
+        #
+        # Hostinger turns unencrypted FTP away from 6 January 2027. lftp
+        # encrypts whenever the server offers to; forcing it means the password
+        # and the files never go out in the clear if the server stops offering.
         on_server() {
           lftp -c "
             set ssl:verify-certificate no;
+            set ftp:ssl-force yes;
+            set ftp:ssl-protect-data yes;
+            set ftp:ssl-protect-list yes;
             set cmd:fail-exit yes;
             set net:timeout 60;
             set net:max-retries 3;
