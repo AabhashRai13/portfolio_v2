@@ -18,9 +18,9 @@
 ## What's inside
 
 A Flutter Web app with a home page, projects, skills, contact form, a Markdown-driven
-blog, a newsletter signup, and Bunk: a third-person stealth game tucked away at
-`/work/neon-protocol`, in which you sneak out of school past three rivals and two
-teachers. None of it downloads until you open that page. Backend is Firebase
+blog, a newsletter signup, and Bunk: a third-person stealth game, not linked from
+the site yet, in which you sneak out of school past three rivals and two teachers.
+None of it downloads until you open its page. Backend is Firebase
 (Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR
 merged to `main`.
 
