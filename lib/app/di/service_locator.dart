@@ -24,6 +24,10 @@ import 'package:my_portfolio/features/blog_list/presentation/controllers/blog_li
 import 'package:my_portfolio/features/contact/data/repositories/email_js_contact_repository.dart';
 import 'package:my_portfolio/features/contact/domain/repositories/contact_repository.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
+import 'package:my_portfolio/features/marriage/data/firebase_marriage_table_repository.dart';
+import 'package:my_portfolio/features/marriage/data/guest_store.dart';
+import 'package:my_portfolio/features/marriage/domain/repositories/marriage_table_repository.dart';
+import 'package:my_portfolio/features/marriage/presentation/controllers/marriage_table_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
@@ -68,6 +72,7 @@ void setupDependencies() {
           await Firebase.initializeApp(
             options: DefaultFirebaseOptions.currentPlatform,
           );
+          if (_usesFirebaseEmulators) _pointAtEmulators();
           await getIt.get<FirebaseAppCheckService>().activate();
         },
       ),
@@ -173,5 +178,30 @@ void setupDependencies() {
     )
     ..registerLazySingleton<GameRecordsRepository>(
       LocalGameRecordsRepository.new,
+    )
+    ..registerLazySingleton<GuestStore>(GuestStore.new)
+    ..registerLazySingleton<MarriageTableRepository>(
+      () => FirebaseMarriageTableRepository(
+        functions: getIt.get<FirebaseFunctions>,
+        firestore: getIt.get<FirebaseFirestore>,
+        ready: getIt.get<FirebaseBootstrap>().ensureInitialized,
+        guest: getIt.get<GuestStore>(),
+      ),
+    )
+    ..registerFactoryParam<MarriageTableController, String, void>(
+      (tableId, _) => MarriageTableController(
+        repository: getIt.get<MarriageTableRepository>(),
+        guest: getIt.get<GuestStore>(),
+        tableId: tableId,
+      ),
     );
+}
+
+/// Set with `--dart-define=FIREBASE_EMULATORS=true` to play against
+/// `firebase emulators:start` instead of the live project.
+const bool _usesFirebaseEmulators = bool.fromEnvironment('FIREBASE_EMULATORS');
+
+void _pointAtEmulators() {
+  getIt.get<FirebaseFirestore>().useFirestoreEmulator('127.0.0.1', 8080);
+  getIt.get<FirebaseFunctions>().useFunctionsEmulator('127.0.0.1', 5001);
 }

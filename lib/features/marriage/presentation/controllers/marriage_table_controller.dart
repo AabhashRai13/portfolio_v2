@@ -1,0 +1,200 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:my_portfolio/features/marriage/data/guest_store.dart';
+import 'package:my_portfolio/features/marriage/domain/entities/hand_view.dart';
+import 'package:my_portfolio/features/marriage/domain/entities/playing_card.dart';
+import 'package:my_portfolio/features/marriage/domain/entities/table_view.dart';
+import 'package:my_portfolio/features/marriage/domain/repositories/marriage_table_repository.dart';
+
+/// One guest's side of a table: what everyone sees, this guest's own hand,
+/// and the moves they send.
+class MarriageTableController extends ChangeNotifier {
+  MarriageTableController({
+    required MarriageTableRepository repository,
+    required GuestStore guest,
+    required this.tableId,
+    DateTime Function() now = DateTime.now,
+  }) : _repository = repository,
+       _guest = guest,
+       _now = now;
+
+  static const Duration _tick = Duration(seconds: 1);
+  static const Duration _graceBeforeNudging = Duration(seconds: 2);
+  static const Duration _betweenNudges = Duration(seconds: 5);
+  static const String _unreachable =
+      'The table could not be reached. Check your connection.';
+
+  final MarriageTableRepository _repository;
+  final GuestStore _guest;
+  final DateTime Function() _now;
+  final String tableId;
+
+  /// Whole seconds left of the current turn.
+  final ValueNotifier<int> secondsLeft = ValueNotifier(0);
+
+  TableView? table;
+  HandView? hand;
+  PlayingCard? selected;
+  String? notice;
+  bool isBusy = false;
+  bool isGone = false;
+  bool hasLookedForSeat = false;
+
+  StreamSubscription<TableView>? _watching;
+  Timer? _clock;
+  DateTime? _lastNudge;
+  bool _isDisposed = false;
+
+  String get guestName => _guest.name;
+  bool get isSeated => hand != null;
+  int? get seat => hand?.seat;
+
+  bool get isMyTurn {
+    final round = table?.round;
+    return round != null && round.turn == seat;
+  }
+
+  bool get mustDraw => isMyTurn && table!.round!.phase == TurnPhase.draw;
+  bool get mustDiscard => isMyTurn && table!.round!.phase == TurnPhase.discard;
+  bool get isAway => seat != null && (table?.seats[seat!].isAway ?? false);
+
+  Jokers? get jokers {
+    final tiplu = hand?.tiplu ?? table?.result?.tiplu;
+    return tiplu == null ? null : Jokers(tiplu);
+  }
+
+  Future<void> enter() async {
+    _watching = _repository.watch(tableId).listen(_onTable, onError: _onLost);
+    _clock = Timer.periodic(_tick, (_) => _onTick());
+    try {
+      hand = await _repository.hand(tableId);
+    } on TableRefusal {
+      hand = null;
+    } on TableUnreachable {
+      notice = _unreachable;
+    }
+    hasLookedForSeat = true;
+    _changed();
+  }
+
+  Future<void> sit(String name) {
+    _guest.name = name.trim();
+    return _send(() => _repository.sit(tableId, name: name));
+  }
+
+  Future<void> comeBack() => sit(_guest.name);
+
+  Future<void> resize(int seats) =>
+      _send(() => _repository.resize(tableId, seats: seats));
+
+  Future<void> startRound() => _send(() => _repository.startRound(tableId));
+
+  Future<void> drawFromStock() =>
+      _send(() => _repository.drawFromStock(tableId));
+
+  Future<void> takeDiscard() => _send(() => _repository.takeDiscard(tableId));
+
+  Future<void> see() => _send(() => _repository.see(tableId));
+
+  Future<void> finish() => _send(() => _repository.finish(tableId));
+
+  Future<void> discardSelected() async {
+    final card = selected;
+    if (card == null) return;
+    await _send(() => _repository.discard(tableId, card));
+  }
+
+  Future<void> leave() async {
+    await _send(() async {
+      await _repository.leave(tableId);
+      return null;
+    });
+  }
+
+  void select(PlayingCard card) {
+    selected = selected == card ? null : card;
+    _changed();
+  }
+
+  void dismissNotice() {
+    notice = null;
+    _changed();
+  }
+
+  Future<void> _send(Future<HandView?> Function() move) async {
+    if (isBusy) return;
+    isBusy = true;
+    notice = null;
+    _changed();
+    try {
+      hand = await move();
+      selected = null;
+    } on TableRefusal catch (refusal) {
+      notice = refusal.message;
+    } on TableUnreachable {
+      notice = _unreachable;
+    }
+    isBusy = false;
+    _changed();
+  }
+
+  void _onTable(TableView view) {
+    table = view;
+    _onTick();
+    _changed();
+    unawaited(_fetchHandIfStale());
+  }
+
+  void _onLost(Object error) {
+    isGone = true;
+    notice = error is TableRefusal ? error.message : _unreachable;
+    _changed();
+  }
+
+  /// The hand changes without this guest doing anything when cards are dealt
+  /// and when the table plays an overdue turn for them.
+  Future<void> _fetchHandIfStale() async {
+    final mine = seat;
+    final view = table;
+    if (mine == null || view == null || isBusy) return;
+    if (mine >= view.seats.length) return;
+    if (view.seats[mine].handVersion == hand!.handVersion) return;
+    await _send(() => _repository.hand(tableId));
+  }
+
+  void _onTick() {
+    final view = table;
+    if (view == null || !view.isPlaying) {
+      secondsLeft.value = 0;
+      return;
+    }
+    final left = view.deadline.difference(_now());
+    secondsLeft.value = left.isNegative ? 0 : left.inSeconds + 1;
+    if (left < -_graceBeforeNudging) unawaited(_nudge());
+  }
+
+  Future<void> _nudge() async {
+    final last = _lastNudge;
+    if (last != null && _now().difference(last) < _betweenNudges) return;
+    _lastNudge = _now();
+    try {
+      await _repository.nudge(tableId);
+    } on Exception {
+      // Another browser at the table will ask, or this one asks again.
+    }
+  }
+
+  void _changed() {
+    if (!_isDisposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    unawaited(_watching?.cancel());
+    _clock?.cancel();
+    secondsLeft.dispose();
+    super.dispose();
+  }
+}

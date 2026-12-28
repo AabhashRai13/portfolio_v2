@@ -5,6 +5,8 @@ abstract final class AppRoutes {
   static const String allWork = '$work/$allWorkSegment';
   static const String game = '/game';
   static const String bunk = '$game/bunk';
+  static const String marriage = '$game/marriage';
+  static const String marriageTableSegment = ':tableId';
   static const String about = '/about';
   static const String contact = '/contact';
   static const String blog = '/blog';
@@ -14,4 +16,6 @@ abstract final class AppRoutes {
   static const String content = '/content';
 
   static String blogPost(String slug) => '$blog/$slug';
+
+  static String marriageTable(String tableId) => '$marriage/$tableId';
 }
