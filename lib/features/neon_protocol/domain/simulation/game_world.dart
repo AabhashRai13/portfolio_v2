@@ -223,7 +223,7 @@ class GameWorld {
   /// Whoever ended it, once the player is caught.
   HunterProfile? caughtBy;
 
-  /// How the last chase came about.
+  /// How the chase that is on came about, or how he was caught.
   Undoing? undoing;
   double _undoneAt = double.negativeInfinity;
   bool _hasSaidTheOpening = false;
@@ -461,6 +461,7 @@ class GameWorld {
       events: _events,
     );
     if (!wasPursued && _changesOfMind.isPursuitOn) chases++;
+    if (wasPursued && !_changesOfMind.isPursuitOn) undoing = null;
     for (var event = told; event < _events.length; event++) {
       _takeNoteOf(_events[event]);
     }
@@ -468,17 +469,11 @@ class GameWorld {
   }
 
   void _takeNoteOf(GameEvent change) {
-    final hunter = hunters
-        .where((hunter) => hunter.profile == change.hunter)
-        .firstOrNull;
+    final hunter = _hunterCalled(change.hunter);
     if (hunter == null) return;
     switch (change.type) {
       case GameEventType.chaseBegan:
-        undoing = (
-          by: hunter.profile,
-          drawnBy: hunter.drawnBy,
-          sureBy: hunter.sureBy,
-        );
+        undoing = _undoingBy(hunter);
         _undoneAt = elapsed;
       case GameEventType.heardSomething when change.isADecoyTaken:
         decoys++;
@@ -494,6 +489,12 @@ class GameWorld {
         break;
     }
   }
+
+  Hunter? _hunterCalled(HunterProfile? profile) =>
+      hunters.where((hunter) => hunter.profile == profile).firstOrNull;
+
+  static Undoing _undoingBy(Hunter hunter) =>
+      (by: hunter.profile, drawnBy: hunter.drawnBy, sureBy: hunter.sureBy);
 
   /// Counts a close shave, with a word from Rice where he has room for one.
   void _breatheAgain(Hunter hunter) {
@@ -663,10 +664,7 @@ class GameWorld {
     );
   }
 
-  int? _roundOf(HunterProfile profile) => hunters
-      .where((hunter) => hunter.profile == profile)
-      .firstOrNull
-      ?.roundIndex;
+  int? _roundOf(HunterProfile profile) => _hunterCalled(profile)?.roundIndex;
 
   /// Brings everybody to where the player stood, and the water down on all
   /// of them.
@@ -1039,6 +1037,8 @@ class GameWorld {
     status = WorldStatus.caught;
     timesCaught++;
     caughtBy = by;
+    final catcher = _hunterCalled(by);
+    undoing = catcher == null ? null : _undoingBy(catcher);
     _emit(GameEventType.caught, player.position);
   }
 
@@ -1059,6 +1059,7 @@ class GameWorld {
       _brain.sendBack(hunter);
     }
     _changesOfMind.forget(hunters);
+    undoing = null;
     _calls.clear();
     teacher.position = teacher.home.clone();
     stones.clear();

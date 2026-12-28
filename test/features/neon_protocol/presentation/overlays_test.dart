@@ -436,16 +436,21 @@ void main() {
       expect(controller.creditOfFirstLevel, earned);
     });
 
-    testWidgets('being caught tells how it began, and what to know of '
-        'whoever did it', (tester) async {
+    testWidgets('being caught tells how it began for whoever did it, and '
+        'what to know of him', (tester) async {
       await show(tester);
       controller.startNewGame();
       controller.world!.undoing = (
-        by: HunterProfile.moose,
-        drawnBy: Giveaway.heardADoor,
-        sureBy: Giveaway.sawHimRunning,
+        by: HunterProfile.stub,
+        drawnBy: null,
+        sureBy: Giveaway.sawHimInTheOpen,
       );
-      loseLevel(controller, to: HunterProfile.moose);
+      loseLevel(
+        controller,
+        to: HunterProfile.moose,
+        drewHim: Giveaway.heardADoor,
+        madeHimSure: Giveaway.sawHimRunning,
+      );
       await tester.pump();
       expect(
         find.textContaining(
@@ -453,6 +458,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.textContaining('Stub'), findsNothing);
       expect(find.textContaining('never looks in a locker'), findsOneWidget);
     });
 

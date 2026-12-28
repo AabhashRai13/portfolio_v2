@@ -164,6 +164,45 @@ void main() {
       expect(tellOf(world.undoing!), 'Moose walked right into you.');
     });
 
+    test('is forgotten once the chase is over', () {
+      final world = _worldOf(const [
+        '##############',
+        '#4..........P#',
+        '##############',
+      ]);
+      final slink = world.hunters.single;
+      _run(world, seconds: 10, until: () => slink.isChasing);
+      expect(world.undoing, isNotNull);
+      world.player.hideIn(12, 0, outwards: Vector2(0, 1));
+      _run(world, seconds: 30, until: () => !slink.isAlert);
+      expect(world.undoing, isNull);
+    });
+
+    test('is the catcher’s own business, for one who found him in a hiding '
+        'place long after somebody else’s chase', () {
+      final world =
+          _worldOf(const [
+              '###L#######',
+              '#P......2.#',
+              '###########',
+            ])
+            ..undoing = (
+              by: HunterProfile.stub,
+              drawnBy: null,
+              sureBy: Giveaway.sawHimRunning,
+            );
+      world.player
+        ..position = Vector2(3.5, 1.5)
+        ..hideIn(3, 0, outwards: Vector2(0, 1));
+      world.hunters.single
+        ..position.setValues(6.5, 1.5)
+        ..hasMadeOutPlayer = true
+        ..enter(HunterState.lookingAround);
+      _run(world, seconds: 30);
+      expect(world.caughtBy, HunterProfile.stroud);
+      expect(tellOf(world.undoing!), 'Mr Stroud heard you breathing.');
+    });
+
     test('names running, keeping low and a head round a corner apart', () {
       expect(
         {
