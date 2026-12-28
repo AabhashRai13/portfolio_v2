@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:vector_math/vector_math.dart';
@@ -17,7 +16,7 @@ void main() {
   /// In the locker at (3, 0), with a hunter who has given up on finding him.
   GameWorld hidden({required bool hasMadeOutPlayer}) {
     final world = GameWorld(
-      levelOf(const ['###L#######', '#P......1.#', '###########']),
+      levelOf(const ['###L#######', '#P......2.#', '###########']),
       random: math.Random(7),
     );
     world.player
@@ -78,7 +77,10 @@ void main() {
       () => !world.player.isHiding || world.status != WorldStatus.running,
       PlayerIntent(),
     );
-    expect(world.elapsed - before, lessThan(HunterBrain.listenSeconds));
+    expect(
+      world.elapsed - before,
+      lessThan(world.hunters.single.profile.listenSeconds),
+    );
   });
 
   test('he goes away from one who holds his breath in time', () {

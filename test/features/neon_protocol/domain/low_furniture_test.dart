@@ -169,7 +169,7 @@ void main() {
       ('under a desk', roomWithADesk, Vector2(4.95, 2.9)),
       ('in a hatch', roomsWithAHatch, Vector2(4.95, 2.75)),
     ]) {
-      for (final profile in HunterProfile.values) {
+      for (final profile in HunterProfile.values.where((who) => who.stoops)) {
         test('${profile.fullName}, $what', () {
           final world = _worldOf(rows);
           world.player.position = corner;

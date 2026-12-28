@@ -30,7 +30,11 @@ class LevelCompleteOverlay extends StatelessWidget {
         StoryText(controller.world?.level.debriefing ?? ''),
         if (controller.world?.report case final card?) ...[
           const SizedBox(height: 20),
-          _Report(card, bestBefore: controller.bestBefore),
+          _Report(
+            card,
+            bestBefore: controller.bestBefore,
+            creditBefore: controller.creditBefore,
+          ),
         ],
       ],
     );
@@ -39,10 +43,24 @@ class LevelCompleteOverlay extends StatelessWidget {
 
 /// How the level went, and how that compares with the best time before it.
 class _Report extends StatelessWidget {
-  const _Report(this.card, {required this.bestBefore});
+  const _Report(
+    this.card, {
+    required this.bestBefore,
+    required this.creditBefore,
+  });
 
   final ReportCard card;
   final ReportCard? bestBefore;
+
+  /// What had been earned before this attempt.
+  final Set<ExtraCredit> creditBefore;
+
+  Set<ExtraCredit> get _creditInAll => {...creditBefore, ...card.extraCredit};
+
+  /// Something to come back for.
+  ExtraCredit? get _stillToEarn => ExtraCredit.values
+      .where((credit) => !_creditInAll.contains(credit))
+      .firstOrNull;
 
   String get _comparison => switch (bestBefore) {
     null => 'Your first time out.',
@@ -67,8 +85,12 @@ class _Report extends StatelessWidget {
   };
 
   String? get _counts => switch (card) {
-    ReportCard(:final timesCaught, :final chases?, :final blowsTaken?) =>
-      'Caught $timesCaught · Chased $chases · Blows $blowsTaken',
+    ReportCard(:final timesCaught, :final chases?, :final blowsTaken?) => [
+      'Caught $timesCaught',
+      'Chased $chases',
+      'Blows $blowsTaken',
+      if (card.closeShaves case final shaves?) 'Close shaves $shaves',
+    ].join(' · '),
     _ => null,
   };
 
@@ -90,8 +112,42 @@ class _Report extends StatelessWidget {
       if (card.comment case final comment?)
         Text(comment, style: GameText.pixel(GamePalette.chalk, height: 1.4)),
       Text(_comparison, style: GameText.pixel(GamePalette.chalkDim)),
+      const SizedBox(height: 4),
+      Text(
+        'Extra credit ${_creditInAll.length} of ${ExtraCredit.values.length}',
+        style: GameText.pixel(GamePalette.chalkDim),
+      ),
+      Wrap(
+        spacing: 16,
+        runSpacing: 6,
+        children: ExtraCredit.values.map(_credit).toList(),
+      ),
+      if (_stillToEarn case final credit?)
+        Text(
+          'Next time: ${credit.task}.',
+          style: GameText.pixel(GamePalette.chalk, height: 1.4),
+        ),
     ],
   );
+
+  /// Bright for what this attempt earned, plain for what an earlier one did
+  /// and faint for what is still to earn.
+  Widget _credit(ExtraCredit credit) {
+    final isNew = card.extraCredit.contains(credit);
+    final isEarned = isNew || creditBefore.contains(credit);
+    return Semantics(
+      label: '${credit.title}: ${isEarned ? 'earned' : 'not yet'}',
+      excludeSemantics: true,
+      child: Text(
+        credit.title,
+        style: GameText.pixel(
+          isNew
+              ? GamePalette.pencil
+              : (isEarned ? GamePalette.chalk : GamePalette.slateLight),
+        ),
+      ),
+    );
+  }
 
   static Widget _mark(String subject, String mark) => MergeSemantics(
     child: Row(

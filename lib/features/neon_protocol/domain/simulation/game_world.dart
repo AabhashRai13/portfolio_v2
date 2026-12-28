@@ -15,6 +15,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/furniture.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
@@ -40,6 +41,19 @@ enum WorldStatus { running, caught, escaped }
 /// How much the hunters know of the player.
 enum Awareness { unnoticed, suspicious, spotted, chased }
 
+/// How well the player is kept from the eyes of whoever is near him.
+enum Concealment {
+  /// In a hiding place.
+  hidden,
+
+  /// Where none of them would see him, whichever way they looked.
+  outOfSight,
+
+  /// In view of somebody, but harder to make out than a boy on his feet.
+  keepingLow,
+  exposed,
+}
+
 class GameWorld {
   GameWorld(LevelDefinition level, {math.Random? random})
     : this._(level, random: random);
@@ -57,6 +71,7 @@ class GameWorld {
       grid,
       rounds: level.rounds,
       roundsGiven: roundsGiven,
+      firstStops: level.firstStops,
       random: _random,
     );
     player = population.player;
@@ -78,7 +93,9 @@ class GameWorld {
         for (final hunter in caught.hunters) hunter.profile: ?hunter.roundIndex,
       },
       random: random,
-    )..met.addAll(caught.met);
+    );
+    world.met.addAll(caught.met);
+    world.said.addAll(caught.said);
     final checkpoint = caught.checkpoint;
     if (checkpoint == null) return world;
     return world
@@ -88,6 +105,10 @@ class GameWorld {
       ..detentionsInAll = caught.detentionsInAll
       ..blowsTaken = caught.blowsTaken
       ..chases = caught.chases
+      ..closeShaves = caught.closeShaves
+      ..decoys = caught.decoys
+      ..rivalsSentPacking = caught.rivalsSentPacking
+      ..hasFoughtBack = caught.hasFoughtBack
       ..teachersHit = caught.teachersHit
       ..teachersShoved = caught.teachersShoved
       ..alarmsSounded = caught.alarmsSounded;
@@ -109,6 +130,15 @@ class GameWorld {
   static const double _secondsOnAir = 8;
   static const double _secondsOfARemark = 3;
   static const double _secondsOfTheRota = 5;
+
+  /// How long he looks about him before he says where he is going.
+  static const double _secondsBeforeTheOpening = 3.5;
+
+  /// How long the player is told what began a chase.
+  static const double _secondsOfAnUndoing = 5;
+
+  /// How near somebody has to be for the player's skin to crawl.
+  static const double _tooNearForComfort = 5;
 
   /// How many cells away Rice can tell who somebody is.
   static const double _recognisingRange = 10;
@@ -155,6 +185,22 @@ class GameWorld {
   /// being caught.
   int blowsTaken = 0;
   int chases = 0;
+
+  /// How often somebody who nearly had him gave him up.
+  int closeShaves = 0;
+
+  /// How often somebody went to look at a noise that he made to draw them.
+  int decoys = 0;
+
+  /// How often a teacher took a rival off his heels.
+  int rivalsSentPacking = 0;
+
+  /// Whether he has laid hands on anybody, or anything on them.
+  bool hasFoughtBack = false;
+
+  /// Whether he found the back way and left by it.
+  bool hasLeftByTheBackWay = false;
+  bool hasTheOpener = false;
   int teachersHit = 0;
   int teachersShoved = 0;
   int alarmsSounded = 0;
@@ -169,11 +215,18 @@ class GameWorld {
   int detentionsInAll = 0;
   double secondsSinceDetention = double.infinity;
 
-  /// Those whom Rice has already had something to say about.
+  /// Those whom Rice has already had something to say about, and what else
+  /// he has said that he says only once.
   final Set<HunterProfile> met = {};
+  final Set<Aside> said = {};
 
   /// Whoever ended it, once the player is caught.
   HunterProfile? caughtBy;
+
+  /// How the last chase came about.
+  Undoing? undoing;
+  double _undoneAt = double.negativeInfinity;
+  bool _hasSaidTheOpening = false;
 
   final math.Random _random;
   late final Fixtures _fixtures = Fixtures(
@@ -200,13 +253,35 @@ class GameWorld {
 
   bool get isExitOpen => remainingErrands.isEmpty;
 
-  String get objective => isExitOpen
-      ? 'Get to the ${level.exit}'
-      : remainingErrands.first.objective;
+  /// Whether he has what opens the back way, and everything that he came
+  /// for but what it spares him.
+  bool get isBackWayOpen {
+    final backWay = level.backWay;
+    return backWay != null &&
+        hasTheOpener &&
+        remainingErrands.every((errand) => errand.item == backWay.insteadOf);
+  }
+
+  bool isOpen(TileType wayOut) => switch (wayOut) {
+    TileType.exit => isExitOpen,
+    TileType.sideGate => isBackWayOpen,
+    _ => false,
+  };
+
+  String get objective {
+    if (isExitOpen) return 'Get to the ${level.exit}';
+    final errand = remainingErrands.first.objective;
+    return isBackWayOpen
+        ? '$errand, or leave by the ${level.backWay!.exit}'
+        : errand;
+  }
 
   /// The objective in as few words as the level has for it.
-  String get objectiveTitle =>
-      isExitOpen ? objective : remainingErrands.first.title ?? objective;
+  String get objectiveTitle {
+    if (isExitOpen) return objective;
+    final errand = remainingErrands.first.title ?? objective;
+    return isBackWayOpen ? '$errand, or the ${level.backWay!.exit}' : errand;
+  }
 
   /// The name of the part of the level that the player is in, if it has one.
   /// A hiding place in a wall counts as part of where he got in from.
@@ -253,6 +328,59 @@ class GameWorld {
   double get danger =>
       hunters.fold(0, (most, hunter) => math.max(most, hunter.suspicion));
 
+  /// How well he is kept from whoever is about, which is nobody's business
+  /// while nobody is.
+  Concealment? get concealment {
+    if (player.isHiding) return Concealment.hidden;
+    final near = hunters.where(isAwareOf);
+    if (near.isEmpty) return null;
+    if (!near.any((hunter) => _brain.couldSee(hunter, player))) {
+      return Concealment.outOfSight;
+    }
+    return player.isLow || player.isLeaning
+        ? Concealment.keepingLow
+        : Concealment.exposed;
+  }
+
+  /// Whether a player in a hiding place could come out with nobody the
+  /// wiser.
+  bool get isCoastClear {
+    final entrance = player.hidingEntrance;
+    return entrance != null &&
+        hunters.every(
+          (hunter) =>
+              !hunter.isAlert &&
+              !_isInEarshot(hunter) &&
+              !_brain.couldSeePlace(hunter, entrance),
+        );
+  }
+
+  /// How near the nearest of them is who has not found him, from 0 a few
+  /// cells off to 1 on top of him.
+  double get closeness {
+    var nearest = _tooNearForComfort;
+    for (final hunter in hunters) {
+      if (hunter.isChasing || hunter.isHelpless || hunter.isFleeing) continue;
+      nearest = math.min(nearest, _distanceTo(hunter));
+    }
+    return 1 - nearest / _tooNearForComfort;
+  }
+
+  /// Whether his feet are heard by somebody just now.
+  bool get isOverheard {
+    final reach = footstepReach;
+    return reach > 0 &&
+        hunters.any(
+          (hunter) =>
+              !hunter.isStunned &&
+              _distanceTo(hunter) <= reach * hunter.profile.hearing,
+        );
+  }
+
+  /// How the chase that is on came about, for as long as it is news.
+  Undoing? get freshUndoing =>
+      elapsed - _undoneAt < _secondsOfAnUndoing ? undoing : null;
+
   ReportCard get report => ReportCard.of(
     seconds: elapsed,
     parSeconds: level.parSeconds,
@@ -263,6 +391,11 @@ class GameWorld {
     teachersHit: teachersHit,
     teachersShoved: teachersShoved,
     alarmsSounded: alarmsSounded,
+    closeShaves: closeShaves,
+    decoys: decoys,
+    rivalsSentPacking: rivalsSentPacking,
+    hasFoughtBack: hasFoughtBack,
+    hasLeftByTheBackWay: hasLeftByTheBackWay,
   );
 
   Awareness get awareness {
@@ -321,12 +454,62 @@ class GameWorld {
 
   void _tellChangesOfMind() {
     final wasPursued = _changesOfMind.isPursuitOn;
+    final told = _events.length;
     _changesOfMind.tell(
       hunters,
       playerPosition: player.position,
       events: _events,
     );
     if (!wasPursued && _changesOfMind.isPursuitOn) chases++;
+    for (var event = told; event < _events.length; event++) {
+      _takeNoteOf(_events[event]);
+    }
+    hunters.where((hunter) => hunter.hasJustMissedHim).forEach(_breatheAgain);
+  }
+
+  void _takeNoteOf(GameEvent change) {
+    final hunter = hunters
+        .where((hunter) => hunter.profile == change.hunter)
+        .firstOrNull;
+    if (hunter == null) return;
+    switch (change.type) {
+      case GameEventType.chaseBegan:
+        undoing = (
+          by: hunter.profile,
+          drawnBy: hunter.drawnBy,
+          sureBy: hunter.sureBy,
+        );
+        _undoneAt = elapsed;
+      case GameEventType.heardSomething when change.isADecoyTaken:
+        decoys++;
+        _sayOnce(Aside.decoy);
+      case GameEventType.sentPacking:
+        if (hunter.stateBefore.isAlert) rivalsSentPacking++;
+        if (_distanceTo(hunter) <= _recognisingRange) {
+          _sayOnce(Aside.scolding);
+        }
+      case GameEventType.wentForHelp:
+        _sayOnce(Aside.help);
+      case _:
+        break;
+    }
+  }
+
+  /// Counts a close shave, with a word from Rice where he has room for one.
+  void _breatheAgain(Hunter hunter) {
+    hunter.hasJustMissedHim = false;
+    if (hunters.any((hunter) => hunter.isAlert)) return;
+    closeShaves++;
+    _emit(GameEventType.closeShave, player.position);
+    if (message != null) return;
+    _say(
+      Message('Rice', sighsOfRelief[_random.nextInt(sighsOfRelief.length)]),
+      seconds: _secondsOfARemark,
+    );
+  }
+
+  void _sayOnce(Aside aside) {
+    if (said.add(aside)) _say(aside.message, seconds: _secondsOfARemark);
   }
 
   void _movePlayer(PlayerIntent intent, double dt) {
@@ -347,9 +530,16 @@ class GameWorld {
         weight: player.isRunning ? 1 : _weightOfAStepAtAWalk,
       );
     }
-    final muffling = haze.loudnessShare(underRoof: _isUnderRoof(player));
-    _makeNoise(player.position, player.loudness * muffling);
+    _makeNoise(
+      player.position,
+      footstepReach,
+      player.isRunning ? NoiseKind.running : NoiseKind.steps,
+    );
   }
+
+  /// How many cells off his feet are heard just now.
+  double get footstepReach =>
+      player.loudness * haze.loudnessShare(underRoof: _isUnderRoof(player));
 
   bool _isUnderRoof(Player player) =>
       grid.isRoofed(player.position.x.floor(), player.position.y.floor());
@@ -386,7 +576,7 @@ class GameWorld {
     if (player.marbles == 0 || !_hasRoomToUseHisArms) return;
     player.marbles--;
     marbles.add(SpiltMarbles(player.position));
-    _makeNoise(player.position.clone(), _marblesLoudness);
+    _makeNoise(player.position.clone(), _marblesLoudness, NoiseKind.marbles);
     _emit(GameEventType.marblesSpilt, player.position);
   }
 
@@ -400,7 +590,12 @@ class GameWorld {
 
   void _fallOver(Hunter hunter) {
     _brain.stun(hunter);
-    _calls.add((position: hunter.position.clone(), loudness: _fallLoudness));
+    hasFoughtBack = true;
+    _calls.add((
+      position: hunter.position.clone(),
+      loudness: _fallLoudness,
+      kind: NoiseKind.fall,
+    ));
     _emit(GameEventType.fellOver, hunter.position, hunter: hunter.profile);
     _say(_remarkOnAFall(hunter.profile), seconds: _secondsOfARemark);
   }
@@ -420,6 +615,7 @@ class GameWorld {
 
   void _shoveBack(Hunter hunter) {
     _brain.shoveBack(hunter, player);
+    hasFoughtBack = true;
     if (hunter.profile.isStaff) teachersShoved++;
     _emit(GameEventType.shoved, hunter.position, hunter: hunter.profile);
   }
@@ -439,7 +635,9 @@ class GameWorld {
         eye.settle(player, grid);
         _emit(GameEventType.leftHiding, player.position);
       case Interaction.openDoor:
-        if (!player.isLow) _makeNoise(_fixtures.facedCentre, _doorLoudness);
+        if (!player.isLow) {
+          _makeNoise(_fixtures.facedCentre, _doorLoudness, NoiseKind.door);
+        }
       case Interaction.soundAlarm:
         _soundAlarm();
       case Interaction.useExtinguisher:
@@ -477,7 +675,7 @@ class GameWorld {
     haze.startSprinklers();
     _ringingAlarm = _fixtures.facedCentre;
     _nextRing = elapsed;
-    _makeNoise(player.position.clone(), _alarmLoudness);
+    _makeNoise(player.position.clone(), _alarmLoudness, NoiseKind.alarm);
     _say(
       const Message('Rice', 'Fire drill. Everybody out.'),
       seconds: _secondsOfARemark,
@@ -507,9 +705,11 @@ class GameWorld {
       final isInTheBurst =
           hunter.position.distanceTo(place) < PowderCloud.radius &&
           hasLineOfSight(grid, place, hunter.position);
-      if (isInTheBurst && !hunter.isStunned) _brain.stun(hunter);
+      if (!isInTheBurst || hunter.isStunned) continue;
+      _brain.stun(hunter);
+      hasFoughtBack = true;
     }
-    _makeNoise(place.clone(), _powderLoudness);
+    _makeNoise(place.clone(), _powderLoudness, NoiseKind.powder);
   }
 
   void _updateDusters(double dt) => dusters.removeWhere((duster) {
@@ -532,7 +732,7 @@ class GameWorld {
     for (final ball in balls) {
       final hasBounced = ball.update(dt, grid);
       if (hasBounced) {
-        _makeNoise(ball.position, _ballLoudness);
+        _makeNoise(ball.position, _ballLoudness, NoiseKind.ball);
         _emit(GameEventType.ballBounced, ball.position);
       }
       _strikeWhoeverIsInTheWay(ball);
@@ -560,8 +760,9 @@ class GameWorld {
     ball.glanceOff(struck.position);
     if (struck.isStunned) return;
     _brain.stun(struck);
+    hasFoughtBack = true;
     if (struck.profile.isStaff) teachersHit++;
-    _makeNoise(struck.position, _ballLoudness);
+    _makeNoise(struck.position, _ballLoudness, NoiseKind.ball);
     _emit(GameEventType.ballHit, struck.position);
     _say(_remarkOnHitting(struck.profile), seconds: _secondsOfARemark);
   }
@@ -648,7 +849,11 @@ class GameWorld {
     if (hunter.hasCalledTheOthers) return;
     if (!HunterBrain.hasSpottedPlayer(hunter)) return;
     hunter.hasCalledTheOthers = true;
-    _calls.add((position: player.position.clone(), loudness: _callLoudness));
+    _calls.add((
+      position: player.position.clone(),
+      loudness: _callLoudness,
+      kind: NoiseKind.call,
+    ));
     _emit(
       hunter.profile.isStaff
           ? GameEventType.whistleBlown
@@ -683,6 +888,7 @@ class GameWorld {
   void _takeItem(Pickup item) {
     item.collected = true;
     _emit(GameEventType.itemTaken, item.position);
+    if (item.type == level.backWay?.opener) return _takeTheOpener();
     final errand = remainingErrands.indexWhere((e) => e.item == item.type);
     if (errand < 0) return;
     _say(remainingErrands.removeAt(errand).reply, seconds: _secondsOnAir);
@@ -697,6 +903,11 @@ class GameWorld {
     if (isExitOpen) _emit(GameEventType.exitOpened, item.position);
   }
 
+  void _takeTheOpener() {
+    hasTheOpener = true;
+    _say(level.backWay!.reply, seconds: _secondsOnAir);
+  }
+
   Set<PickupType> get _itemsHeld => {
     for (final errand in level.errands)
       if (!remainingErrands.contains(errand)) errand.item,
@@ -704,6 +915,7 @@ class GameWorld {
 
   void _goOnFrom(Checkpoint from) {
     checkpoint = from;
+    _hasSaidTheOpening = true;
     player
       ..position = from.position.clone()
       ..angle = from.angle
@@ -717,7 +929,17 @@ class GameWorld {
     for (final pickup in pickups) {
       if (from.itemsHeld.contains(pickup.type)) pickup.collected = true;
     }
+    hunters.forEach(_putOnHisRound);
     eye.settle(player, grid);
+  }
+
+  /// Whoever had somewhere to be first has been there by now.
+  static void _putOnHisRound(Hunter hunter) {
+    if (hunter.firstStops.isEmpty || hunter.round.isEmpty) return;
+    final (:x, :y) = hunter.round.first;
+    hunter
+      ..firstStops.clear()
+      ..position = Vector2(x + 0.5, y + 0.5);
   }
 
   /// Whatever he has to say waits until nobody else is speaking.
@@ -725,10 +947,43 @@ class GameWorld {
     if (status != WorldStatus.running) return;
     if (message != null || player.isHiding) return;
     final stranger = hunters.where(_isSeenForTheFirstTime).firstOrNull;
-    if (stranger == null) return;
+    if (stranger == null) return _remarkOnTheRest();
     met.add(stranger.profile);
     _say(remarkOnSeeing(stranger.profile), seconds: _secondsOfARemark);
   }
+
+  void _remarkOnTheRest() {
+    if (_isUnderTheNoseOfOneWhoWillNotStoop) _sayOnce(Aside.underADesk);
+    final opening = level.opening;
+    final isDue = !_hasSaidTheOpening && elapsed >= _secondsBeforeTheOpening;
+    if (opening == null || !isDue) return _remarkOnWhatHeHears();
+    _hasSaidTheOpening = true;
+    _say(opening, seconds: _secondsOnAir);
+  }
+
+  /// The staff are told from the rivals by their shoes, which Rice points
+  /// out the first time that he hears either with nobody in sight.
+  void _remarkOnWhatHeHears() {
+    final walker = hunters.where(_isOnlyHeard).firstOrNull;
+    if (walker == null) return;
+    _sayOnce(walker.profile.isStaff ? Aside.hardShoes : Aside.trainers);
+  }
+
+  bool get _isUnderTheNoseOfOneWhoWillNotStoop =>
+      player.isTuckedUnder &&
+      hunters.any(
+        (hunter) =>
+            !hunter.profile.stoops &&
+            hunter.isAlert &&
+            _distanceTo(hunter) <= _armsLength * 2,
+      );
+
+  bool _isOnlyHeard(Hunter hunter) =>
+      hunter.hasMoved &&
+      !met.contains(hunter.profile) &&
+      !hunter.state.isEngaged &&
+      _isInEarshot(hunter) &&
+      !hasLineOfSight(grid, player.position, hunter.position);
 
   bool _isSeenForTheFirstTime(Hunter hunter) =>
       !met.contains(hunter.profile) &&
@@ -749,7 +1004,8 @@ class GameWorld {
       _end(_lastToHurtHim);
     } else if (holder != null) {
       _punish(holder);
-    } else if (isExitOpen && grid.tileAt(x, y) == TileType.exit) {
+    } else if (isOpen(grid.tileAt(x, y))) {
+      hasLeftByTheBackWay = grid.tileAt(x, y) == TileType.sideGate;
       status = WorldStatus.escaped;
     }
   }
@@ -824,8 +1080,12 @@ class GameWorld {
     _emit(GameEventType.leftHiding, player.position);
   }
 
-  void _makeNoise(Vector2 position, double loudness) {
-    if (loudness > 0) _noises.add((position: position, loudness: loudness));
+  void _makeNoise(Vector2 position, double loudness, NoiseKind kind) {
+    if (loudness <= 0) return;
+    _noises.add((position: position, loudness: loudness, kind: kind));
+    if (kind != NoiseKind.steps && kind != NoiseKind.running) {
+      _emit(GameEventType.noiseMade, position, weight: loudness);
+    }
   }
 
   void _emit(

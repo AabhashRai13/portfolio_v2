@@ -14,6 +14,8 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/rice_remarks.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
@@ -319,7 +321,8 @@ void main() {
 
       await tester.pump(_resultGuard);
       await choose(tester, 'Quit to menu');
-      expect(find.text('Your best: A+ in 1:05'), findsOneWidget);
+      expect(find.textContaining('Your best: A+ in 1:05.'), findsOneWidget);
+      expect(find.textContaining('Extra credit: '), findsOneWidget);
     });
 
     testWidgets(
@@ -342,7 +345,9 @@ void main() {
           'Grade': 'B',
           'Time': card.time,
         });
-        final counts = find.text('Caught 1 · Chased 1 · Blows 1');
+        final counts = find.text(
+          'Caught 1 · Chased 1 · Blows 1 · Close shaves 0',
+        );
         expect(tester.widget<Text>(counts).style!.color, GamePalette.chalkDim);
         final comment = find.text(card.comment!);
         expect(
@@ -385,11 +390,70 @@ void main() {
         quickLevel.name: {'seconds': 65, 'timesCaught': 1, 'grade': 'b'},
       });
       await show(tester, levels: [quickLevel]);
-      expect(find.text('Your best: B in 1:05'), findsOneWidget);
+      expect(find.textContaining('Your best: B in 1:05.'), findsOneWidget);
       controller.startNewGame();
       winLevel(controller);
       await tester.pump();
       expect(find.text('A new best. It was B in 1:05.'), findsOneWidget);
+    });
+
+    testWidgets('a finished level lists the extra credit, with what this '
+        'attempt earned picked out and something left to come back for', (
+      tester,
+    ) async {
+      await show(tester, levels: [quickLevel]);
+      controller.startNewGame();
+      winLevel(controller);
+      await tester.pump();
+      final earned = controller.world!.report.extraCredit;
+      expect(earned, isNotEmpty);
+      expect(
+        find.text(
+          'Extra credit ${earned.length} of ${ExtraCredit.values.length}',
+        ),
+        findsOneWidget,
+      );
+      for (final credit in ExtraCredit.values) {
+        expect(
+          tester.widget<Text>(find.text(credit.title)).style!.color,
+          earned.contains(credit) ? GamePalette.pencil : GamePalette.slateLight,
+          reason: credit.title,
+        );
+      }
+      final stillToEarn = ExtraCredit.values.firstWhere(
+        (credit) => !earned.contains(credit),
+      );
+      expect(find.text('Next time: ${stillToEarn.task}.'), findsOneWidget);
+
+      await tester.pump(_resultGuard);
+      await choose(tester, 'Play again');
+      winLevel(controller);
+      await tester.pump();
+      expect(
+        tester.widget<Text>(find.text(earned.first.title)).style!.color,
+        GamePalette.pencil,
+      );
+      expect(controller.creditOfFirstLevel, earned);
+    });
+
+    testWidgets('being caught tells how it began, and what to know of '
+        'whoever did it', (tester) async {
+      await show(tester);
+      controller.startNewGame();
+      controller.world!.undoing = (
+        by: HunterProfile.moose,
+        drawnBy: Giveaway.heardADoor,
+        sureBy: Giveaway.sawHimRunning,
+      );
+      loseLevel(controller, to: HunterProfile.moose);
+      await tester.pump();
+      expect(
+        find.textContaining(
+          'How it began: Moose heard the door, and then saw you running.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('never looks in a locker'), findsOneWidget);
     });
 
     testWidgets('each of them ends it in his own way', (tester) async {
@@ -497,22 +561,26 @@ void main() {
           ),
         ),
       );
-      for (final (awareness, isHiding, isInCover, shown) in [
-        (Awareness.unnoticed, false, false, null),
-        (Awareness.unnoticed, true, false, 'Hidden'),
-        (Awareness.unnoticed, false, true, 'In cover'),
-        (Awareness.suspicious, false, false, 'Noticed?'),
-        (Awareness.suspicious, true, false, 'Noticed?'),
-        (Awareness.suspicious, false, true, 'Noticed?'),
-        (Awareness.spotted, false, false, 'Spotted!'),
-        (Awareness.chased, false, false, 'Run!'),
+      for (final (awareness, concealment, isCoastClear, shown) in [
+        (Awareness.unnoticed, null, false, null),
+        (Awareness.unnoticed, Concealment.hidden, false, 'Hidden. Wait.'),
+        (Awareness.unnoticed, Concealment.hidden, true, 'Coast is clear'),
+        (Awareness.unnoticed, Concealment.outOfSight, false, 'Out of sight'),
+        (Awareness.unnoticed, Concealment.keepingLow, false, 'Keeping low'),
+        (Awareness.unnoticed, Concealment.exposed, false, 'In the open'),
+        (Awareness.suspicious, Concealment.exposed, false, 'Noticed?'),
+        (Awareness.suspicious, Concealment.hidden, false, 'Noticed?'),
+        (Awareness.suspicious, Concealment.outOfSight, false, 'Noticed?'),
+        (Awareness.spotted, Concealment.exposed, false, 'Spotted!'),
+        (Awareness.chased, Concealment.exposed, false, 'Run!'),
       ]) {
         hud.value = HudState(
           objective: 'Reach the back door',
           location: 'Main corridor',
           noise: Noise.walking,
-          isHiding: isHiding,
-          isInCover: isInCover,
+          isHiding: concealment == Concealment.hidden,
+          concealment: concealment,
+          isCoastClear: isCoastClear,
           balls: 0,
           awareness: awareness,
           suspicion: 3,
@@ -520,8 +588,11 @@ void main() {
         );
         await tester.pump();
         for (final words in const [
-          'Hidden',
-          'In cover',
+          'Hidden. Wait.',
+          'Coast is clear',
+          'Out of sight',
+          'Keeping low',
+          'In the open',
           'Noticed?',
           'Spotted!',
           'Run!',
@@ -529,7 +600,7 @@ void main() {
           expect(
             find.text(words),
             words == shown ? findsOneWidget : findsNothing,
-            reason: '$awareness, hiding: $isHiding',
+            reason: '$awareness, $concealment',
           );
         }
         expect(find.text('Main corridor'), findsOneWidget);
@@ -618,6 +689,7 @@ void main() {
         objective: 'Reach the back door',
         noise: Noise.still,
         isHiding: true,
+        concealment: Concealment.hidden,
         isListenedFor: isListenedFor,
         breath: 4,
         balls: 0,
@@ -625,7 +697,7 @@ void main() {
       );
       hud.value = hidden(isListenedFor: false);
       await tester.pump();
-      expect(find.text('Hidden'), findsOneWidget);
+      expect(find.text('Hidden. Wait.'), findsOneWidget);
       expect(find.text('Hold breath'), findsOneWidget);
       hud.value = hidden(isListenedFor: true);
       await tester.pump();
@@ -664,6 +736,54 @@ void main() {
           isOffered ? findsOneWidget : findsNothing,
         );
       }
+    });
+
+    testWidgets('teaches what the player has not tried, by the control for '
+        'it, and says how a chase began', (tester) async {
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      HudState teaching(Lesson? lesson, {Interaction? interaction}) => HudState(
+        objective: 'Reach the back door',
+        noise: Noise.still,
+        isHiding: false,
+        balls: 1,
+        lesson: lesson,
+        interaction: interaction,
+        awareness: Awareness.chased,
+        undoing: 'Stub saw you running.',
+      );
+      for (final (lesson, key, words) in const [
+        (Lesson.keepLow, 'Space', 'Keep low'),
+        (Lesson.crawlUnder, 'X', 'Crawl under it'),
+        (Lesson.throwBall, 'Click', 'Throw a ball to draw him off'),
+        (Lesson.spillMarbles, 'R', 'Spill marbles behind you'),
+        (Lesson.throwDuster, 'G', 'Chalk duster in his face'),
+        (Lesson.run, 'Shift', 'Run'),
+      ]) {
+        hud.value = teaching(lesson);
+        await tester.pump();
+        expect(find.text(words), findsOneWidget, reason: lesson.name);
+        expect(find.text(key), findsOneWidget, reason: lesson.name);
+      }
+      expect(find.text('Stub saw you running.'), findsOneWidget);
+      hud.value = teaching(Lesson.keepLow, interaction: Interaction.hide);
+      await tester.pump();
+      expect(find.text('Keep low'), findsNothing);
+      expect(find.text('Hide'), findsOneWidget);
+      touched.value = true;
+      hud.value = teaching(Lesson.run);
+      await tester.pump();
+      expect(find.text('Shift'), findsNothing);
+      expect(find.text('Run'), findsOneWidget);
     });
 
     testWidgets('shows marbles and dusters once he has some', (tester) async {
@@ -799,7 +919,7 @@ void main() {
       controller.intent.interact = true;
       controller.tick(frame);
       await tester.pump();
-      expect(find.text('Hidden'), findsOneWidget);
+      expect(find.text('Coast is clear'), findsOneWidget);
       expect(find.text('Come out'), findsOneWidget);
     });
 
@@ -1642,6 +1762,9 @@ class _FinishedSession extends Fake implements NeonProtocolController {
 
   @override
   final ReportCard? bestBefore;
+
+  @override
+  Set<ExtraCredit> get creditBefore => const {};
 
   @override
   void nextLevel() {}

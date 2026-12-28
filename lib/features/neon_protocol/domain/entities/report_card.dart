@@ -15,6 +15,24 @@ enum Grade {
   bool isBetterThan(Grade other) => index < other.index;
 }
 
+/// What a pupil can do beyond getting out, each for a line on his report.
+enum ExtraCredit {
+  unseen('Invisible', 'Get out with nobody giving chase'),
+  gentle('Hands to himself', 'Shove, hit, trip and blind nobody'),
+  prompt('Early bell', 'Get out inside the time for an A'),
+  unmarked('Not a scratch', 'Take no blow and no detention'),
+  conjurer('Misdirection', 'Draw them off with a noise three times'),
+  tellTale('Tell-tale', 'Have a teacher send off somebody who is after you'),
+  ownWayOut('Own way out', 'Find another way off the premises');
+
+  const ExtraCredit(this.title, this.task);
+
+  final String title;
+
+  /// What it is given for, as an instruction.
+  final String task;
+}
+
 /// What a finished level is judged by.
 class ReportCard {
   const ReportCard({
@@ -26,6 +44,8 @@ class ReportCard {
     this.stealth,
     this.chases,
     this.blowsTaken,
+    this.closeShaves,
+    this.extraCredit = const {},
     this.comment,
   });
 
@@ -41,6 +61,11 @@ class ReportCard {
     int teachersHit = 0,
     int teachersShoved = 0,
     int alarmsSounded = 0,
+    int closeShaves = 0,
+    int decoys = 0,
+    int rivalsSentPacking = 0,
+    bool hasFoughtBack = false,
+    bool hasLeftByTheBackWay = false,
   }) {
     final punctuality = _markForTime(seconds, parSeconds);
     final trouble = blowsTaken + alarmsSounded + teachersHit + teachersShoved;
@@ -58,6 +83,17 @@ class ReportCard {
       stealth: stealth,
       chases: chases,
       blowsTaken: blowsTaken,
+      closeShaves: closeShaves,
+      extraCredit: {
+        if (chases == 0 && timesCaught == 0) ExtraCredit.unseen,
+        if (!hasFoughtBack && alarmsSounded == 0) ExtraCredit.gentle,
+        if (seconds <= parSeconds) ExtraCredit.prompt,
+        if (blowsTaken == 0 && detentions == 0 && timesCaught == 0)
+          ExtraCredit.unmarked,
+        if (decoys >= _decoysOfAConjurer) ExtraCredit.conjurer,
+        if (rivalsSentPacking > 0) ExtraCredit.tellTale,
+        if (hasLeftByTheBackWay) ExtraCredit.ownWayOut,
+      },
       comment: _commentOn(
         punctuality: punctuality,
         conduct: conduct,
@@ -73,6 +109,7 @@ class ReportCard {
 
   /// The share of par that each grade down to C allows.
   static const List<double> _slowestFor = [0.6, 1, 1.5, 2.25];
+  static const int _decoysOfAConjurer = 3;
 
   final double seconds;
   final int timesCaught;
@@ -84,6 +121,10 @@ class ReportCard {
   final Grade? stealth;
   final int? chases;
   final int? blowsTaken;
+  final int? closeShaves;
+
+  /// What this attempt earned of it.
+  final Set<ExtraCredit> extraCredit;
   final String? comment;
 
   /// A higher grade first, and then a shorter time.

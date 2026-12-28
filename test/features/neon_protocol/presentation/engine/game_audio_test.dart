@@ -87,6 +87,9 @@ void main() {
         GameEventType.gaveUp,
         GameEventType.foundNothing,
         GameEventType.cameRound,
+        GameEventType.toldOff,
+        GameEventType.sentPacking,
+        GameEventType.noiseMade,
       };
       for (final type in GameEventType.values) {
         expect(

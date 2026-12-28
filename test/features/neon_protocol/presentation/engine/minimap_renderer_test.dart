@@ -2,7 +2,9 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -91,5 +93,87 @@ void main() {
 
     final unseen = await redAtMan(playerAngle: 0);
     expect(await redAtMan(playerAngle: math.pi), greaterThan(unseen + 80));
+  });
+
+  group('with Moose behind a wall three cells off', () {
+    const extent = 112;
+    const cell = extent / 18;
+    const middleX = 800 - 12 - extent / 2;
+    const middleY = 12 + extent / 2;
+
+    GameWorld besideMoose() => GameWorld(
+      levelOf(const ['########', '#...P#3#', '########']),
+    )..player.angle = math.pi;
+
+    void walk(GameWorld world, {required bool running}) {
+      final intent = PlayerIntent()
+        ..forward = 1
+        ..run = running;
+      for (var i = 0; i < 12; i++) {
+        world.step(1 / 60, intent);
+      }
+    }
+
+    testWidgets('his feet draw a ring as wide as they carry, red once '
+        'somebody is inside it', (tester) async {
+      Future<(int, int)> ringOf(GameWorld world) async {
+        final pixels = await view(tester, MinimapRenderer(), world: world);
+        final y = (middleY - world.footstepReach * cell).round();
+        return (
+          pixels.redAt(middleX.round(), y),
+          pixels.blueAt(middleX.round(), y),
+        );
+      }
+
+      final walking = besideMoose();
+      walk(walking, running: false);
+      final (paleRed, paleBlue) = await ringOf(walking);
+      expect(paleBlue, greaterThan(100));
+      expect(paleRed - paleBlue, lessThan(40));
+
+      final running = besideMoose();
+      walk(running, running: true);
+      final (red, blue) = await ringOf(running);
+      expect(red - blue, greaterThan(60));
+    });
+
+    testWidgets('what he sees is shaded as far as the wall, and no further', (
+      tester,
+    ) async {
+      final world = GameWorld(
+        levelOf(const ['###########', '#P..3...#.#', '###########']),
+      );
+      world.hunters.single.facing = 0;
+      final shaded = await view(tester, MinimapRenderer(), world: world);
+      world.hunters.single.facing = math.pi / 2;
+      final turned = await view(tester, MinimapRenderer(), world: world);
+      int lightAt(RenderedPixels pixels, double cells) => pixels.redAt(
+        (middleX + cells * cell).round(),
+        middleY.round(),
+      );
+
+      expect(lightAt(shaded, 5.5), greaterThan(lightAt(turned, 5.5) + 15));
+      expect(lightAt(shaded, 8.5), lightAt(turned, 8.5));
+    });
+
+    testWidgets('a noise that is not feet spreads once from where it was '
+        'made', (tester) async {
+      final world = besideMoose();
+      final minimap = MinimapRenderer();
+      final quiet = await view(tester, minimap, world: world);
+      minimap.hear(
+        GameEvent(
+          GameEventType.noiseMade,
+          world.player.position.clone(),
+          weight: 4,
+        ),
+        at: world.elapsed,
+      );
+      world.elapsed += 0.35;
+      final spreading = await view(tester, minimap, world: world);
+      expect(spreading.bytes, isNot(quiet.bytes));
+      world.elapsed += 1;
+      expect((await view(tester, minimap, world: world)).bytes, quiet.bytes);
+    });
   });
 }

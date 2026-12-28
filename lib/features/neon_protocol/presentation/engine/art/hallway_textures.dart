@@ -431,6 +431,42 @@ void _paintDuty(
   }
 }
 
+void paintWayToStaffRoom(PixelPainter pixels) => _paintWaySign(
+  pixels,
+  const ['STAFF ROOM', 'PLAYGROUND'],
+  pointsRight: false,
+);
+
+void paintWayOut(PixelPainter pixels) =>
+    _paintWaySign(pixels, const ['WAY OUT', 'FRONT GATE'], pointsRight: true);
+
+/// A board at eye level that points along the corridor.
+void _paintWaySign(
+  PixelPainter pixels,
+  List<String> places, {
+  required bool pointsRight,
+}) {
+  const left = 5.0;
+  const top = 8.0;
+  const width = 54.0;
+  const height = 19.0;
+  final tip = pointsRight ? left + width - 3 : left + 3;
+  final barb = pointsRight ? -4.0 : 4.0;
+  final words = pointsRight ? left + 3 : left + 10;
+  pixels
+    ..box(left, top + 1, width, height, SchoolColors.shadow)
+    ..box(left, top, width, height, SchoolColors.posterNavy)
+    ..box(left, top, width, 1, SchoolColors.white.withValues(alpha: 0.3))
+    ..shape([
+      Offset(tip, top + height / 2),
+      Offset(tip + barb, top + height / 2 - 4),
+      Offset(tip + barb, top + height / 2 + 4),
+    ], SchoolColors.playYellow);
+  for (final (line, place) in places.indexed) {
+    pixels.text(words, top + 3 + line * 8, place, SchoolColors.paper);
+  }
+}
+
 /// A brick pier, standing a little proud of the painted wall.
 void paintBrickPillar(PixelPainter pixels) {
   final random = math.Random(31);

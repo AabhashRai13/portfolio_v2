@@ -300,7 +300,7 @@ void main() {
       final (:world, :rival) = setUpon(HunterProfile.moose);
       run(world, intent: shoving());
       final thrownBackTo = rival.position.clone();
-      run(world, seconds: HunterBrain.reelSeconds - 0.1);
+      run(world, seconds: rival.profile.reelSeconds - 0.1);
       expect(rival.position, thrownBackTo);
       expect(rival.isChasing, isTrue);
       run(world, seconds: 2);

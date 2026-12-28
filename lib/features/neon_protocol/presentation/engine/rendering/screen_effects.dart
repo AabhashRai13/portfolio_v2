@@ -14,6 +14,12 @@ class ScreenEffects {
   static const double _secondsOfHurt = 0.4;
   static const double _secondsOutOfDetention = 1.5;
 
+  /// How dark the edges go when somebody who has not found the player is
+  /// right on top of him, and how fast they then throb.
+  static const double _dreadAtItsWorst = 0.5;
+  static const double _slowestThrob = 5;
+  static const double _quickestThrob = 11;
+
   static const double _arcRadius = 92;
   static const double _narrowestArc = 0.25;
   static const double _widestArc = 1.1;
@@ -35,9 +41,19 @@ class ScreenEffects {
   static bool isDark(GameWorld world) =>
       world.secondsSinceDetention < _secondsOutOfDetention;
 
-  void render(Canvas canvas, Size size, GameWorld world) {
+  /// The edges hold steady where the view [isStill].
+  void render(
+    Canvas canvas,
+    Size size,
+    GameWorld world, {
+    bool isStill = false,
+  }) {
     if (_isUnderSprinklers(world)) _drawWater(canvas, size, world.elapsed);
-    _drawEdge(canvas, size, world.danger);
+    _drawEdge(
+      canvas,
+      size,
+      math.max(world.danger, _dreadOf(world, isStill: isStill)),
+    );
     _washOver(
       canvas,
       size,
@@ -87,6 +103,18 @@ class ScreenEffects {
     if (since >= seconds) return;
     _wash.color = color.withValues(alpha: strength * (1 - since / seconds));
     canvas.drawRect(Offset.zero & size, _wash);
+  }
+
+  /// Closes in and throbs like a pulse as somebody comes near who does not
+  /// know that the player is there.
+  static double _dreadOf(GameWorld world, {required bool isStill}) {
+    final closeness = world.closeness;
+    final isBesideThePoint =
+        world.awareness == Awareness.chased || isDark(world);
+    if (closeness <= 0 || isBesideThePoint) return 0;
+    final rate = lerpDouble(_slowestThrob, _quickestThrob, closeness)!;
+    final throb = isStill ? 0.8 : 0.6 + 0.4 * math.sin(world.elapsed * rate);
+    return closeness * _dreadAtItsWorst * throb;
   }
 
   static bool _isUnderSprinklers(GameWorld world) {

@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/collision.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
@@ -11,7 +13,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dar
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:vector_math/vector_math.dart';
 
-typedef Noise = ({Vector2 position, double loudness});
+typedef Noise = ({Vector2 position, double loudness, NoiseKind kind});
 
 /// Moves the hunters around the school and decides what they notice.
 class HunterBrain {
@@ -24,12 +26,28 @@ class HunterBrain {
   static const double _secondsToRecogniseNearby = 0.7;
   static const double _extraSecondsPerCell = 0.2;
   static const double _calmPerSecond = 0.2;
-  static const double _turnPerSecond = 3.5;
-  static const double _shortestRest = 1.2;
-  static const double _longestRest = 3;
-  static const double _lookAroundSeconds = 4;
   static const double stunSeconds = 4;
-  static const double reelSeconds = 1.5;
+
+  /// How much of his usual notice a teacher has to spare for the player
+  /// while he is busy with somebody else.
+  static const double _noticeWhileScolding = 0.35;
+  static const double scoldSeconds = 3;
+  static const double _secondsBeforeHeDaresComeBack = 30;
+
+  /// How long a rival who has been sent packing keeps out of the way, at
+  /// the least.
+  static const double _secondsOutOfTheWay = 4;
+
+  /// A rival with another of his own this near does not go for help.
+  static const double _company = 6;
+  static const double _nearEnoughToTell = 2;
+  static const double _longestHeLooksForHelp = 25;
+
+  /// How near a noise has to be for one who watches from afar to walk over.
+  static const double _worthWalkingOverTo = 4;
+
+  /// How sure he must have been for his giving up to count as a close shave.
+  static const double _nearlySure = 0.25;
 
   /// How far from the player a shove leaves him, where there is room.
   static const double _shovedOutTo = 1.6;
@@ -46,7 +64,6 @@ class HunterBrain {
   static const double _visibilityOfAHead = 0.4;
 
   static const int _furthestPlaceToCheck = 5;
-  static const double listenSeconds = 3;
   static const double _breathThatGivesAway = 0.6;
 
   final LevelGrid _grid;
@@ -65,26 +82,49 @@ class HunterBrain {
     required List<Noise> noises,
     required double dt,
   }) {
-    hunter.stateTime += dt;
+    hunter
+      ..stateTime += dt
+      ..secondsSinceScolded += dt;
     if (hunter.isStunned) return _comeRound(hunter);
-    if (hunter.isReeling) return _findHisFeet(hunter, dt);
+    if (hunter.isReeling) return _findHisFeet(hunter, others, dt);
+    if (hunter.isFleeing) {
+      _runOff(hunter, dt);
+      return _keepClearOf(others, hunter);
+    }
     _look(hunter, player, dt);
-    if (_touches(hunter, player)) setOn(hunter, player);
+    if (_touches(hunter, player)) setOn(hunter, player, by: Giveaway.metHim);
     if (!hunter.seesPlayer) _listen(hunter, noises);
+    if (hunter.profile.scoldsTrespassers) _watchForTrespassers(hunter, others);
     _act(hunter, player, dt);
     _keepClearOf(others, hunter);
   }
 
   void noticeHiding(Hunter hunter, Player player) {
     hunter.sawPlayerHide = hasSpottedPlayer(hunter);
-    if (hunter.sawPlayerHide) _search(hunter, player.hidingEntrance!);
+    if (!hunter.sawPlayerHide) return;
+    hunter.sureBy = Giveaway.sawHimHide;
+    _search(hunter, player.hidingEntrance!);
   }
+
+  /// Whether he would see somebody who stood at [place], if he looked that
+  /// way.
+  bool couldSeePlace(Hunter hunter, Vector2 place) =>
+      !hunter.isStunned &&
+      _isInSightRange(hunter, place - hunter.position) &&
+      hasLineOfSight(_grid, hunter.position, place);
+
+  /// Whether he would see the player if he looked his way.
+  bool couldSee(Hunter hunter, Player player) =>
+      !hunter.isStunned &&
+      _isInSightRange(hunter, player.position - hunter.position) &&
+      _plainnessOf(player, to: hunter) > 0;
 
   /// Being sure of the player is not enough: he has to get hold of him.
   bool catches(Hunter hunter, Player player) {
     if (hunter.isHelpless) return false;
     if (player.hidingEntrance case final entrance?) {
-      return hunter.sawPlayerHide &&
+      return hunter.profile.fetchesFromHiding &&
+          hunter.sawPlayerHide &&
           (_hasReached(hunter, entrance) || _isListeningAt(hunter, player));
     }
     if (player.isTuckedUnder) {
@@ -106,8 +146,10 @@ class HunterBrain {
       hunter.placeToCheck ==
           (x: player.position.x.floor(), y: player.position.y.floor());
 
-  /// Leaves him in no doubt of the player, whom he goes straight for.
-  void setOn(Hunter hunter, Player player) {
+  /// Leaves him in no doubt of the player, whom he goes straight for. One
+  /// who was not after him already has learned of him [by] this.
+  void setOn(Hunter hunter, Player player, {Giveaway? by}) {
+    if (!hunter.isChasing) hunter.sureBy = by ?? hunter.sureBy;
     hunter
       ..seesPlayer = true
       ..suspicion = 1;
@@ -128,25 +170,40 @@ class HunterBrain {
       ..sawPlayerHide = false
       ..hasCalledTheOthers = false
       ..hasMadeOutPlayer = false
+      ..peakSuspicion = 0
       ..isOffRound = true
       ..windUp = null
       ..reelingLeft = 0;
+    _putAtEase(hunter);
     if (!hunter.isStunned) _rest(hunter);
   }
 
   /// Knocks everything he knew out of his head for a while.
-  void stun(Hunter hunter) => hunter
-    ..suspicion = 0
-    ..seesPlayer = false
-    ..sawPlayerHide = false
-    ..hasMadeOutPlayer = false
-    ..reelingLeft = 0
-    ..enter(HunterState.stunned);
+  void stun(Hunter hunter) {
+    hunter
+      ..suspicion = 0
+      ..seesPlayer = false
+      ..sawPlayerHide = false
+      ..hasMadeOutPlayer = false
+      ..peakSuspicion = 0
+      ..reelingLeft = 0;
+    _putAtEase(hunter);
+    hunter.enter(HunterState.stunned);
+  }
+
+  void _putAtEase(Hunter hunter) => hunter
+    ..drawnBy = null
+    ..sureBy = null
+    ..placesChecked = 0
+    ..placeToCheck = null
+    ..watchedPlace = null
+    ..helper = null
+    ..scolded = null;
 
   /// Sends him staggering back from the player, and leaves him in no doubt
   /// of who did it.
   void shoveBack(Hunter hunter, Player player) {
-    setOn(hunter, player);
+    setOn(hunter, player, by: Giveaway.wasShoved);
     final away = hunter.position - player.position;
     final direction = away.length2 == 0
         ? Vector2(math.cos(player.angle), math.sin(player.angle))
@@ -154,11 +211,128 @@ class HunterBrain {
     _move(hunter, direction * math.max(0, _shovedOutTo - away.length));
     hunter
       ..windUp = null
-      ..reelingLeft = reelSeconds;
+      ..lastSawPlayerAt = player.position.clone()
+      ..reelingLeft = hunter.profile.reelSeconds;
   }
 
-  void _findHisFeet(Hunter hunter, double dt) =>
-      hunter.reelingLeft = math.max(0, hunter.reelingLeft - dt);
+  void _findHisFeet(Hunter hunter, List<Hunter> others, double dt) {
+    hunter.reelingLeft = math.max(0, hunter.reelingLeft - dt);
+    if (hunter.isReeling || !hunter.profile.needsCompany) return;
+    final helper = _nearestOfHisOwn(hunter, others);
+    if (helper == null || _isNear(hunter, helper, within: _company)) return;
+    _runFor(hunter, helper);
+  }
+
+  static Hunter? _nearestOfHisOwn(Hunter hunter, List<Hunter> others) {
+    Hunter? nearest;
+    for (final other in others) {
+      if (identical(other, hunter) || other.profile.isStaff) continue;
+      if (other.isStunned || other.isFleeing) continue;
+      final isNearer =
+          nearest == null ||
+          _gapBetween(hunter, other) < _gapBetween(hunter, nearest);
+      if (isNearer) nearest = other;
+    }
+    return nearest;
+  }
+
+  static double _gapBetween(Hunter one, Hunter other) =>
+      one.position.distanceTo(other.position);
+
+  static bool _isNear(Hunter one, Hunter other, {required double within}) =>
+      _gapBetween(one, other) <= within;
+
+  void _runFor(Hunter hunter, Hunter helper) {
+    _forgetThePlayer(hunter);
+    hunter
+      ..helper = helper
+      ..enter(HunterState.fleeing);
+  }
+
+  void _forgetThePlayer(Hunter hunter) => hunter
+    ..suspicion = 0
+    ..peakSuspicion = 0
+    ..seesPlayer = false
+    ..sawPlayerHide = false
+    ..hasMadeOutPlayer = false
+    ..windUp = null;
+
+  /// To whoever he means to fetch, or back to where his round starts.
+  void _runOff(Hunter hunter, double dt) {
+    final helper = hunter.helper;
+    if (helper == null) {
+      _follow(hunter, hunter.profile.chaseSpeed, dt);
+      final hasGotAway =
+          _hasReachedGoal(hunter) && hunter.stateTime >= _secondsOutOfTheWay;
+      if (hasGotAway) _rest(hunter);
+      return;
+    }
+    _headFor(hunter, helper.position);
+    _follow(hunter, hunter.profile.chaseSpeed, dt);
+    if (hunter.stateTime > _longestHeLooksForHelp) return _startPatrol(hunter);
+    final hasFoundHim =
+        _isNear(hunter, helper, within: _nearEnoughToTell) &&
+        hasLineOfSight(_grid, hunter.position, helper.position);
+    if (hasFoundHim) _bringBack(hunter, helper);
+  }
+
+  void _bringBack(Hunter hunter, Hunter helper) {
+    final place = hunter.lastSawPlayerAt ?? hunter.position;
+    for (final one in [hunter, if (!helper.isHelpless) helper]) {
+      if (one.isChasing) continue;
+      one.drawnBy ??= Giveaway.wasCalled;
+      _search(one, place);
+    }
+    hunter.helper = null;
+  }
+
+  void _watchForTrespassers(Hunter teacher, List<Hunter> others) {
+    if (teacher.isChasing || teacher.state == HunterState.scolding) return;
+    for (final other in others) {
+      if (_isTrespassing(other) && _seesHunter(teacher, other)) {
+        return _scold(teacher, other);
+      }
+    }
+  }
+
+  static bool _isTrespassing(Hunter hunter) =>
+      !hunter.profile.isStaff &&
+      !hunter.isFleeing &&
+      !hunter.isStunned &&
+      hunter.secondsSinceScolded > _secondsBeforeHeDaresComeBack;
+
+  bool _seesHunter(Hunter hunter, Hunter other) {
+    final toOther = other.position - hunter.position;
+    return _isInSightRange(hunter, toOther) &&
+        _isInSightCone(hunter, toOther) &&
+        !_haze.hides(hunter.position, other.position) &&
+        hasLineOfSight(_grid, hunter.position, other.position);
+  }
+
+  void _scold(Hunter teacher, Hunter rival) {
+    teacher
+      ..scolded = rival
+      ..enter(HunterState.scolding);
+    _forgetThePlayer(rival);
+    final (:x, :y) = _furthestOfHisStops(rival, from: teacher);
+    rival
+      ..helper = null
+      ..isOffRound = true
+      ..reelingLeft = 0
+      ..secondsSinceScolded = 0
+      ..route.rebuild(x, y)
+      ..enter(HunterState.fleeing);
+  }
+
+  /// Of his round, or where he started the day if he has none.
+  static Cell _furthestOfHisStops(Hunter rival, {required Hunter from}) {
+    final home = (x: rival.home.x.floor(), y: rival.home.y.floor());
+    double gapTo(Cell stop) => from.position.distanceToSquared(_centreOf(stop));
+    return rival.round.fold(
+      home,
+      (furthest, stop) => gapTo(stop) > gapTo(furthest) ? stop : furthest,
+    );
+  }
 
   void _comeRound(Hunter hunter) {
     if (hunter.stateTime < stunSeconds) return;
@@ -171,6 +345,7 @@ class HunterBrain {
     hunter.seesPlayer = visibility > 0;
     if (!hunter.seesPlayer) {
       hunter.suspicion = math.max(0, hunter.suspicion - _calmPerSecond * dt);
+      if (hunter.suspicion == 0 && !hunter.isAlert) _thinkNoMoreOfIt(hunter);
       return;
     }
     final seconds =
@@ -179,37 +354,69 @@ class HunterBrain {
       1,
       hunter.suspicion +
           dt *
-              hunter.profile.watchfulness *
+              _noticeOf(hunter) *
               player.pace.visibility *
               visibility /
               seconds,
     );
-    if (hunter.suspicion >= 1) return _chase(hunter, player.position);
-    if (hunter.suspicion >= curiosity) _search(hunter, player.position);
+    hunter.peakSuspicion = math.max(hunter.peakSuspicion, hunter.suspicion);
+    if (hunter.suspicion >= 1) {
+      if (!hunter.isChasing) hunter.sureBy = _sightOf(player, by: hunter);
+      return _chase(hunter, player.position);
+    }
+    if (hunter.suspicion < curiosity) return;
+    hunter.drawnBy ??= _sightOf(player, by: hunter);
+    _search(hunter, player.position);
+  }
+
+  /// A glimpse that never brought him over is a close shave all the same.
+  static void _thinkNoMoreOfIt(Hunter hunter) {
+    hunter.hasJustMissedHim |= hunter.peakSuspicion >= _nearlySure;
+    hunter.peakSuspicion = 0;
+  }
+
+  static double _noticeOf(Hunter hunter) =>
+      hunter.profile.watchfulness *
+      (hunter.state == HunterState.scolding ? _noticeWhileScolding : 1);
+
+  Giveaway _sightOf(Player player, {required Hunter by}) {
+    if (player.isTuckedUnder) return Giveaway.sawHimUnderADesk;
+    if (!_seesPart(by, player, player.position)) return Giveaway.sawHisHead;
+    if (player.isLow) return Giveaway.sawHimKeepingLow;
+    return player.isRunning ? Giveaway.sawHimRunning : Giveaway.sawHimInTheOpen;
   }
 
   /// How plainly he sees the player, where 1 is standing in the open and 0 is
   /// not at all.
   double _visibilityTo(Hunter hunter, Player player, Vector2 toPlayer) {
-    if (player.isHiding || !_looksTowards(hunter, toPlayer)) return 0;
-    if (_haze.hides(hunter.position, player.position)) return 0;
+    final looksHisWay =
+        _isInSightRange(hunter, toPlayer) && _isInSightCone(hunter, toPlayer);
+    return looksHisWay ? _plainnessOf(player, to: hunter) : 0;
+  }
+
+  /// How plainly the player is to be seen from where a hunter stands,
+  /// whichever way he looks.
+  double _plainnessOf(Player player, {required Hunter to}) {
+    if (player.isHiding) return 0;
+    if (_haze.hides(to.position, player.position)) return 0;
     if (player.isTuckedUnder) {
-      return _bendsDownTo(hunter, player) ? _visibilityUnderFurniture : 0;
+      return _bendsDownTo(to, player) ? _visibilityUnderFurniture : 0;
     }
-    if (_seesPart(hunter, player, player.position)) {
+    if (_seesPart(to, player, player.position)) {
       return _cover.visibilityShare(player);
     }
     final head = player.headRoundCorner;
-    final isHeadSeen = head != null && _seesPart(hunter, player, head);
+    final isHeadSeen = head != null && _seesPart(to, player, head);
     return isHeadSeen ? _visibilityOfAHead : 0;
   }
 
-  bool _looksTowards(Hunter hunter, Vector2 toPlayer) {
-    final distance = toPlayer.length;
-    if (distance > _sightRangeOf(hunter)) return false;
+  bool _isInSightRange(Hunter hunter, Vector2 toWhat) =>
+      toWhat.length <= _sightRangeOf(hunter);
+
+  static bool _isInSightCone(Hunter hunter, Vector2 toWhat) {
     final ahead = Vector2(math.cos(hunter.facing), math.sin(hunter.facing));
     final cosHalfSightCone = math.cos(hunter.profile.sightHalfAngle);
-    return ahead.dot(toPlayer) >= distance * cosHalfSightCone;
+    return ahead.dot(toWhat) >= toWhat.length * cosHalfSightCone;
   }
 
   bool _seesPart(Hunter hunter, Player player, Vector2 part) =>
@@ -217,6 +424,7 @@ class HunterBrain {
       !_cover.hides(player, hunter.position, at: part);
 
   bool _bendsDownTo(Hunter hunter, Player player) =>
+      hunter.profile.stoops &&
       hunter.isAlert &&
       hunter.position.distanceTo(player.position) < _bendsDownFrom &&
       hasLineOfSightInto(_grid, hunter.position, player.position);
@@ -232,7 +440,26 @@ class HunterBrain {
 
   void _listen(Hunter hunter, List<Noise> noises) {
     final latest = noises.where((noise) => _reaches(noise, hunter)).lastOrNull;
-    if (latest != null) _search(hunter, latest.position);
+    if (latest == null) return;
+    hunter.drawnBy ??= Giveaway.heard(latest.kind);
+    if (_onlyWatches(hunter, latest)) return _watch(hunter, latest.position);
+    _search(hunter, latest.position);
+  }
+
+  static bool _onlyWatches(Hunter hunter, Noise noise) =>
+      hunter.profile.watchesFromAfar &&
+      !hunter.isChasing &&
+      hunter.state != HunterState.searching &&
+      hunter.position.distanceTo(noise.position) > _worthWalkingOverTo;
+
+  /// Turns to where the noise was and stays where he is.
+  void _watch(Hunter hunter, Vector2 place) {
+    hunter.watchedPlace = place.clone();
+    if (hunter.state == HunterState.lookingAround) {
+      hunter.stateTime = 0;
+    } else {
+      hunter.enter(HunterState.lookingAround);
+    }
   }
 
   static bool _reaches(Noise noise, Hunter hunter) =>
@@ -281,28 +508,68 @@ class HunterBrain {
         break;
       case HunterState.lookingAround:
         hunter.sawPlayerHide = false;
-        hunter.facing += math.sin(hunter.stateTime * 1.6) * 1.9 * dt;
-        if (hunter.stateTime >= _lookAroundSeconds) _leaveOff(hunter);
+        _lookAbout(hunter, dt);
+        if (hunter.stateTime >= hunter.profile.lookAroundSeconds) {
+          _leaveOff(hunter);
+        }
       case HunterState.checking:
         _follow(hunter, hunter.profile.strollSpeed, dt);
         if (_hasReachedGoal(hunter)) _startListening(hunter);
       case HunterState.listening:
         _listenAtTheDoor(hunter, player, dt);
+      case HunterState.scolding:
+        _faceWhomHeScolds(hunter, dt);
+        if (hunter.stateTime >= scoldSeconds) _startPatrol(hunter);
+      case HunterState.fleeing:
+        break;
     }
   }
 
-  /// One who knows that the player is about looks into the nearest hiding
-  /// place before he goes back to his day.
+  /// All round him where he lost the player, or towards a noise that he
+  /// only watches.
+  void _lookAbout(Hunter hunter, double dt) {
+    final watched = hunter.watchedPlace;
+    if (watched == null) {
+      hunter.facing += math.sin(hunter.stateTime * 1.6) * 1.9 * dt;
+      return;
+    }
+    _turnTo(hunter, watched, dt);
+  }
+
+  void _faceWhomHeScolds(Hunter hunter, double dt) {
+    final rival = hunter.scolded;
+    if (rival != null) _turnTo(hunter, rival.position, dt);
+  }
+
+  void _turnTo(Hunter hunter, Vector2 place, double dt) {
+    final toPlace = place - hunter.position;
+    hunter.turnTowards(
+      math.atan2(toPlace.y, toPlace.x),
+      atMost: hunter.profile.turnPerSecond * dt,
+    );
+  }
+
+  /// One who knows that the player is about looks into the hiding places
+  /// near him, as many as he has the patience for, before he goes back to
+  /// his day.
   void _leaveOff(Hunter hunter) {
-    final place = hunter.hasMadeOutPlayer ? _nearestHidingPlace(hunter) : null;
+    final place = _mayCheckAnother(hunter)
+        ? _nearestHidingPlace(hunter, except: hunter.placeToCheck)
+        : null;
     if (place == null) return _startPatrol(hunter);
     hunter
       ..placeToCheck = place
+      ..placesChecked += 1
+      ..watchedPlace = null
       ..route.rebuild(place.x, place.y)
       ..enter(HunterState.checking);
   }
 
-  Cell? _nearestHidingPlace(Hunter hunter) {
+  static bool _mayCheckAnother(Hunter hunter) =>
+      hunter.placesChecked < hunter.profile.hidingPlacesChecked &&
+      (hunter.hasMadeOutPlayer || hunter.profile.checksOnAHunch);
+
+  Cell? _nearestHidingPlace(Hunter hunter, {Cell? except}) {
     final (x, y) = (hunter.position.x.floor(), hunter.position.y.floor());
     final walk = FlowField(_grid)..rebuild(x, y);
     Cell? nearest;
@@ -310,6 +577,7 @@ class HunterBrain {
     for (var placeY = y - fewestSteps; placeY <= y + fewestSteps; placeY++) {
       for (var placeX = x - fewestSteps; placeX <= x + fewestSteps; placeX++) {
         if (!_grid.tileAt(placeX, placeY).isHidingPlace) continue;
+        if ((x: placeX, y: placeY) == except) continue;
         final steps = _stepsToTheDoorOf(placeX, placeY, walk);
         if (steps == null || steps >= fewestSteps) continue;
         nearest = (x: placeX, y: placeY);
@@ -335,40 +603,57 @@ class HunterBrain {
 
   /// Finds the player by his breath, unless he holds it for long enough.
   void _listenAtTheDoor(Hunter hunter, Player player, double dt) {
-    final place = hunter.placeToCheck!;
-    final toPlace = _centreOf(place) - hunter.position;
-    hunter.turnTowards(
-      math.atan2(toPlace.y, toPlace.x),
-      atMost: _turnPerSecond * dt,
-    );
-    final hearsHim =
-        player.isHiding &&
-        !player.isHoldingBreath &&
-        _isListeningAt(hunter, player);
-    if (hearsHim) hunter.breathHeard += dt;
+    _turnTo(hunter, _centreOf(hunter.placeToCheck!), dt);
+    final isAtHisDoor = player.isHiding && _isListeningAt(hunter, player);
+    if (isAtHisDoor && !player.isHoldingBreath) hunter.breathHeard += dt;
     if (hunter.breathHeard >= _breathThatGivesAway) {
-      hunter.sawPlayerHide = true;
-    } else if (hunter.stateTime >= listenSeconds) {
-      _startPatrol(hunter);
+      hunter
+        ..sawPlayerHide = true
+        ..sureBy = Giveaway.heardHimBreathe;
+    } else if (hunter.stateTime >= hunter.profile.listenSeconds) {
+      hunter.hasJustMissedHim = isAtHisDoor;
+      _leaveOff(hunter);
     }
   }
 
-  void _sway(Hunter hunter, double dt) =>
-      hunter.facing += math.cos(hunter.stateTime * 1.4) * 0.9 * dt;
+  void _sway(Hunter hunter, double dt) {
+    final HunterProfile(:scanSpeed, :scanArc) = hunter.profile;
+    hunter.facing +=
+        math.cos(hunter.stateTime * scanSpeed) * scanArc * scanSpeed * dt;
+  }
 
-  void _rest(Hunter hunter) => hunter
-    ..restSeconds =
-        _shortestRest + _random.nextDouble() * (_longestRest - _shortestRest)
-    ..enter(HunterState.waiting);
+  void _rest(Hunter hunter) {
+    final HunterProfile(:shortestRest, :longestRest) = hunter.profile;
+    hunter
+      ..restSeconds =
+          shortestRest + _random.nextDouble() * (longestRest - shortestRest)
+      ..enter(HunterState.waiting);
+  }
 
+  /// Back to his day, with whatever he was after put out of his mind.
   void _startPatrol(Hunter hunter) {
-    final goal = hunter.round.isEmpty
-        ? _anyOfHisBeat(hunter)
-        : _takeNextStop(hunter);
+    if (hunter.isAlert) _giveHimUp(hunter);
+    _putAtEase(hunter);
+    final goal = _nextStopOf(hunter);
     if (goal == null) return _rest(hunter);
     hunter
       ..route.rebuild(goal.x, goal.y)
       ..enter(HunterState.patrolling);
+  }
+
+  /// A search that never became a chase is a close shave, if he had seen
+  /// anything of the player at all.
+  static void _giveHimUp(Hunter hunter) {
+    final wasNearlySure =
+        hunter.sureBy == null && hunter.peakSuspicion >= _nearlySure;
+    hunter
+      ..hasJustMissedHim |= wasNearlySure
+      ..peakSuspicion = 0;
+  }
+
+  Cell? _nextStopOf(Hunter hunter) {
+    if (hunter.firstStops.isNotEmpty) return hunter.firstStops.removeAt(0);
+    return hunter.round.isEmpty ? _anyOfHisBeat(hunter) : _takeNextStop(hunter);
   }
 
   Cell? _anyOfHisBeat(Hunter hunter) {
@@ -397,13 +682,8 @@ class HunterBrain {
 
   static Vector2 _centreOf(Cell cell) => Vector2(cell.x + 0.5, cell.y + 0.5);
 
-  void _facePlayer(Hunter hunter, Player player, double dt) {
-    final toPlayer = player.position - hunter.position;
-    hunter.turnTowards(
-      math.atan2(toPlayer.y, toPlayer.x),
-      atMost: _turnPerSecond * dt,
-    );
-  }
+  void _facePlayer(Hunter hunter, Player player, double dt) =>
+      _turnTo(hunter, player.position, dt);
 
   /// Straight at the player, whom he can see, or round whatever he sees him
   /// over.
@@ -416,6 +696,7 @@ class HunterBrain {
       return _follow(hunter, hunter.profile.chaseSpeed, dt);
     }
     _facePlayer(hunter, player, dt);
+    if (toPlayer.length < hunter.profile.keepsBack) return;
     _walk(hunter, toPlayer.normalized(), hunter.profile.chaseSpeed, dt);
   }
 
@@ -425,7 +706,7 @@ class HunterBrain {
     if (turns) {
       hunter.turnTowards(
         math.atan2(direction.y, direction.x),
-        atMost: _turnPerSecond * dt,
+        atMost: hunter.profile.turnPerSecond * dt,
       );
     }
     _walk(hunter, direction, speed, dt);

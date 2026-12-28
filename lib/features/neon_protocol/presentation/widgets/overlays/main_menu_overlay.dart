@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/game_title.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/overlays/menu_button.dart';
@@ -22,7 +23,11 @@ class MainMenuOverlay extends StatelessWidget {
       ),
       if (controller.bestOfFirstLevel case final best?) ...[
         const SizedBox(height: 12),
-        StoryText('Your best: ${best.grade.mark} in ${best.time}'),
+        StoryText(
+          'Your best: ${best.grade.mark} in ${best.time}. Extra credit: '
+          '${controller.creditOfFirstLevel.length} of '
+          '${ExtraCredit.values.length}.',
+        ),
       ],
       const SizedBox(height: 24),
       MenuButtons({

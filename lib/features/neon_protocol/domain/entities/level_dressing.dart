@@ -54,6 +54,11 @@ enum WallDecor {
   rota('U'),
   pillar('p'),
   firePoint('f'),
+
+  /// To the staff room and the playground, which lie to the left of
+  /// whoever reads it, and to the way out, which lies to his right.
+  wayToStaffRoom('<'),
+  wayOut('>'),
   quietSign('q'),
   poster('a'),
   pigeonholes('u'),

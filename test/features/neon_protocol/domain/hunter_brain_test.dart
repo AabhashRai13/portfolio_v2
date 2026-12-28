@@ -49,7 +49,9 @@ void main() {
 
   group('a chase', () {
     test('begins with a shout and ends where he gets hold of the player', () {
-      final world = worldOf(hall);
+      final world = worldOf(
+        hall.map((row) => row.replaceAll('4', '5')).toList(),
+      );
       final events = <GameEventType>[];
       while (world.status == WorldStatus.running) {
         world.step(_step, PlayerIntent());
@@ -204,7 +206,7 @@ void main() {
     });
 
     test('Mr Stroud blows his whistle', () {
-      final (:events, :other) = afterBeingSeenBy('2', withAroundTheCorner: '3');
+      final (:events, :other) = afterBeingSeenBy('2', withAroundTheCorner: '1');
       expect(events, contains(GameEventType.whistleBlown));
       expect(other.isAlert, isTrue);
     });
@@ -395,7 +397,7 @@ void main() {
       ]);
       final hunter = world.hunters.single;
       var footsteps = 0;
-      for (var i = 0; i < 60 * 40; i++) {
+      for (var i = 0; i < 60 * 80; i++) {
         world.step(_step, PlayerIntent());
         footsteps += world
             .takeEvents()
@@ -464,7 +466,13 @@ void main() {
           world,
           () => hunter.state == HunterState.patrolling,
         );
-        expect(seconds, inInclusiveRange(1, 3.1));
+        expect(
+          seconds,
+          inInclusiveRange(
+            hunter.profile.shortestRest - 0.1,
+            hunter.profile.longestRest + 0.1,
+          ),
+        );
         expect(hunter.walked, walked);
       }
     });

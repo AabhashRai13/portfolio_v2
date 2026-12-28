@@ -7,7 +7,6 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.da
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/pickup.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -95,7 +94,7 @@ class LevelSprites {
   late Color _openHaze;
   LevelGrid? _grid;
   List<PlacedProp> _props = const [];
-  ({double x, double y})? _exit;
+  List<_WayOut> _waysOut = const [];
 
   /// In drawing order. The list is only valid until the next call.
   List<Billboard> inSight(GameWorld world, CameraView camera, double time) {
@@ -121,14 +120,16 @@ class LevelSprites {
       _addCloud(cloud, time);
     }
     _props.forEach(_addProp);
-    _addExit(isOpen: world.isExitOpen);
+    for (final wayOut in _waysOut) {
+      _addWayOut(wayOut, isOpen: world.isOpen(wayOut.tile));
+    }
     return _inSight..sort(Billboard.compareForDrawing);
   }
 
   void _enter(GameWorld world) {
     final theme = world.level.theme;
     _grid = world.grid;
-    _exit = _findExit(world.grid);
+    _waysOut = _findWaysOut(world.grid);
     _props = SceneDressing.of(world.level, world.grid).props;
     _daylight = Daylight.of(
       world.grid,
@@ -139,14 +140,12 @@ class LevelSprites {
     _openHaze = GamePalette.haze(theme);
   }
 
-  static ({double x, double y})? _findExit(LevelGrid grid) {
-    for (var y = 0; y < grid.height; y++) {
-      for (var x = 0; x < grid.width; x++) {
-        if (grid.tileAt(x, y) == TileType.exit) return (x: x + 0.5, y: y + 0.5);
-      }
-    }
-    return null;
-  }
+  static List<_WayOut> _findWaysOut(LevelGrid grid) => [
+    for (var y = 0; y < grid.height; y++)
+      for (var x = 0; x < grid.width; x++)
+        if (grid.tileAt(x, y).isWayOut)
+          (tile: grid.tileAt(x, y), x: x + 0.5, y: y + 0.5),
+  ];
 
   /// Only an eye that follows the player has him in front of it.
   static bool _isPlayerInView(Player player) =>
@@ -267,15 +266,22 @@ class LevelSprites {
         x,
         y,
         sheet: sheet,
-        lift: hunter.isChasing ? _hopOf(hunter.walked, Hunter.stride) : 0,
+        lift: hunter.isRunning ? _hopOf(hunter.walked, Hunter.stride) : 0,
         stretch: hunter.windUp == null ? 1 : _drawnUpToStrike,
       );
     }
     if (hunter.windUp != null) _addRaisedArm(x, y, hunter.facing);
-    if (hunter.isChasing) {
+    if (hunter.isRunning) {
       _addDust(x, y, hunter.facing, hunter.walked / Hunter.stride);
     }
-    if (hunter.isAlert) _addAlarm(x, y);
+    if (_markOver(hunter) case final mark?) _addMark(mark, x, y);
+  }
+
+  /// A query while he wonders, and an alarm once he is sure.
+  static ItemSprite? _markOver(Hunter hunter) {
+    if (hunter.isChasing) return ItemSprite.alarm;
+    final wonders = hunter.isAlert || hunter.suspicion > 0;
+    return wonders ? ItemSprite.query : null;
   }
 
   /// No picture of anybody strikes, so he draws himself up under the arc
@@ -322,7 +328,7 @@ class LevelSprites {
   /// Bent back by a shove, with a burst where it landed on him.
   void _addReeling(Hunter hunter, WalkerLook look, Paint sheet) {
     final (x, y) = (hunter.position.x, hunter.position.y);
-    final sinceShoved = HunterBrain.reelSeconds - hunter.reelingLeft;
+    final sinceShoved = hunter.profile.reelSeconds - hunter.reelingLeft;
     _addWalker(look, x, y, sheet: sheet, stretch: _slump);
     if (sinceShoved < _burstSeconds) _addBurst(x, y, sinceShoved);
   }
@@ -363,8 +369,8 @@ class LevelSprites {
     );
   }
 
-  void _addAlarm(double x, double y) => _addStanding(
-    _items[ItemSprite.alarm.index],
+  void _addMark(ItemSprite mark, double x, double y) => _addStanding(
+    _items[mark.index],
     x,
     y,
     width: _alarmSize,
@@ -472,10 +478,8 @@ class LevelSprites {
     );
   }
 
-  void _addExit({required bool isOpen}) {
-    final exit = _exit;
-    if (exit == null) return;
-    final (:x, :y) = exit;
+  void _addWayOut(_WayOut wayOut, {required bool isOpen}) {
+    final (tile: _, :x, :y) = wayOut;
     if (isOpen) _addFloorLight(x, y, 1.1, SchoolColors.signGreenLight, 0.7);
     final sign = isOpen ? ItemSprite.openExit : ItemSprite.closedExit;
     _addStanding(
@@ -587,3 +591,5 @@ class LevelSprites {
           : _openHaze;
   }
 }
+
+typedef _WayOut = ({TileType tile, double x, double y});

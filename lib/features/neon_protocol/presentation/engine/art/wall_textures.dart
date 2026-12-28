@@ -65,6 +65,9 @@ enum WallTexture {
   hallTrophies(paintHallWall, paintTrophies),
   hallNoticeboard(paintHallWall, paintNoticeboard),
   hallRota(paintHallWall, paintRota),
+  hallWayToStaffRoom(paintHallWall, paintWayToStaffRoom),
+  hallWayOut(paintHallWall, paintWayOut),
+  assemblyRota(paintAssemblyWall, paintRota),
   hallPillar(paintBrickPillar),
   hallFirePoint(paintHallWall, paintFirePoint),
   brickDrain(_paintBrick, paintDrainpipe),
@@ -180,7 +183,10 @@ enum WallTexture {
       TileType.table => _tableIn(facing),
       TileType.cabinet => _cabinetIn(facing),
       TileType.brickWall when (x * 5 + y * 3) % 6 == 0 => brickDrain,
-      TileType.brickWall || TileType.floor || TileType.exit => brick,
+      TileType.brickWall ||
+      TileType.floor ||
+      TileType.exit ||
+      TileType.sideGate => brick,
     };
   }
 
@@ -214,6 +220,8 @@ enum WallTexture {
           WallDecor.rota => hallRota,
           WallDecor.pillar => hallPillar,
           WallDecor.firePoint => hallFirePoint,
+          WallDecor.wayToStaffRoom => hallWayToStaffRoom,
+          WallDecor.wayOut => hallWayOut,
           _ => hallWall,
         },
         _ => null,
@@ -272,6 +280,7 @@ enum WallTexture {
           WallDecor.radiator => assemblyRadiator,
           WallDecor.clock => assemblyClock,
           WallDecor.honoursBoard => assemblyHonours,
+          WallDecor.rota => assemblyRota,
           _ => assemblyWall,
         },
         _ => null,

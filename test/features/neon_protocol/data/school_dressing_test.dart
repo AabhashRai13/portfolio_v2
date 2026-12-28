@@ -71,11 +71,22 @@ void main() {
     }
   });
 
-  test('the rota hangs beside the staff room door', () {
-    final (:x, :y) = dressing.cellsWith(WallDecor.rota).single;
-    expect((x, y), (22, 12));
-    expect(dressing.rows[y][x - 1], WallDecor.staffDoor.letter);
-    expect(school.areaAt(x, y + 1)?.name, 'Main corridor');
+  test('a rota hangs beside the staff room door, and another beside the '
+      'hall door where the day starts', () {
+    final rotas = dressing.cellsWith(WallDecor.rota);
+    expect(rotas, {(x: 22, y: 12), (x: 6, y: 12)});
+    for (final (:x, :y) in rotas) {
+      expect(grid.tileAt(x - 1, y), TileType.door);
+      expect(school.areaAt(x, y + 1)?.name, 'Main corridor');
+    }
+    expect(dressing.rows[12][21], WallDecor.staffDoor.letter);
+    expect(dressing.rows[12][5], WallDecor.hallDoor.letter);
+  });
+
+  test('the signs in the corridor face whoever comes out of the hall or '
+      'the library', () {
+    expect(dressing.cellsWith(WallDecor.wayToStaffRoom), {(x: 5, y: 17)});
+    expect(dressing.cellsWith(WallDecor.wayOut), {(x: 12, y: 17)});
   });
 
   test('every lamp hangs over open floor under a roof', () {

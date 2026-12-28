@@ -24,7 +24,12 @@ class ChangesOfMind {
       if (change == null) continue;
       if (_endsHisSearch(change)) hunter.hasMadeOutPlayer = false;
       events.add(
-        GameEvent(change, hunter.position.clone(), hunter: hunter.profile),
+        GameEvent(
+          change,
+          hunter.position.clone(),
+          hunter: hunter.profile,
+          cause: hunter.drawnBy,
+        ),
       );
     }
     final change = _changeForThePlayer(hunters);
@@ -49,9 +54,14 @@ class ChangesOfMind {
     (final before, final after) when before == after => null,
     (HunterState.stunned, _) => GameEventType.cameRound,
     (_, HunterState.chasing) => GameEventType.chaseBegan,
+    (_, HunterState.scolding) => GameEventType.toldOff,
+    (_, HunterState.fleeing) =>
+      hunter.helper == null
+          ? GameEventType.sentPacking
+          : GameEventType.wentForHelp,
     // He is there already when the noise is at his own feet.
     (
-      HunterState.waiting || HunterState.patrolling,
+      HunterState.waiting || HunterState.patrolling || HunterState.scolding,
       HunterState.searching || HunterState.lookingAround,
     ) =>
       HunterBrain.hasSpottedPlayer(hunter)

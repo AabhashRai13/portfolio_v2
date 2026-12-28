@@ -36,6 +36,27 @@ class Errand {
   final Message reply;
 }
 
+/// A second way out, for whoever finds what opens it. It spares him one of
+/// the errands.
+class BackWay {
+  const BackWay({
+    required this.exit,
+    required this.opener,
+    required this.insteadOf,
+    required this.reply,
+  });
+
+  /// What it is called.
+  final String exit;
+  final PickupType opener;
+
+  /// The errand's item that is not needed to leave by it.
+  final PickupType insteadOf;
+
+  /// Shown once the opener is taken.
+  final Message reply;
+}
+
 class LevelDefinition {
   const LevelDefinition({
     required this.name,
@@ -50,6 +71,9 @@ class LevelDefinition {
     this.parSeconds = 240,
     this.detention,
     this.rounds = const {},
+    this.firstStops = const {},
+    this.opening,
+    this.backWay,
   });
 
   final String name;
@@ -76,6 +100,15 @@ class LevelDefinition {
   /// Each hunter walks one of his, picked anew for every attempt. One who has
   /// none wanders about.
   final Map<HunterProfile, List<Round>> rounds;
+
+  /// Where a hunter goes once, as the level starts, before his round.
+  final Map<HunterProfile, Round> firstStops;
+
+  /// What the player is told as he starts.
+  final Message? opening;
+
+  /// Where the map has a side gate, this is what it takes.
+  final BackWay? backWay;
 
   LevelArea? areaAt(int x, int y) {
     for (final area in areas) {
