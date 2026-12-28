@@ -21,6 +21,12 @@ Future<void> showProjectDetail(
   required Rect origin,
   required ValueChanged<String> onOpenStore,
 }) {
+  // Pages apply the light/dark theme below MaterialApp, and a general dialog
+  // does not carry it over.
+  final themes = InheritedTheme.capture(
+    from: context,
+    to: Navigator.of(context, rootNavigator: true).context,
+  );
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -31,11 +37,13 @@ Future<void> showProjectDetail(
         : const Duration(milliseconds: 450),
     // The page animates its own parts; skip the default whole-page fade.
     transitionBuilder: (context, animation, _, child) => child,
-    pageBuilder: (context, animation, _) => _ProjectDetail(
-      project: project,
-      origin: origin,
-      animation: animation,
-      onOpenStore: onOpenStore,
+    pageBuilder: (context, animation, _) => themes.wrap(
+      _ProjectDetail(
+        project: project,
+        origin: origin,
+        animation: animation,
+        onOpenStore: onOpenStore,
+      ),
     ),
   );
 }

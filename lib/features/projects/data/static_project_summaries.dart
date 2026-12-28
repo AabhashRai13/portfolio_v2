@@ -59,9 +59,7 @@ const featuredProjects = <FeaturedProject>[
     stack: 'Flutter · BLoC · Clean Architecture',
     banner: 'assets/projects/idpoor_poster.jpg',
     icon: 'assets/projects/public_idpoor_icon.png',
-    links: [
-      'https://apps.apple.com/kh/app/public-idpoor/id1636608437?platform=iphone',
-    ],
+    links: [],
   ),
 ];
 

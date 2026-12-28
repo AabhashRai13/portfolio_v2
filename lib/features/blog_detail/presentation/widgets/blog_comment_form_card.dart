@@ -188,17 +188,23 @@ class BlogCommentFormCard extends StatelessWidget {
                 },
               ),
             ),
-            if (controller.submitCommentCommand.error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(
-                  controller.submitCommentCommand.error!,
-                  style: const TextStyle(
-                    color: Colors.redAccent,
-                    fontWeight: FontWeight.w600,
+            ListenableBuilder(
+              listenable: controller.submitCommentCommand,
+              builder: (context, _) {
+                final error = controller.submitCommentCommand.error;
+                if (error == null) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    error,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
+            ),
           ],
         ),
       ),
