@@ -341,3 +341,49 @@ test("with only a newcomer watching, the table plays the round out", async () =>
   assert.ok(room.view.seats[0].away);
   assert.ok(!room.view.seats[1].joining);
 });
+
+test("a newcomer at a full table takes the seat of a guest who is away", async () => {
+  const room = new Room();
+  const [first, second] = await room.dealtForTwo();
+  await assert.rejects(room.ask(STRANGER, "sit", { name: "Chirag" }), RuleError);
+  room.clock.now += TURN_MS + 1;
+  await room.ask(second, "nudge");
+  const gone = room.view.seats.findIndex((seat) => seat.away);
+
+  const chirag = await room.hand(STRANGER, "sit", { name: "Chirag" });
+
+  assert.equal(chirag.seat, gone);
+  assert.equal(chirag.inRound, false);
+  assert.equal(room.view.seats[gone].name, "Chirag");
+  assert.ok(!room.view.seats[gone].away);
+  await assert.rejects(room.ask(first, "hand"), RuleError);
+});
+
+test("before the deal a seated guest can free another guest's seat", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(BINOD, "sit", { name: "Binod" });
+
+  await room.ask(ASHA, "free", { seat: 1 });
+
+  assert.ok(room.view.seats[1].bot);
+  await assert.rejects(room.ask(BINOD, "hand"), RuleError);
+  const chirag = await room.hand(STRANGER, "sit", { name: "Chirag" });
+  assert.equal(chirag.seat, 1);
+  await assert.rejects(room.ask(ASHA, "free", { seat: 5 }), RuleError);
+});
+
+test("during a round only an away guest's seat can be freed", async () => {
+  const room = new Room();
+  const [, second] = await room.dealtForTwo();
+  const slow = room.view.round!.turn;
+  await assert.rejects(room.ask(second, "free", { seat: slow }), RuleError);
+  room.clock.now += TURN_MS + 1;
+  await room.ask(second, "nudge");
+
+  await room.ask(second, "free", { seat: slow });
+
+  assert.ok(room.view.seats[slow].bot);
+  assert.equal(room.view.status, "playing");
+  assert.equal(room.view.seats[slow].cards, 21, "the bot plays the cards on");
+});

@@ -5,6 +5,7 @@ import {
   Action,
   Clock,
   Table,
+  freeSeat,
   handView,
   leave,
   nudge,
@@ -39,6 +40,7 @@ export interface Request {
   name?: unknown;
   size?: unknown;
   card?: unknown;
+  seat?: unknown;
 }
 
 export const fairRandom: Random = () => randomInt(RANDOM_STEPS) / RANDOM_STEPS;
@@ -80,6 +82,9 @@ function answer(request: Request, table: Table, clock: Clock) {
     case "leave":
       leave(table, seat, clock);
       return { answer: {}, changed: true };
+    case "free":
+      freeSeat(table, whole(request.seat, "seat"), clock);
+      break;
     case "resize":
       resize(table, whole(request.size, "size"));
       break;

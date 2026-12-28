@@ -109,8 +109,9 @@ export function seatOf(table: Table, tokenHash: string): number {
   return seat;
 }
 
-/// Returning players get their own seat back; a newcomer takes a bot's. The
-/// cards a bot holds in the middle of a round are not handed over with it.
+/// Returning players get their own seat back. A newcomer takes a bot's, or
+/// failing that the seat of a guest who is away. The cards in a seat in the
+/// middle of a round are not handed over with it.
 export function sit(
   table: Table,
   name: string,
@@ -118,8 +119,7 @@ export function sit(
   clock: Clock,
 ): number {
   const own = table.seats.findIndex((each) => each.tokenHash === tokenHash);
-  const seat = own >= 0 ? own : table.seats.findIndex((each) => each.bot);
-  if (seat < 0) throw new RuleError("Every seat at this table is taken.");
+  const seat = own >= 0 ? own : seatToTake(table);
   advance(table, clock, () => {
     if (seat === own) welcomeBack(table.seats[seat], name);
     else seatGuest(table, seat, name, tokenHash);
@@ -131,6 +131,19 @@ export function leave(table: Table, seat: number, clock: Clock): void {
   advance(table, clock, () => {
     table.seats[seat] = botSeat(seat, table.seats[seat].handVersion + 1);
   });
+}
+
+/// Gives a guest's seat back to a bot, for the others to do when its guest is
+/// not coming back: any seat between rounds, an away one during a round.
+export function freeSeat(table: Table, seat: number, clock: Clock): void {
+  const guest = table.seats[seat];
+  if (!guest || guest.bot) {
+    throw new RuleError("Nobody is sitting in that seat.");
+  }
+  if (table.status === "playing" && !guest.away) {
+    throw new RuleError("That player is still at the table.");
+  }
+  leave(table, seat, clock);
 }
 
 export function resize(table: Table, size: number): void {
@@ -256,6 +269,13 @@ function make(round: Round, seat: number, action: Action, random: Random): void 
     case "discard":
       return discard(round, seat, action.card, random);
   }
+}
+
+function seatToTake(table: Table): number {
+  const bot = table.seats.findIndex((each) => each.bot);
+  const seat = bot >= 0 ? bot : table.seats.findIndex((each) => each.away);
+  if (seat < 0) throw new RuleError("Every seat at this table is taken.");
+  return seat;
 }
 
 function setSize(table: Table, size: number): void {

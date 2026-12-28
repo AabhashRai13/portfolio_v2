@@ -123,6 +123,7 @@ class _MarriageTablePageState extends State<MarriageTablePage> {
         link: _link,
         onCopyLink: _copyLink,
         onResize: _controller.isBusy ? null : _controller.resize,
+        onFreeSeat: _controller.isBusy ? null : _controller.freeSeat,
         onDeal: _whenFree(_controller.startRound),
       ),
       TableStatus.roundOver when table.result != null => RoundResultView(
@@ -154,7 +155,7 @@ class _MarriageTablePageState extends State<MarriageTablePage> {
 
   Widget _sitDown(TableView table) {
     final hosts = table.seats.where((seat) => !seat.isBot).map((s) => s.name);
-    final isFull = table.seats.every((seat) => !seat.isBot);
+    final isFull = table.seats.every((seat) => !seat.isBot && !seat.isAway);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -189,7 +190,12 @@ class _MarriageTablePageState extends State<MarriageTablePage> {
   }
 
   String _invitation(TableView table, {required bool isFull}) {
-    if (isFull) return 'Every seat here is taken.';
+    if (isFull) {
+      return table.status == TableStatus.lobby
+          ? 'Every seat here is taken. Anyone at the table can free one '
+                'for you.'
+          : 'Every seat here is taken.';
+    }
     if (table.isPlaying) {
       return 'A round is being played. Take a seat now and you are dealt in '
           'at the next deal.';

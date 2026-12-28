@@ -53,6 +53,10 @@ class FirebaseMarriageTableRepository implements MarriageTableRepository {
       _hand('sit', tableId, {'name': name});
 
   @override
+  Future<HandView> freeSeat(String tableId, {required int seat}) =>
+      _hand('free', tableId, {'seat': seat});
+
+  @override
   Future<HandView> hand(String tableId) => _hand('hand', tableId);
 
   @override

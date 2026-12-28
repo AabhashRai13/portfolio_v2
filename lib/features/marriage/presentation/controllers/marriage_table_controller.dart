@@ -85,6 +85,9 @@ class MarriageTableController extends ChangeNotifier {
 
   Future<void> comeBack() => sit(_guest.name);
 
+  Future<void> freeSeat(int seat) =>
+      _send(() => _repository.freeSeat(tableId, seat: seat));
+
   Future<void> resize(int seats) =>
       _send(() => _repository.resize(tableId, seats: seats));
 

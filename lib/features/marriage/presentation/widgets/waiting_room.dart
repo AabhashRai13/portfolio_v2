@@ -12,6 +12,7 @@ class WaitingRoom extends StatelessWidget {
     required this.link,
     required this.onCopyLink,
     required this.onResize,
+    required this.onFreeSeat,
     required this.onDeal,
     super.key,
   });
@@ -23,8 +24,11 @@ class WaitingRoom extends StatelessWidget {
   final String link;
   final VoidCallback onCopyLink;
 
-  /// Null while a move is in flight, as is [onDeal].
+  /// Null while a move is in flight, as are [onFreeSeat] and [onDeal].
   final ValueChanged<int>? onResize;
+
+  /// Hands the seat of a guest who is not coming back to a bot.
+  final ValueChanged<int>? onFreeSeat;
   final VoidCallback? onDeal;
 
   @override
@@ -59,8 +63,22 @@ class WaitingRoom extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 16),
-      for (final (index, seat) in table.seats.indexed)
-        Padding(
+      for (final (index, seat) in table.seats.indexed) _seatLine(index, seat),
+      const SizedBox(height: 24),
+      FeltButton(label: 'Deal the cards', isPrimary: true, onPressed: onDeal),
+      const SizedBox(height: 8),
+      const Text(
+        'Bots play the seats nobody takes.',
+        style: TextStyle(fontSize: 13, color: MarriageColors.onFeltMuted),
+      ),
+    ],
+  );
+
+  Widget _seatLine(int index, SeatView seat) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Flexible(
+        child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Text(
             '${seat.name}  ·  ${_kind(index, seat)}',
@@ -72,13 +90,13 @@ class WaitingRoom extends StatelessWidget {
             ),
           ),
         ),
-      const SizedBox(height: 24),
-      FeltButton(label: 'Deal the cards', isPrimary: true, onPressed: onDeal),
-      const SizedBox(height: 8),
-      const Text(
-        'Bots play the seats nobody takes.',
-        style: TextStyle(fontSize: 13, color: MarriageColors.onFeltMuted),
       ),
+      if (!seat.isBot && index != mySeat)
+        TextButton(
+          onPressed: onFreeSeat == null ? null : () => onFreeSeat!(index),
+          style: TextButton.styleFrom(foregroundColor: MarriageColors.gold),
+          child: const Text('Free this seat'),
+        ),
     ],
   );
 

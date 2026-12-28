@@ -152,6 +152,10 @@ class FakeMarriageTable implements MarriageTableRepository {
       _answer('resize $seats');
 
   @override
+  Future<HandView> freeSeat(String tableId, {required int seat}) =>
+      _answer('free $seat');
+
+  @override
   Future<HandView> startRound(String tableId) => _answer('start');
 
   @override

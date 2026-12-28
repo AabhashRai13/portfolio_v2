@@ -84,6 +84,50 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('a full table still seats a newcomer when a guest is away', (
+    tester,
+  ) async {
+    table.held = null;
+    await pumpTable(tester);
+    await show(
+      tester,
+      tableView(seats: [seatJson('Binod'), seatJson('Chirag', away: true)]),
+    );
+
+    expect(find.text('Sit down'), findsOneWidget);
+  });
+
+  testWidgets('a full table tells a newcomer how a seat comes free', (
+    tester,
+  ) async {
+    table.held = null;
+    await pumpTable(tester);
+    await show(
+      tester,
+      tableView(status: 'lobby', seats: [seatJson('Binod'), seatJson('Dev')]),
+    );
+
+    expect(find.text('Sit down'), findsNothing);
+    expect(find.textContaining('can free one'), findsOneWidget);
+  });
+
+  testWidgets("the waiting room frees another guest's seat", (tester) async {
+    await pumpTable(tester);
+    await show(
+      tester,
+      tableView(
+        status: 'lobby',
+        seats: [seatJson('Asha'), seatJson('Binod'), seatJson('M', bot: true)],
+      ),
+    );
+
+    expect(find.text('Free this seat'), findsOneWidget);
+    await tester.tap(find.text('Free this seat'));
+    await tester.pump();
+
+    expect(table.asked, contains('free 1'));
+  });
+
   testWidgets('the waiting room shares the link and deals', (tester) async {
     await pumpTable(tester);
     await show(tester, tableView(status: 'lobby'));

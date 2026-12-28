@@ -23,6 +23,9 @@ abstract interface class MarriageTableRepository {
   /// Takes a free seat, or the guest's own seat back.
   Future<HandView> sit(String tableId, {required String name});
 
+  /// Gives another guest's seat back to a bot.
+  Future<HandView> freeSeat(String tableId, {required int seat});
+
   Future<HandView> hand(String tableId);
   Future<HandView> resize(String tableId, {required int seats});
   Future<HandView> startRound(String tableId);
