@@ -95,6 +95,24 @@ test("a seen player may not take a joker from the discard pile", () => {
   assert.throws(() => takeDiscard(round, 1), RuleError);
 });
 
+test("the discards go back into the stock once, then the round is called off", () => {
+  const random = seededRandom(7);
+  const round = deal(5, 1, 0, random);
+  const dealtStock = round.stock.length;
+  let turns = 0;
+  while (!round.ending) {
+    const seat = round.turn;
+    drawFromStock(round, seat);
+    discard(round, seat, round.drawn!, random);
+    turns++;
+    assert.ok(everyCardOnce(round), `cards went missing on turn ${turns}`);
+    assert.ok(turns < 1000, "the round never ended");
+  }
+  const leftUnderTheTopDiscard = dealtStock - 1;
+  assert.equal(turns, dealtStock + leftUnderTheTopDiscard);
+  assert.deepEqual(round.ending, { winner: null, wonWithDublees: false });
+});
+
 test("bots play whole rounds without losing a card", () => {
   const endings = { won: 0, stockOut: 0, turns: 0 };
   const ROUNDS = 60;

@@ -37,6 +37,13 @@ const List<({String title, String body})> marriageRules = [
         'player finishes with an eighth dublee.',
   ),
   (
+    title: 'When the stock runs out',
+    body:
+        'The discards under the top one are shuffled into a new stock, '
+        'once. If that runs out too, the round is called off: nobody wins, '
+        'and only maal is paid.',
+  ),
+  (
     title: 'Maal',
     body:
         'Tiplu 3, poplu 2, jhiplu 2, alter 5, a tunnel shown when seeing 5. '

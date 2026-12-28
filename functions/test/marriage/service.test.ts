@@ -452,3 +452,23 @@ test("during a round only an away guest's seat can be freed", async () => {
   assert.equal(room.view.status, "playing");
   assert.equal(room.view.seats[slow].cards, 21, "the bot plays the cards on");
 });
+
+test("a round nobody finishes pays maal and nothing else", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(ASHA, "start");
+  room.rig((table) => {
+    const round = table.round!;
+    round.discards.push(...round.stock.splice(1));
+    round.reshuffled = true;
+  });
+
+  const drawn = await room.hand(ASHA, "draw");
+  await room.ask(ASHA, "discard", { card: drawn.drawn! });
+
+  const view = room.view;
+  assert.equal(view.status, "roundOver");
+  assert.equal(view.result!.winner, null);
+  const maal = view.result!.maal;
+  assert.deepEqual(view.result!.changes, [maal[0] - maal[1], maal[1] - maal[0]]);
+});
