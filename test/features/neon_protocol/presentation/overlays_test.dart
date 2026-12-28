@@ -704,6 +704,43 @@ void main() {
       }
     });
 
+    testWidgets('keeps all of the status in a narrow window when his pockets '
+        'are full', (tester) async {
+      const window = Size(375, 400);
+      setViewSize(tester, window);
+      final hud = ValueNotifier<HudState?>(null);
+      final touched = ValueNotifier(false);
+      addTearDown(hud.dispose);
+      addTearDown(touched.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GameHud(hud: hud, isTouched: touched),
+          ),
+        ),
+      );
+      hud.value = const HudState(
+        objective: 'Reach the back door',
+        noise: Noise.walking,
+        isHiding: false,
+        balls: Player.mostBalls,
+        marbles: Player.mostMarbles,
+        dusters: Player.mostDusters,
+        detentions: 1,
+        items: [
+          (item: PickupType.radio, isHeld: true),
+          (item: PickupType.keys, isHeld: false),
+          (item: PickupType.phone, isHeld: false),
+        ],
+        interaction: null,
+      );
+      await tester.pump();
+      final status = tester.getRect(find.byKey(GameHud.statusKey));
+      final health = tester.getRect(find.bySemanticsLabel(RegExp('^Health')));
+      expect(status.right, lessThan(window.width));
+      expect(health.right, lessThan(window.width));
+    });
+
     testWidgets('offers a shove before anything else', (tester) async {
       final hud = ValueNotifier<HudState?>(null);
       final touched = ValueNotifier(false);

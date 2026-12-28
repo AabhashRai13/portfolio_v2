@@ -79,6 +79,7 @@ class GameHud extends StatelessWidget {
       ),
       Positioned(
         left: _margin,
+        right: _margin,
         bottom: _margin,
         child: _Status(hud: hud),
       ),

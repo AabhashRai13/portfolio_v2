@@ -94,12 +94,6 @@ class TouchControls extends StatelessWidget {
   Widget _pressedButtons() => ValueListenableBuilder<HudState?>(
     valueListenable: controller.hud,
     builder: (context, hud, _) => _fromTheRight([
-      if (hud?.isWorthShoving ?? false)
-        _TouchButton(
-          label: 'Shove',
-          face: const _Glyph(TouchIcons.shove),
-          onPress: (_) => input.shove(),
-        ),
       if ((hud?.balls ?? 0) > 0)
         _TouchButton(
           label: 'Throw',
@@ -129,6 +123,12 @@ class TouchControls extends StatelessWidget {
           label: 'Use',
           face: const _Glyph(TouchIcons.use),
           onPress: (_) => input.interact(),
+        ),
+      if (hud?.isWorthShoving ?? false)
+        _TouchButton(
+          label: 'Shove',
+          face: const _Glyph(TouchIcons.shove),
+          onPress: (_) => input.shove(),
         ),
     ]),
   );

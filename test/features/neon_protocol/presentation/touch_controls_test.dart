@@ -166,6 +166,33 @@ void main() {
     expect(control('Shove'), findsNothing);
   });
 
+  testWidgets('Shove takes no other button’s place', (tester) async {
+    await show(tester);
+    final world = controller.world!;
+    world.player
+      ..balls = 1
+      ..marbles = 1
+      ..dusters = 1;
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    Map<String, Rect> places() => {
+      for (final label in ['Throw', 'Marbles', 'Duster'])
+        label: tester.getRect(control(label)),
+    };
+    final placesWithoutShove = places();
+    world.hunters.add(
+      Hunter(
+        profile: HunterProfile.moose,
+        position: world.player.position + Vector2(0.8, 0),
+        grid: world.grid,
+      )..restSeconds = 60,
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    expect(control('Shove'), findsOneWidget);
+    expect(places(), placesWithoutShove);
+  });
+
   testWidgets('Crawl keeps him down until it is touched again', (tester) async {
     await show(tester);
     await (await touch(tester, 'Crawl')).up();
