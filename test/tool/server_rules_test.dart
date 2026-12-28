@@ -1,8 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:my_portfolio/app/router/app_router.dart';
+import 'package:my_portfolio/app/router/app_routes.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('the deploy ships web/.htaccess and keeps no rules of its own', () {
     final deploy = File('.github/workflows/main.yml').readAsStringSync();
     expect(deploy, contains('cp web/.htaccess build/web/.htaccess'));
@@ -31,7 +36,55 @@ void main() {
       expect(_cacheControlFor(name), isNull, reason: name);
     }
   });
+
+  test('every page of the app, opened or refreshed at its own address, '
+      'loads the app', () {
+    for (final path in _appPaths()) {
+      expect(_loadsTheApp(path), isTrue, reason: path);
+    }
+  });
+
+  test('an address the app does not have is left to answer 404', () {
+    for (final path in ['/nope', '/work/nope', '/blog/a-post/nope', '/llms']) {
+      expect(_loadsTheApp(path), isFalse, reason: path);
+    }
+  });
+
+  test('the sitemap lists only pages the app has', () {
+    final listed = RegExp(
+      '<loc>https://aabhashrai.com(/.*)</loc>',
+    ).allMatches(File('web/sitemap.xml').readAsStringSync()).map((m) => m[1]!);
+    expect(listed, isNotEmpty);
+    expect(_appPaths(), containsAll(listed));
+  });
 }
+
+List<String> _appPaths() {
+  final router = AppRouter.createRouter();
+  addTearDown(router.dispose);
+  return [..._pathsOf(router.configuration.routes)];
+}
+
+Iterable<String> _pathsOf(List<RouteBase> routes, [String parent = '']) sync* {
+  for (final route in routes.whereType<GoRoute>()) {
+    final path = route.path.startsWith('/')
+        ? route.path
+        : '$parent/${route.path}';
+    yield path.replaceAll(RegExp(':[A-Za-z]+'), 'any-post');
+    yield* _pathsOf(route.routes, path);
+  }
+}
+
+final RegExp _appRoutesRule = RegExp(
+  RegExp(
+    r'RewriteRule (\S+) /index\.html \[L\]',
+  ).firstMatch(File('web/.htaccess').readAsStringSync())![1]!,
+);
+
+// As the server does: a rewrite rule sees the address without its leading
+// slash, and the home page is index.html with no rewrite at all.
+bool _loadsTheApp(String path) =>
+    path == AppRoutes.home || _appRoutesRule.hasMatch(path.substring(1));
 
 final List<String> _gameFiles = [
   ..._namesIn('assets/images/neon_protocol'),
