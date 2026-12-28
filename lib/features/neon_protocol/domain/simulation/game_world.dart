@@ -497,9 +497,10 @@ class GameWorld {
       (by: hunter.profile, drawnBy: hunter.drawnBy, sureBy: hunter.sureBy);
 
   /// Counts a close shave, with a word from Rice where he has room for one.
+  /// It waits until nobody is looking for him any longer.
   void _breatheAgain(Hunter hunter) {
-    hunter.hasJustMissedHim = false;
     if (hunters.any((hunter) => hunter.isAlert)) return;
+    hunter.hasJustMissedHim = false;
     closeShaves++;
     _emit(GameEventType.closeShave, player.position);
     if (message != null) return;

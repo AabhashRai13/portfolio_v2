@@ -96,6 +96,59 @@ void main() {
     expect(world.hunters.single.state, HunterState.patrolling);
   });
 
+  group('a close shave', () {
+    /// In the locker at (7, 0) with the Head beside it, who looks into two.
+    GameWorld hiddenFromTheHead() {
+      final world = GameWorld(
+        levelOf(const ['###L###L###', '#P......1.#', '###########']),
+        random: math.Random(7),
+      );
+      world.player
+        ..position = Vector2(7.5, 1.5)
+        ..hideIn(7, 0, outwards: Vector2(0, 1));
+      world.hunters.single
+        ..position.setValues(6.5, 1.5)
+        ..enter(HunterState.lookingAround);
+      return world;
+    }
+
+    test('is counted for one who listened at his door, though he went on to '
+        'another before he gave up', () {
+      final world = hiddenFromTheHead();
+      final head = world.hunters.single;
+      runUntil(world, () => isListening(world), PlayerIntent());
+      expect(world.isListenedFor, isTrue);
+      runUntil(
+        world,
+        () => !isListening(world),
+        PlayerIntent()..holdBreath = true,
+      );
+      expect(head.state, HunterState.checking);
+      expect(world.closeShaves, 0);
+      final events = runUntil(world, () => !head.isAlert, PlayerIntent());
+      expect(world.closeShaves, 1);
+      expect(events, contains(GameEventType.closeShave));
+    });
+
+    test('is not counted for a miss that a detention came after', () {
+      final world = GameWorld(
+        levelOf(
+          const ['##########', '#P...2.#3#', '##########'],
+          detention: (x: 6, y: 1),
+        ),
+      );
+      final [teacher, rival] = world.hunters;
+      rival.hasJustMissedHim = true;
+      teacher.enter(HunterState.searching);
+      world.step(_step, PlayerIntent());
+      expect(world.closeShaves, 0);
+      world.player.position = teacher.position + Vector2(-0.3, 0);
+      runUntil(world, () => world.detentions > 0, PlayerIntent());
+      world.step(_step, PlayerIntent());
+      expect(world.closeShaves, 0);
+    });
+  });
+
   test('breath held from the start runs out before he has gone', () {
     final world = hidden(hasMadeOutPlayer: true);
     runUntil(

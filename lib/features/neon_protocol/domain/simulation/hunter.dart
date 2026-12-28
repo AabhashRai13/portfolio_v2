@@ -124,7 +124,8 @@ class Hunter {
   Hunter? helper;
   Hunter? scolded;
 
-  /// Whether he has just given up on a player whom he was close to finding.
+  /// Whether he came close to finding the player and missed him, which has
+  /// yet to be counted.
   bool hasJustMissedHim = false;
 
   /// Seconds since a teacher last sent him packing.

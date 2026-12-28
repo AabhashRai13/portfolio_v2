@@ -170,6 +170,7 @@ class HunterBrain {
       ..sawPlayerHide = false
       ..hasCalledTheOthers = false
       ..hasMadeOutPlayer = false
+      ..hasJustMissedHim = false
       ..peakSuspicion = 0
       ..isOffRound = true
       ..windUp = null
@@ -614,7 +615,7 @@ class HunterBrain {
         ..sawPlayerHide = true
         ..sureBy = Giveaway.heardHimBreathe;
     } else if (hunter.stateTime >= hunter.profile.listenSeconds) {
-      hunter.hasJustMissedHim = isAtHisDoor;
+      hunter.hasJustMissedHim |= isAtHisDoor;
       _leaveOff(hunter);
     }
   }
