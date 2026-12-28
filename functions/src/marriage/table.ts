@@ -351,12 +351,12 @@ function advance(table: Table, clock: Clock, change: () => void): void {
   letOthersPlay(table, clock);
   recordMoves(table);
   if (table.round?.ending) conclude(table);
-  if (awaitedMove(table) !== before) beginTurn(table);
-  table.deadline = clock.now + TURN_MS;
+  if (awaitedMove(table) !== before) beginTurn(table, clock);
   table.version++;
 }
 
 /// Names the move the table is waiting for, so a new one can be told apart.
+/// A guest back from being away is waited for afresh.
 function awaitedMove(table: Table): string {
   const round = table.round;
   if (!round) return table.status;
@@ -364,9 +364,11 @@ function awaitedMove(table: Table): string {
   return [round.number, round.turn, round.phase, isHere].join(" ");
 }
 
-/// What a seat may do on its turn depends on the pile the seat before left
-/// it, so its hand is new to it even when its cards are the same.
-function beginTurn(table: Table): void {
+/// Starts the clock on the move now awaited. What a seat may do on its turn
+/// depends on the pile the seat before left it, so its hand is new to it even
+/// when its cards are the same.
+function beginTurn(table: Table, clock: Clock): void {
+  table.deadline = clock.now + TURN_MS;
   const round = table.round;
   if (round) table.seats[round.turn].handVersion++;
 }

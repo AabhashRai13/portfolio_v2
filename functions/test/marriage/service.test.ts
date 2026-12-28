@@ -252,6 +252,17 @@ test("a table with nobody watching waits", async () => {
   assert.ok(room.view.seats.every((seat) => seat.bot));
 });
 
+test("the turn's clock restarts for a new turn and for nothing else", async () => {
+  const room = new Room();
+  const [first] = await room.dealtForTwo();
+  const deadline = room.view.deadline;
+  room.clock.now += TURN_MS - 1_000;
+  await room.ask(first, "sit", { name: "Again" });
+  assert.equal(room.view.deadline, deadline, "sitting down again is no move");
+  await room.ask(first, "draw");
+  assert.equal(room.view.deadline, room.clock.now + TURN_MS);
+});
+
 test("rounds play to the end and the scores sum to zero", async () => {
   const room = new Room();
   await room.open(4);
