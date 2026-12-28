@@ -60,5 +60,16 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // A Marriage table is read by whoever holds its link. The server alone
+    // writes it, and keeps the hands and the stock in the document beneath.
+    match /marriageTables/{tableId} {
+      allow get: if true;
+      allow list, write: if false;
+
+      match /private/{document} {
+        allow read, write: if false;
+      }
+    }
   }
 }

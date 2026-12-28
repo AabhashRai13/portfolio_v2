@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { RuleError } from "../../src/marriage/round";
+import { Request, TableStore, serve } from "../../src/marriage/service";
+import { TURN_MS, Table, publicView } from "../../src/marriage/table";
+import { seededRandom } from "./hands";
+
+const ASHA = "asha-secret-key-000001";
+const BINOD = "binod-secret-key-00002";
+const STRANGER = "stranger-secret-key-03";
+
+/// Keeps tables as text, as Firestore does, so nothing survives by reference.
+class MemoryStore implements TableStore {
+  private readonly saved = new Map<string, string>();
+
+  async create(table: Table): Promise<void> {
+    this.saved.set(table.id, JSON.stringify(table));
+  }
+
+  async update<T>(
+    id: string,
+    change: (table: Table) => { answer: T; changed: boolean },
+  ): Promise<T> {
+    const table = this.table(id);
+    const { answer, changed } = change(table);
+    if (changed) this.saved.set(id, JSON.stringify(table));
+    return answer;
+  }
+
+  table(id: string): Table {
+    return JSON.parse(this.saved.get(id)!) as Table;
+  }
+}
+
+interface Hand {
+  seat: number;
+  groups: { cards: number[] }[];
+  loose: number[];
+  drawn: number | null;
+  taken: number | null;
+  canSee: boolean;
+  canFinish: boolean;
+}
+
+class Room {
+  readonly store = new MemoryStore();
+  readonly clock = { now: 1_000, random: seededRandom(42) };
+  id = "";
+
+  async open(size: number): Promise<void> {
+    const made = (await this.ask(ASHA, "create", { name: "Asha", size })) as {
+      tableId: string;
+    };
+    this.id = made.tableId;
+  }
+
+  async ask(token: string, op: string, more: Request = {}): Promise<unknown> {
+    const request = { op, token, tableId: this.id, ...more };
+    return serve(request, this.store, this.clock);
+  }
+
+  async hand(token: string, op: string, more: Request = {}): Promise<Hand> {
+    return ((await this.ask(token, op, more)) as { hand: Hand }).hand;
+  }
+
+  get table(): Table {
+    return this.store.table(this.id);
+  }
+
+  get view() {
+    return publicView(this.table);
+  }
+}
+
+const sizeOf = (hand: Hand): number =>
+  hand.groups.flatMap((group) => group.cards).length + hand.loose.length;
+
+test("a guest opens a table and a second takes a bot's seat", async () => {
+  const room = new Room();
+  await room.open(3);
+  assert.equal(room.view.status, "lobby");
+  assert.deepEqual(
+    room.view.seats.map((seat) => seat.bot),
+    [false, true, true],
+  );
+  const binod = await room.hand(BINOD, "sit", { name: "  Binod  " });
+  assert.equal(binod.seat, 1);
+  assert.equal(room.view.seats[1].name, "Binod");
+});
+
+test("a returning guest gets the same seat back", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(BINOD, "sit", { name: "Binod" });
+  const again = await room.hand(BINOD, "sit", { name: "Binod" });
+  assert.equal(again.seat, 1);
+  await assert.rejects(room.ask(STRANGER, "sit", { name: "Chirag" }), RuleError);
+});
+
+test("someone without a seat cannot play or peek", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(ASHA, "start");
+  await assert.rejects(room.ask(STRANGER, "hand"), RuleError);
+  await assert.rejects(room.ask(STRANGER, "draw"), RuleError);
+});
+
+test("the public view hides every hand, the stock and the tiplu", async () => {
+  const room = new Room();
+  await room.open(4);
+  await room.ask(ASHA, "start");
+  const view = room.view;
+  assert.equal(view.result, null);
+  assert.equal(typeof view.round!.stock, "number");
+  const text = JSON.stringify(view);
+  assert.ok(!text.includes("tiplu"));
+  assert.ok(!text.includes("hands"));
+  assert.ok(view.seats.every((seat) => seat.cards >= 21));
+});
+
+test("reading a hand does not change the table", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(ASHA, "start");
+  const before = room.view.version;
+  const hand = await room.hand(ASHA, "hand");
+  assert.ok(sizeOf(hand) >= 21);
+  assert.equal(room.view.version, before);
+});
+
+test("bots move as soon as a guest's turn ends", async () => {
+  const room = new Room();
+  await room.open(3);
+  await room.ask(ASHA, "start");
+  assert.equal(room.view.round!.turn, 0, "bots ahead of Asha already played");
+  const drawn = await room.hand(ASHA, "draw");
+  assert.equal(sizeOf(drawn), 22);
+  await assert.rejects(room.ask(ASHA, "draw"), RuleError);
+  const after = await room.hand(ASHA, "discard", { card: drawn.drawn! });
+  assert.equal(sizeOf(after), 21);
+  assert.equal(room.view.round!.turn, 0, "both bots played in the same call");
+  assert.ok(room.view.events.some((event) => event.seat === 1));
+});
+
+test("an overdue turn is played for the guest, who is marked away", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(BINOD, "sit", { name: "Binod" });
+  await room.ask(ASHA, "start");
+  const waitingOn = room.view.round!.turn;
+  await room.ask(ASHA, "nudge");
+  assert.equal(room.view.round!.turn, waitingOn, "too early to nudge");
+  room.clock.now += TURN_MS + 1;
+  await room.ask(ASHA, "nudge");
+  assert.ok(room.view.seats[waitingOn].away);
+  assert.notEqual(room.view.round!.turn, waitingOn);
+});
+
+test("a table with nobody watching waits", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(ASHA, "start");
+  room.clock.now += TURN_MS + 1;
+  await room.ask(ASHA, "nudge");
+  assert.equal(room.view.status, "playing");
+  assert.ok(room.view.seats[0].away);
+  await room.ask(ASHA, "sit", { name: "Asha" });
+  assert.ok(!room.view.seats[0].away);
+});
+
+test("rounds play to the end and the scores sum to zero", async () => {
+  const room = new Room();
+  await room.open(4);
+  for (let round = 1; round <= 3; round++) {
+    await room.ask(ASHA, "start");
+    let turns = 0;
+    while (room.view.status === "playing") {
+      assert.ok(turns++ < 500, "the round never ended");
+      let hand = await room.hand(ASHA, "draw");
+      if (hand.canSee) hand = await room.hand(ASHA, "see");
+      if (hand.canFinish) {
+        await room.ask(ASHA, "finish");
+        break;
+      }
+      const spare = [...hand.loose, ...hand.groups.flatMap((g) => g.cards)];
+      await room.ask(ASHA, "discard", { card: spare[0] });
+    }
+    const view = room.view;
+    assert.equal(view.status, "roundOver");
+    assert.equal(view.result!.round, round);
+    assert.equal(
+      view.seats.reduce((sum, seat) => sum + seat.score, 0),
+      0,
+    );
+  }
+});
+
+test("seats change only between rounds", async () => {
+  const room = new Room();
+  await room.open(2);
+  await room.ask(ASHA, "resize", { size: 5 });
+  assert.equal(room.view.seats.length, 5);
+  await room.ask(BINOD, "sit", { name: "Binod" });
+  await room.ask(ASHA, "resize", { size: 2 });
+  assert.equal(room.view.seats.length, 2);
+  await room.ask(ASHA, "start");
+  await assert.rejects(room.ask(ASHA, "resize", { size: 3 }), RuleError);
+});

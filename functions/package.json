@@ -1,6 +1,6 @@
 {
   "name": "functions",
-  "description": "Cloud Functions for the portfolio (Buttondown newsletter proxy)",
+  "description": "Cloud Functions for the portfolio (newsletter proxy, Marriage card table)",
   "private": true,
   "main": "lib/index.js",
   "engines": {
@@ -10,7 +10,8 @@
     "build": "tsc",
     "serve": "npm run build && firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "test": "tsc -p tsconfig.test.json && node --test \"lib-test/test/**/*.test.js\""
   },
   "dependencies": {
     "firebase-admin": "^13.10.0",
