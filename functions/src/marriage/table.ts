@@ -117,14 +117,14 @@ export function sit(
   const own = table.seats.findIndex((each) => each.tokenHash === tokenHash);
   const seat = own >= 0 ? own : table.seats.findIndex((each) => each.bot);
   if (seat < 0) throw new RuleError("Every seat at this table is taken.");
-  seatGuest(table, seat, name, tokenHash);
-  advance(table, clock);
+  advance(table, clock, () => seatGuest(table, seat, name, tokenHash));
   return seat;
 }
 
 export function leave(table: Table, seat: number, clock: Clock): void {
-  table.seats[seat] = botSeat(seat, table.seats[seat].handVersion + 1);
-  advance(table, clock);
+  advance(table, clock, () => {
+    table.seats[seat] = botSeat(seat, table.seats[seat].handVersion + 1);
+  });
 }
 
 export function resize(table: Table, size: number): void {
@@ -139,14 +139,15 @@ export function startRound(table: Table, clock: Clock): void {
   if (table.status === "playing") {
     throw new RuleError("A round is already being played.");
   }
-  const players = table.seats.length;
-  const dealer = table.roundsPlayed % players;
-  table.round = deal(players, table.roundsPlayed + 1, dealer, clock.random);
-  table.status = "playing";
-  table.result = null;
-  table.events = [];
-  touchAllHands(table);
-  advance(table, clock);
+  advance(table, clock, () => {
+    const players = table.seats.length;
+    const dealer = table.roundsPlayed % players;
+    table.round = deal(players, table.roundsPlayed + 1, dealer, clock.random);
+    table.status = "playing";
+    table.result = null;
+    table.events = [];
+    touchAllHands(table);
+  });
 }
 
 export function play(
@@ -156,26 +157,11 @@ export function play(
   clock: Clock,
 ): void {
   const round = roundInPlay(table);
-  switch (action.kind) {
-    case "draw":
-      drawFromStock(round, seat);
-      break;
-    case "take":
-      takeDiscard(round, seat);
-      break;
-    case "see":
-      see(round, seat);
-      break;
-    case "finish":
-      finish(round, seat);
-      break;
-    case "discard":
-      discard(round, seat, action.card, clock.random);
-      break;
-  }
-  table.seats[seat].away = false;
-  table.seats[seat].handVersion++;
-  advance(table, clock);
+  advance(table, clock, () => {
+    make(round, seat, action, clock.random);
+    table.seats[seat].away = false;
+    table.seats[seat].handVersion++;
+  });
 }
 
 /// Anyone may ask for an overdue turn to be played. Returns whether it was.
@@ -184,8 +170,9 @@ export function nudge(table: Table, clock: Clock): boolean {
   if (table.status !== "playing" || !round || clock.now < table.deadline) {
     return false;
   }
-  table.seats[round.turn].away = true;
-  advance(table, clock);
+  advance(table, clock, () => {
+    table.seats[round.turn].away = true;
+  });
   return true;
 }
 
@@ -246,6 +233,21 @@ function roundInPlay(table: Table): Round {
   return table.round;
 }
 
+function make(round: Round, seat: number, action: Action, random: Random): void {
+  switch (action.kind) {
+    case "draw":
+      return drawFromStock(round, seat);
+    case "take":
+      return takeDiscard(round, seat);
+    case "see":
+      return see(round, seat);
+    case "finish":
+      return finish(round, seat);
+    case "discard":
+      return discard(round, seat, action.card, random);
+  }
+}
+
 function setSize(table: Table, size: number): void {
   if (
     !Number.isInteger(size) ||
@@ -300,12 +302,33 @@ function touchAllHands(table: Table): void {
   for (const seat of table.seats) seat.handVersion++;
 }
 
-function advance(table: Table, clock: Clock): void {
+/// Makes a change at the table, then everything that follows from it: the
+/// turns nobody is here to play, the moves for all to read, the end of the
+/// round, and word to whoever is now to move.
+function advance(table: Table, clock: Clock, change: () => void): void {
+  const before = awaitedMove(table);
+  change();
   letOthersPlay(table, clock);
   recordMoves(table);
   if (table.round?.ending) conclude(table);
+  if (awaitedMove(table) !== before) beginTurn(table);
   table.deadline = clock.now + TURN_MS;
   table.version++;
+}
+
+/// Names the move the table is waiting for, so a new one can be told apart.
+function awaitedMove(table: Table): string {
+  const round = table.round;
+  if (!round) return table.status;
+  const isHere = isPresent(table.seats[round.turn]);
+  return [round.number, round.turn, round.phase, isHere].join(" ");
+}
+
+/// What a seat may do on its turn depends on the pile the seat before left
+/// it, so its hand is new to it even when its cards are the same.
+function beginTurn(table: Table): void {
+  const round = table.round;
+  if (round) table.seats[round.turn].handVersion++;
 }
 
 /// Bots and away players move at once. With nobody at the table to watch, the

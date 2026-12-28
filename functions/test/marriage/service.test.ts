@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RuleError } from "../../src/marriage/round";
+import { Card, FACES } from "../../src/marriage/cards";
+import { Round, RuleError } from "../../src/marriage/round";
 import { Request, TableStore, serve } from "../../src/marriage/service";
 import { TURN_MS, Table, publicView } from "../../src/marriage/table";
 import { seededRandom } from "./hands";
@@ -30,14 +31,20 @@ class MemoryStore implements TableStore {
   table(id: string): Table {
     return JSON.parse(this.saved.get(id)!) as Table;
   }
+
+  put(table: Table): void {
+    this.saved.set(table.id, JSON.stringify(table));
+  }
 }
 
 interface Hand {
   seat: number;
+  handVersion: number;
   groups: { cards: number[] }[];
   loose: number[];
   drawn: number | null;
   taken: number | null;
+  canTakeDiscard: boolean;
   canSee: boolean;
   canFinish: boolean;
 }
@@ -67,6 +74,22 @@ class Room {
     return this.store.table(this.id);
   }
 
+  /// Arranges the saved table by hand, for cases a shuffle will not deal.
+  rig(arrange: (table: Table) => void): void {
+    const table = this.table;
+    arrange(table);
+    this.store.put(table);
+  }
+
+  /// Two guests at a two-seat table with the cards dealt: the tokens of the
+  /// one to play first and of the one after.
+  async dealtForTwo(): Promise<[string, string]> {
+    await this.open(2);
+    await this.ask(BINOD, "sit", { name: "Binod" });
+    await this.ask(ASHA, "start");
+    return this.view.round!.turn === 0 ? [ASHA, BINOD] : [BINOD, ASHA];
+  }
+
   get view() {
     return publicView(this.table);
   }
@@ -74,6 +97,19 @@ class Room {
 
 const sizeOf = (hand: Hand): number =>
   hand.groups.flatMap((group) => group.cards).length + hand.loose.length;
+
+/// Swaps a card into a seat's hand from wherever the deal put it.
+function giveCard(round: Round, seat: number, card: Card): void {
+  const hand = round.hands[seat];
+  const from = [round.stock, ...round.hands].find((pile) =>
+    pile.includes(card),
+  )!;
+  from[from.indexOf(card)] = hand[0];
+  hand[0] = card;
+}
+
+const sameFaceAs = (card: Card): Card =>
+  card >= FACES ? card - FACES : card + FACES;
 
 test("a guest opens a table and a second takes a bot's seat", async () => {
   const room = new Room();
@@ -205,4 +241,46 @@ test("seats change only between rounds", async () => {
   assert.equal(room.view.seats.length, 2);
   await room.ask(ASHA, "start");
   await assert.rejects(room.ask(ASHA, "resize", { size: 3 }), RuleError);
+});
+
+test("a guest is told their hand changed when the turn reaches them", async () => {
+  const room = new Room();
+  const [first, second] = await room.dealtForTwo();
+  const held = await room.hand(second, "hand");
+  assert.equal(held.canTakeDiscard, false, "it is not their turn yet");
+
+  const drawn = await room.hand(first, "draw");
+  await room.ask(first, "discard", { card: drawn.drawn! });
+
+  assert.ok(
+    room.view.seats[held.seat].handVersion > held.handVersion,
+    "the public view must say the held hand is out of date",
+  );
+  const fresh = await room.hand(second, "hand");
+  assert.equal(fresh.canTakeDiscard, true);
+  assert.equal(fresh.handVersion, room.view.seats[held.seat].handVersion);
+  const taken = await room.hand(second, "take");
+  assert.equal(taken.taken, drawn.drawn);
+});
+
+test("a seen guest is not offered a joker the guest before them threw", async () => {
+  const room = new Room();
+  const [first, second] = await room.dealtForTwo();
+  const held = await room.hand(second, "hand");
+  const thrower = room.view.round!.turn;
+  let joker = -1;
+  room.rig((table) => {
+    const round = table.round!;
+    joker = sameFaceAs(round.tiplu);
+    round.seen[held.seat] = true;
+    giveCard(round, thrower, joker);
+  });
+
+  await room.ask(first, "draw");
+  await room.ask(first, "discard", { card: joker });
+
+  assert.ok(room.view.seats[held.seat].handVersion > held.handVersion);
+  const fresh = await room.hand(second, "hand");
+  assert.equal(fresh.canTakeDiscard, false);
+  await assert.rejects(room.ask(second, "take"), RuleError);
 });
