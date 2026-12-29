@@ -80,7 +80,11 @@ void main() {
     expect(find.text('Work'), findsNothing);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(BottomSheet)).width, 390);
+    final sheet = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(sheet.first).width, 390);
     await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();
     expect(find.text('page /work'), findsOneWidget);
