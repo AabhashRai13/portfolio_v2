@@ -2,12 +2,15 @@ import 'package:equatable/equatable.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/simulation/aimed_throw.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/forecast.dart';
+
+export 'package:my_portfolio/features/neon_protocol/presentation/controllers/forecast.dart'
+    show Forecast;
 
 /// How much noise the player's feet make.
 enum Noise {
@@ -30,9 +33,6 @@ enum Noise {
 
 /// Something the level asks for, and whether the player has it yet.
 typedef ErrandItem = ({PickupType item, bool isHeld});
-
-/// What would come of a throw, and whether that is what he wants.
-typedef Forecast = ({String words, bool isWarning});
 
 /// What the player is told about the level.
 class HudState extends Equatable {
@@ -83,7 +83,7 @@ class HudState extends Equatable {
     },
     lesson: world.aimedThrow == null ? lesson : null,
     aim: switch (world.aimedThrow) {
-      final aimed? => _foretell(aimed),
+      final aimed? => foretell(aimed),
       null => null,
     },
     distraction: world.distraction,
@@ -109,31 +109,6 @@ class HudState extends Equatable {
     interaction: world.availableInteraction,
     message: world.message,
   );
-
-  static Forecast _foretell(AimedThrow aimed) {
-    if (aimed.bringsPast case final hunter?) {
-      return (
-        words: 'Too near: ${hunter.profile.fullName} would come past you',
-        isWarning: true,
-      );
-    }
-    return (words: _whoGoesTo(aimed), isWarning: aimed.heardBy.isEmpty);
-  }
-
-  static String _whoGoesTo(AimedThrow aimed) {
-    if (aimed.hits case final hunter?) {
-      return 'Right at ${hunter.profile.fullName}';
-    }
-    final names = [
-      for (final hunter in aimed.heardBy) hunter.profile.fullName,
-    ];
-    return switch (names) {
-      [] => 'Nobody will hear it there',
-      [final only] => '$only will go and look',
-      [...final others, final last] =>
-        '${others.join(', ')} and $last will go and look',
-    };
-  }
 
   /// Suspicion is counted in steps, so that the HUD is not redrawn for every
   /// little change in it.

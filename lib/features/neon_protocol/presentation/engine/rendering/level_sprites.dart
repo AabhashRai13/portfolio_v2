@@ -420,8 +420,8 @@ class LevelSprites {
       _addBall(ball.position.x, ball.position.y, height: ball.height);
 
   void _addAim(AimedThrow aimed) {
-    for (var dot = _stepsBeforeTheDots; dot < aimed.path.length;) {
-      final (:x, :y, :height) = aimed.path[dot];
+    for (var dot = _stepsBeforeTheDots; dot < aimed.flight.path.length;) {
+      final (:x, :y, :height) = aimed.flight.path[dot];
       _addStanding(
         _items[ItemSprite.aimDot.index],
         x,

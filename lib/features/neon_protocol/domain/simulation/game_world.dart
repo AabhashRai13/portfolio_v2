@@ -190,8 +190,6 @@ class GameWorld {
   /// How long the way has to stay as it is before Rice says so, unless it is
   /// a warning.
   static const double _secondsToBeSureOfTheWay = 0.4;
-  static const double _aimedStep = 1 / 60;
-  static const int _mostAimedSteps = 120;
 
   /// How many times a teacher marches the player off before he has had
   /// enough, and what each one costs on the clock.
@@ -540,9 +538,9 @@ class GameWorld {
 
   /// How he has just got the better of somebody, for as long as it is news.
   Triumph? get freshTriumph =>
-  /// The all clear would be a lie while somebody else is still about to come.
       elapsed - _triumphedAt < _secondsOfATriumph ? feats.latest : null;
 
+  /// The all clear would be a lie while somebody else is still about to come.
   void _triumph(Feat feat, {HunterProfile? over}) {
     feats.add(feat, over: over);
     _triumphedAt = elapsed;
@@ -553,13 +551,13 @@ class GameWorld {
     if (awareness == Awareness.unnoticed) {
       _emit(GameEventType.allClear, player.position);
     }
-  bool get _isSeen => awareness.index >= Awareness.spotted.index;
-
   }
 
-    if (_isSeen) return feats.endTheRow();
+  bool get _isSeen => awareness.index >= Awareness.spotted.index;
+
   void _watchForFeats(double dt) {
     if (status != WorldStatus.running) return;
+    if (_isSeen) return feats.endTheRow();
     for (final (:feat, :over) in feats.watch(hunters, player, grid, dt)) {
       _triumph(feat, over: over);
     }
@@ -776,35 +774,38 @@ class GameWorld {
 
   AimedThrow? _aim() {
     if (player.balls == 0 || !_hasRoomToUseHisArms) return null;
-    final ball = _flightFromHisHand();
-    final path = <({double x, double y, double height})>[];
-    Hunter? hits;
-    for (var step = 0; step < _mostAimedSteps; step++) {
-      final hasLanded = ball.update(_aimedStep, grid);
-      path.add(
-        (x: ball.position.x, y: ball.position.y, height: ball.height),
-      );
-      hits = _struckBy(ball);
-      if (hasLanded || hits != null) break;
-    }
-    final heardBy = [
-      for (final hunter in hunters)
-        if (!identical(hunter, hits) &&
-            !hunter.isStunned &&
-            _hears(hunter, ball.position, _ballLoudness))
-          hunter,
+    final flight = AimedFlight.of(
+      _flightFromHisHand(),
+      grid,
+      struckBy: _struckBy,
+    );
+    final answers = _answersToABall(flight.landing, except: flight.hits);
+    final goers = [
+      for (final MapEntry(key: hunter, value: answer) in answers.entries)
+        if (answer == BallAnswer.goesToLook) hunter,
     ];
     return AimedThrow(
-      path: path,
-      landing: ball.position,
-      hits: hits,
-      heardBy: heardBy,
-      bringsPast: _firstPastHim(heardBy, on: ball.position),
+      flight: flight,
+      answers: answers,
+      bringsPast: _firstPastHim(goers, on: flight.lastHeardAt),
+      blocksTheWay: _isOnHisWay(_centreOf(_cellAt(flight.lastHeardAt)))
+          ? goers.firstOrNull
+          : null,
     );
   }
 
+  Map<Hunter, BallAnswer> _answersToABall(Vector2 place, {Hunter? except}) => {
+    for (final hunter in hunters)
+      if (!identical(hunter, except))
+        hunter: ?_brain.answerToABall(
+          hunter,
+          place: place,
+          loudness: _ballLoudness,
+        ),
+  };
+
   Hunter? _firstPastHim(List<Hunter> walkers, {required Vector2 on}) {
-    _wayToTheBall.leadTo((x: on.x.floor(), y: on.y.floor()));
+    _wayToTheBall.leadTo(_cellAt(on));
     return walkers
         .where(
           (hunter) => _wayToTheBall
@@ -814,12 +815,14 @@ class GameWorld {
         .firstOrNull;
   }
 
+  static Cell _cellAt(Vector2 place) =>
+      (x: place.x.floor(), y: place.y.floor());
+
+  static Vector2 _centreOf(Cell cell) => Vector2(cell.x + 0.5, cell.y + 0.5);
+
   bool _isRightByHim(Vector2 place) =>
       place.distanceTo(player.position) < _tooNearForAThrow &&
       hasLineOfSight(grid, place, player.position);
-
-  static bool _hears(Hunter hunter, Vector2 place, double loudness) =>
-      hunter.position.distanceTo(place) <= loudness * hunter.profile.hearing;
 
   /// At his own feet, which whoever is after him comes to next.
   void _spillMarbles() {
@@ -845,7 +848,7 @@ class GameWorld {
       position: hunter.position.clone(),
       loudness: _fallLoudness,
       kind: NoiseKind.fall,
-      thrownFrom: null,
+      ball: null,
     ));
     _emit(GameEventType.fellOver, hunter.position, hunter: hunter.profile);
     _say(_remarkOnAFall(hunter.profile), seconds: _secondsOfARemark);
@@ -984,7 +987,7 @@ class GameWorld {
           ball.position.clone(),
           _ballLoudness,
           NoiseKind.ball,
-          thrownFrom: ball.thrownFrom,
+          ball: ball,
         );
         _emit(GameEventType.ballBounced, ball.position);
       }
@@ -1011,7 +1014,7 @@ class GameWorld {
       struck.position,
       _ballLoudness,
       NoiseKind.ball,
-      thrownFrom: ball.thrownFrom,
+      ball: ball,
     );
     _emit(GameEventType.ballHit, struck.position);
     _say(_remarkOnHitting(struck.profile), seconds: _secondsOfARemark);
@@ -1134,7 +1137,7 @@ class GameWorld {
       position: player.position.clone(),
       loudness: _callLoudness,
       kind: NoiseKind.call,
-      thrownFrom: null,
+      ball: null,
     ));
     _emit(
       hunter.profile.isStaff
@@ -1340,10 +1343,10 @@ class GameWorld {
     detentions++;
     detentionsInAll++;
     timesCaught++;
+    feats.endTheRow();
     elapsed += _secondsInDetention;
     secondsSinceDetention = 0;
     player
-    feats.endTheRow();
       ..standAt(Vector2(x + 0.5, y + 0.5))
       ..pitch = 0;
     eye.settle(player, grid);
@@ -1379,14 +1382,14 @@ class GameWorld {
     Vector2 position,
     double loudness,
     NoiseKind kind, {
-    Vector2? thrownFrom,
+    ThrownBall? ball,
   }) {
     if (loudness <= 0) return;
     _noises.add((
       position: position,
       loudness: loudness,
       kind: kind,
-      thrownFrom: thrownFrom,
+      ball: ball,
     ));
     if (kind != NoiseKind.steps && kind != NoiseKind.running) {
       _emit(GameEventType.noiseMade, position, weight: loudness);

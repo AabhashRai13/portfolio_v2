@@ -135,6 +135,39 @@ void main() {
       );
     });
 
+    test('counts each ball, though all come from one place', () {
+      const same = (x: 1.5, y: 1.5);
+      for (final landing in [Vector2(10.5, 2.5), Vector2(9.5, 1.5)]) {
+        throwTo(landing, from: Vector2(same.x, same.y));
+        run(1.5);
+      }
+      expect(hunter.ballsFollowed, 2);
+    });
+
+    test('counts one ball once, whatever he hears between its bounces', () {
+      var bounces = 0;
+      throwTo(Vector2(10.5, 2.5));
+      for (var i = 0; i < 2 / _step; i++) {
+        final isBetweenBounces = bounces == 1 && i.isEven;
+        world.player.position = isBetweenBounces
+            ? hunter.position + Vector2(-1.5, 0)
+            : Vector2(1.5, 5.5);
+        hunter.facing = 0;
+        world.step(
+          _step,
+          PlayerIntent()
+            ..forward = isBetweenBounces ? 1 : 0
+            ..run = isBetweenBounces,
+        );
+        bounces += world
+            .takeEvents()
+            .where((event) => event.type == GameEventType.ballBounced)
+            .length;
+      }
+      expect(bounces, greaterThan(1));
+      expect(hunter.ballsFollowed, 1);
+    });
+
     test('heads for where the last was thrown from', () {
       hunter.ballsFollowed = hunter.profile.ballsBelieved;
       throwTo(Vector2(10.5, 2.5), from: Vector2(1.5, 1.5));

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/aimed_throw.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/collision.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
@@ -11,6 +12,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dar
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:vector_math/vector_math.dart';
 
 /// A ball is heard where it lands, which is not where it was thrown from.
@@ -18,7 +20,7 @@ typedef Noise = ({
   Vector2 position,
   double loudness,
   NoiseKind kind,
-  Vector2? thrownFrom,
+  ThrownBall? ball,
 });
 
 /// Moves the hunters around the school and decides what they notice.
@@ -231,7 +233,7 @@ class HunterBrain {
     ..placesChecked = 0
     ..placeToCheck = null
     ..watchedPlace = null
-    ..ballCameFrom = null
+    ..ballInMind = null
     ..helper = null
     ..scolded = null
     ..companion = null;
@@ -424,7 +426,7 @@ class HunterBrain {
       switch (hunter.state) {
         HunterState.scolding => _noticeWhileScolding,
         HunterState.chatting => _noticeWhileChatting,
-        _ when hunter.ballCameFrom != null && !hunter.hasMadeOutPlayer =>
+        _ when hunter.ballInMind != null && !hunter.hasMadeOutPlayer =>
           _noticeWhileDistracted,
         _ when hunter.isWary => _noticeOnceWary,
         _ => 1,
@@ -497,24 +499,48 @@ class HunterBrain {
     } else {
       _wonderAbout(latest, hunter);
     }
-    if (_onlyWatches(hunter, latest)) return _watch(hunter, latest.position);
+    if (_onlyWatches(hunter, latest.position))
+      return _watch(hunter, latest.position);
     _search(hunter, latest.position);
   }
 
-  /// The bounces of one ball are all one ball to him.
-  static void _wonderAbout(Noise noise, Hunter hunter) {
-    hunter.drawnBy = Giveaway.heard(noise.kind);
-    if (noise.thrownFrom != null && noise.thrownFrom != hunter.ballCameFrom) {
-      hunter.ballsFollowed++;
-    }
-    hunter.ballCameFrom = noise.thrownFrom;
+  /// What he would do about a ball that came down at [place], and nothing if
+  /// he would not hear it.
+  BallAnswer? answerToABall(
+    Hunter hunter, {
+    required Vector2 place,
+    required double loudness,
+  }) {
+    final isDeafToIt =
+        hunter.isHelpless ||
+        hunter.isFleeing ||
+        hunter.position.distanceTo(place) > loudness * hunter.profile.hearing;
+    if (isDeafToIt) return null;
+    if (hunter.seesPlayer) return BallAnswer.keepsHisEyesOnThePlayer;
+    if (_onlyWatches(hunter, place)) return BallAnswer.onlyLooks;
+    return hunter.isWiseToBalls && !hunter.hasMadeOutPlayer
+        ? BallAnswer.comesForTheThrower
+        : BallAnswer.goesToLook;
   }
 
-  static bool _onlyWatches(Hunter hunter, Noise noise) =>
+  /// The bounces of one ball are all one ball to him, whatever else he hears
+  /// in between.
+  static void _wonderAbout(Noise noise, Hunter hunter) {
+    hunter
+      ..drawnBy = Giveaway.heard(noise.kind)
+      ..ballInMind = noise.ball;
+    final ball = noise.ball;
+    if (ball == null || identical(ball, hunter.lastBallFollowed)) return;
+    hunter
+      ..lastBallFollowed = ball
+      ..ballsFollowed += 1;
+  }
+
+  static bool _onlyWatches(Hunter hunter, Vector2 noise) =>
       hunter.profile.watchesFromAfar &&
       !hunter.isChasing &&
       hunter.state != HunterState.searching &&
-      hunter.position.distanceTo(noise.position) > _worthWalkingOverTo;
+      hunter.position.distanceTo(noise) > _worthWalkingOverTo;
 
   /// Turns to where the noise was and stays where he is.
   void _watch(Hunter hunter, Vector2 place) {
@@ -598,15 +624,15 @@ class HunterBrain {
 
   /// One who has been sent after too many balls goes to see who throws them.
   void _lookIntoIt(Hunter hunter) {
-    final source = hunter.ballCameFrom;
+    final ball = hunter.ballInMind;
     final seesThroughIt =
-        source != null && hunter.ballsFollowed > hunter.profile.ballsBelieved;
+        ball != null && hunter.ballsFollowed > hunter.profile.ballsBelieved;
     if (!seesThroughIt) return hunter.enter(HunterState.lookingAround);
     hunter
-      ..ballCameFrom = null
+      ..ballInMind = null
       ..drawnBy = Giveaway.sawThroughIt
       ..hasSeenThroughIt = true;
-    _headFor(hunter, source);
+    _headFor(hunter, ball.thrownFrom);
   }
 
   /// All round him where he lost the player, about the ball that he came to

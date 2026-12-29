@@ -5,6 +5,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:vector_math/vector_math.dart';
 
 enum HunterState {
@@ -125,10 +126,12 @@ class Hunter {
   /// Where a noise came from that he only turns to look at.
   Vector2? watchedPlace;
 
-  /// Where the ball that he went to look at was thrown from, and how many he
-  /// has gone to look at.
-  Vector2? ballCameFrom;
+  /// The ball that he has gone to look at, if that is what he is about.
+  ThrownBall? ballInMind;
+
+  /// How many he has gone to look at, and the last of them.
   int ballsFollowed = 0;
+  ThrownBall? lastBallFollowed;
 
   /// Whether he has just worked out that somebody threw it, which has yet to
   /// be told.
@@ -199,6 +202,9 @@ class Hunter {
       state == HunterState.waiting || state == HunterState.patrolling;
 
   bool get isStartled => startledLeft > 0;
+
+  /// Whether another ball would be one too many for him to believe in.
+  bool get isWiseToBalls => ballsFollowed >= profile.ballsBelieved;
 
   bool get isStunned => state == HunterState.stunned;
 
