@@ -55,6 +55,7 @@ class CameraView {
     );
     cut = 0;
     veil = 0;
+    playerDepth = 0;
   }
 
   /// Looks from where the player is watched from, the way he looks.

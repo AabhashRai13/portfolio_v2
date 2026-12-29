@@ -123,7 +123,10 @@ bool castRayPastCut(
 }
 
 const double _justPast = 1e-3;
-const double _thickestWallLookedThrough = 4;
+
+/// How far past the cut a wall that it goes through may still reach, along a
+/// ray.
+const double thickestWallLookedThrough = 4;
 
 double? _endOfWallOn(
   LevelGrid grid,
@@ -134,7 +137,7 @@ double? _endOfWallOn(
   required double from,
 }) {
   var distance = from;
-  while (distance < from + _thickestWallLookedThrough) {
+  while (distance < from + thickestWallLookedThrough) {
     distance += _toNextCell(
       x + dirX * distance,
       y + dirY * distance,

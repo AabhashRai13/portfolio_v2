@@ -63,6 +63,9 @@ class SceneRenderer {
   late Daylight _daylight;
   late List<_Surface> _surfaces;
   late _Surface _edgeSurface;
+
+  /// What the player whom the eye follows stands on.
+  late _Surface _hisSurface;
   late DistanceFog _fog;
   late Color _haze;
 
@@ -89,6 +92,7 @@ class SceneRenderer {
     final hasChanged =
         !identical(grid, _grid) || !identical(dressing, _dressing);
     if (hasChanged) _enter(grid, theme, dressing);
+    _hisSurface = _surfaceOf(camera.playerX.floor(), camera.playerY.floor());
     canvas.drawRect(Offset.zero & size, _hazePaint..color = _haze);
     if (theme.isOutdoors) _sky.render(canvas, size, camera, theme);
     _addRows(size.width, 0, camera, detail.floorRows);
@@ -178,6 +182,8 @@ class SceneRenderer {
         distance: distance,
         depthSpan: distance / (row + 0.5),
         visibility: _fog.visibilityAt(distance),
+        isNearACut:
+            camera.cut > 0 && distance < camera.cut + thickestWallLookedThrough,
       );
       _addRow(_row);
     }
@@ -209,8 +215,15 @@ class SceneRenderer {
         _surfaceAt(row, to) == surface;
   }
 
+  /// What is under a wall shows only where the wall is cut away. There his
+  /// own floor goes on, so that the cut leaves no edge.
   _Surface _surfaceAt(_Row row, double along) {
     final (x, y) = (row.xAt(along).floor(), row.yAt(along).floor());
+    final isCutAway = row.isNearACut && _grid!.tileAt(x, y).isWall;
+    return isCutAway ? _hisSurface : _surfaceOf(x, y);
+  }
+
+  _Surface _surfaceOf(int x, int y) {
     final grid = _grid!;
     final isOnMap = x >= 0 && y >= 0 && x < grid.width && y < grid.height;
     return isOnMap ? _surfaces[y * grid.width + x] : _edgeSurface;
@@ -426,6 +439,9 @@ class _Row {
   double nearEdge = 0;
   double visibility = 0;
 
+  /// Whether it lies where a wall may have been cut away.
+  bool isNearACut = false;
+
   /// Whether several texels share a pixel here.
   bool isShrunk = false;
 
@@ -447,8 +463,10 @@ class _Row {
     required double distance,
     required double depthSpan,
     required double visibility,
+    required bool isNearACut,
   }) {
     this.width = width;
+    this.isNearACut = isNearACut;
     this.farEdge = farEdge;
     this.nearEdge = nearEdge;
     this.visibility = visibility;

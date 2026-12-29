@@ -49,6 +49,11 @@ class LevelSprites {
   static final double _propWidth = propFrameSize.width / propPixelsPerCell;
   static final double _propHeight = propFrameSize.height / propPixelsPerCell;
 
+  /// How much is left of a prop that stands between the eye and the player,
+  /// and over how many cells it fades to that.
+  static const double _leftOfAProp = 0.25;
+  static const double _fadesOver = 0.4;
+
   static const double _alarmSize = 0.17;
   static const double _alarmFoot = 0.72;
 
@@ -508,7 +513,15 @@ class LevelSprites {
       width: _propWidth,
       height: _propHeight,
       depthSlack: sprite.depthSlack,
+      opacity: _opacityOfAPropAt(_camera.depthOf(prop.x, prop.y)),
     );
+  }
+
+  /// Up close one would fill the view. People and items stay as they are, so
+  /// that nobody walks up behind a plant unseen.
+  double _opacityOfAPropAt(double depth) {
+    final faded = ((_camera.playerDepth - depth) / _fadesOver).clamp(0.0, 1.0);
+    return 1 - faded * (1 - _leftOfAProp);
   }
 
   void _addWayOut(_WayOut wayOut, {required bool isOpen}) {
@@ -559,6 +572,7 @@ class LevelSprites {
     double? depthSlack,
     Paint? sheet,
     bool isNeverHidden = false,
+    double opacity = 1,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
@@ -571,6 +585,7 @@ class LevelSprites {
       ..depth = depth
       ..isMirrored = isMirrored
       ..hasBody = true
+      ..opacity = opacity
       ..light = isLit ? Daylight.fullLight : _daylight.lightOnWhatStandsAt(x, y)
       ..glow = glow
       ..glowColor = SchoolColors.white
@@ -603,6 +618,7 @@ class LevelSprites {
       ..depth = depth
       ..isMirrored = false
       ..hasBody = hasBody
+      ..opacity = 1
       ..light = Daylight.fullLight
       ..glow = glow
       ..glowColor = glowColor

@@ -515,6 +515,75 @@ void main() {
     expect(props.single.depthSlack, greaterThan(0));
   });
 
+  testWidgets('an aimed throw shows its way, and a mark where it lands', (
+    tester,
+  ) async {
+    await openLevel(tester);
+    world.player.balls = 1;
+    int shown(ItemSprite item) =>
+        inSight().where((sprite) => sprite.frame == art.item(item)).length;
+    expect((shown(ItemSprite.aimDot), shown(ItemSprite.landing)), (0, 0));
+
+    world.step(1 / 60, PlayerIntent()..aim = true);
+    expect(shown(ItemSprite.aimDot), greaterThan(5));
+    final mark = inSight().singleWhere(
+      (sprite) => sprite.frame == art.item(ItemSprite.landing),
+    );
+    final landing = world.aimedThrow!.landing;
+    expect(mark.isFlat, isTrue);
+    expect(mark.depth, closeTo((landing - world.player.position).x, 1e-6));
+  });
+
+  testWidgets('a prop between the eye and the player fades, and a hunter '
+      'there does not', (tester) async {
+    art = (await tester.runAsync(GameArt.paint))!;
+    addTearDown(art.dispose);
+    sprites = LevelSprites(art);
+    world = GameWorld(
+      const LevelDefinition(
+        name: 'Dressed',
+        briefing: '',
+        debriefing: '',
+        exit: 'door',
+        errands: [],
+        theme: LevelTheme.frontYard,
+        rows: ['##########', '#...P....#', '##########'],
+        dressing: LevelDressing(
+          rows: ['..........', '...i..i...', '..........'],
+        ),
+      ),
+    )..player.angle = 0;
+    addMan(-1);
+    final followed = sprites
+        .inSight(
+          world,
+          CameraView()..follow(
+            size: const Size(120, 80),
+            fovDegrees: 70,
+            player: world.player,
+            eye: world.eye..settle(world.player, world.grid),
+          ),
+          0,
+        )
+        .where((sprite) => !sprite.isFlat);
+    expect(
+      [
+        for (final sprite in followed)
+          if (sprite.isProp) sprite.opacity,
+      ],
+      [1, lessThan(0.4)],
+    );
+    expect(
+      followed.where((sprite) => !sprite.isProp).map((man) => man.opacity),
+      everyElement(1),
+    );
+    expect(
+      inSight().where((sprite) => sprite.isProp).single.opacity,
+      1,
+      reason: 'nothing is in the way of his own eyes',
+    );
+  });
+
   testWidgets('sprites are reused from one frame to the next', (tester) async {
     await openLevel(tester);
     addMan(2);

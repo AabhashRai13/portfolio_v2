@@ -2,17 +2,21 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/entities/level_area.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/shoulder_eye.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_art.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/camera_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_dressing.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/scene_renderer.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../../helpers/rendered_pixels.dart';
+import '../../helpers/test_levels.dart';
 
 const _size = Size(240, 160);
 
@@ -233,5 +237,114 @@ void main() {
     for (final turn in [math.pi / 2, math.pi, -math.pi / 2]) {
       expect(await doorwaySeenFrom(turn), fromWest);
     }
+  });
+
+  group('with a wall between the eye and the player', () {
+    const besideACorridor = [
+      '##########',
+      '#P.......#',
+      '#........#',
+      '##########',
+      '#........#',
+      '##########',
+    ];
+    const hall = LevelArea(
+      'Hall',
+      AreaKind.hall,
+      left: 0,
+      top: 0,
+      right: 9,
+      bottom: 2,
+    );
+    const hallWithItsWall = LevelArea(
+      'Hall',
+      AreaKind.hall,
+      left: 0,
+      top: 0,
+      right: 9,
+      bottom: 3,
+    );
+
+    /// The player has his back to the wall that the hall and the corridor
+    /// share.
+    Future<(SceneRenderer, RenderedPixels, CameraView)> look(
+      WidgetTester tester, {
+      required LevelArea area,
+      required double angle,
+    }) async {
+      final renderer = await createRenderer(tester);
+      addTearDown(renderer.dispose);
+      final level = levelOf(
+        besideACorridor,
+        theme: LevelTheme.corridors,
+        areas: [area],
+      );
+      final grid = LevelGrid.parse(besideACorridor, isIndoors: true);
+      final player = Player(position: Vector2(5.5, 2.7))..angle = angle;
+      final camera = CameraView()
+        ..follow(
+          size: _size,
+          fovDegrees: 70,
+          player: player,
+          eye: ShoulderEye()..settle(player, grid),
+        );
+      final pixels = await drawn(
+        tester,
+        _size,
+        (canvas) => renderer.render(
+          canvas,
+          _size,
+          grid,
+          camera,
+          RenderDetail.low,
+          LevelTheme.corridors,
+          dressing: SceneDressing.of(level, grid),
+        ),
+      );
+      return (renderer, pixels, camera);
+    }
+
+    testWidgets('it is cut away, and the far side of his room shows', (
+      tester,
+    ) async {
+      final (renderer, _, camera) = await look(
+        tester,
+        area: hall,
+        angle: -math.pi / 2,
+      );
+      expect(camera.cut, greaterThan(0));
+      final middle = renderer.depth[RenderDetail.low.rayCount ~/ 2];
+      expect(middle, closeTo(camera.playerDepth + 1.7, 1e-3));
+    });
+
+    testWidgets('his own floor goes on where it stood', (tester) async {
+      const obliquely = -math.pi / 2 + 1;
+      final (renderer, bare, camera) = await look(
+        tester,
+        area: hall,
+        angle: obliquely,
+      );
+      expect(camera.cut, greaterThan(0));
+      final (_, withItsWall, _) = await look(
+        tester,
+        area: hallWithItsWall,
+        angle: obliquely,
+      );
+      bool isOpen(int x) {
+        final column = x * RenderDetail.low.rayCount ~/ _size.width;
+        return renderer.depth[column] > camera.cut + 0.01;
+      }
+
+      final open = [
+        for (var x = 0; x < _size.width; x++)
+          if (isOpen(x)) x,
+      ];
+      expect(open.length, inExclusiveRange(20, _size.width));
+      for (var y = camera.horizon.ceil() + 8; y < _size.height; y++) {
+        for (final x in open) {
+          expect(withItsWall.at(x, y), bare.at(x, y), reason: '$x, $y');
+        }
+      }
+    });
   });
 }
