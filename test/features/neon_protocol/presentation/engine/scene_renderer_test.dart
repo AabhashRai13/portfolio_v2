@@ -313,8 +313,10 @@ void main() {
         angle: -math.pi / 2,
       );
       expect(camera.cut, greaterThan(0));
-      final middle = renderer.depth[RenderDetail.low.rayCount ~/ 2];
-      expect(middle, closeTo(camera.playerDepth + 1.7, 1e-3));
+      expect(
+        renderer.depth.take(RenderDetail.low.rayCount),
+        everyElement(closeTo(camera.playerDepth + 1.7, 1e-3)),
+      );
     });
 
     testWidgets('his own floor goes on where it stood', (tester) async {
