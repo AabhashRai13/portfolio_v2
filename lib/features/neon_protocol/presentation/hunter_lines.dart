@@ -1,5 +1,6 @@
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 
 /// The changes of mind that a hunter speaks up about.
 enum HunterMoment {
@@ -24,6 +25,7 @@ enum HunterMoment {
   chatted,
   answered,
   passedTheWord,
+  wasCalled,
   missedSomething;
 
   static HunterMoment? of(GameEventType type) => switch (type) {
@@ -49,8 +51,13 @@ enum HunterMoment {
 }
 
 /// The moment that an event is for whoever it is about.
-HunterMoment? momentOf(GameEvent event) =>
-    event.isADecoyTaken ? HunterMoment.fellForIt : HunterMoment.of(event.type);
+HunterMoment? momentOf(GameEvent event) => switch (event.type) {
+  GameEventType.heardSomething when event.isADecoyTaken =>
+    HunterMoment.fellForIt,
+  GameEventType.heardSomething when event.cause == Giveaway.wasCalled =>
+    HunterMoment.wasCalled,
+  final type => HunterMoment.of(type),
+};
 
 /// What each of the five says, in his own way of putting it. He has nothing
 /// to say at a moment that never comes to him.
@@ -140,6 +147,11 @@ abstract final class HunterLines {
       'Rice. He was just along there.',
       'Mr Stroud! That boy is loose.',
     ],
+    HunterMoment.wasCalled => const [
+      'I am on my way.',
+      'Where is he?',
+      'Very well. Show me.',
+    ],
     HunterMoment.missedSomething => const [
       'Where are those bolt cutters?',
       'Somebody has been in my office.',
@@ -222,6 +234,11 @@ abstract final class HunterLines {
       'Rice went that way, Headmaster!',
       'He was right there, Headmaster!',
     ],
+    HunterMoment.wasCalled => const [
+      'On my way!',
+      'Where? Where is he?',
+      'Coming!',
+    ],
     HunterMoment.missedSomething => const [
       'Hang on. Where’s that phone?',
       'Who’s been in my staff room?',
@@ -293,6 +310,11 @@ abstract final class HunterLines {
     HunterMoment.passedTheWord => const [
       'He was over there.',
       'That way. Come on.',
+    ],
+    HunterMoment.wasCalled => const [
+      'Coming.',
+      'On my way.',
+      'Where?',
     ],
     HunterMoment.missedSomething => const [],
   };
@@ -378,6 +400,11 @@ abstract final class HunterLines {
       'He slipped off that way.',
       'Go and flush him out for me.',
     ],
+    HunterMoment.wasCalled => const [
+      'On my way. Slowly.',
+      'Coming, coming.',
+      'Do we have him?',
+    ],
     HunterMoment.missedSomething => const [],
   };
 
@@ -461,6 +488,11 @@ abstract final class HunterLines {
     HunterMoment.passedTheWord => const [
       'He went that way! I saw him!',
       'Come on, he’s over there!',
+    ],
+    HunterMoment.wasCalled => const [
+      'Coming! Wait for me!',
+      'Where? Where is he?',
+      'I’m coming, lads!',
     ],
     HunterMoment.missedSomething => const [],
   };

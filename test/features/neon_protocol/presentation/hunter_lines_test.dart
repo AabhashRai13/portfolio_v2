@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/hunter_lines.dart';
+import 'package:vector_math/vector_math.dart';
 
 void main() {
   bool comesTo(HunterMoment moment, HunterProfile hunter) => switch (moment) {
@@ -43,6 +45,20 @@ void main() {
         expect(line, isNot(matches('ball|threw|shot')), reason: hunter.name);
       }
     }
+  });
+
+  test('one who is called over answers the call, and not a noise', () {
+    HunterMoment? momentFor(Giveaway cause) => momentOf(
+      GameEvent(
+        GameEventType.heardSomething,
+        Vector2.zero(),
+        hunter: HunterProfile.moose,
+        cause: cause,
+      ),
+    );
+    expect(momentFor(Giveaway.wasCalled), HunterMoment.wasCalled);
+    expect(momentFor(Giveaway.heardHisSteps), HunterMoment.heardSomething);
+    expect(momentFor(Giveaway.heardABall), HunterMoment.fellForIt);
   });
 
   test('only what a hunter does has a moment', () {
