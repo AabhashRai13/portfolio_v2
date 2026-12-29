@@ -105,7 +105,11 @@ void main() {
     assemble();
     putFiles(build, {'main.dart.js': 'newer app'});
     final replaced = assemble(into: live);
-    final rollback = prepareRollback(release: output, replaced: live);
+    final rollback = prepareRollback(
+      release: output,
+      replaced: live,
+      live: replaced,
+    );
     expect(rollback.isRollback, isTrue);
     expect(rollback.carriedFolders, [replaced.appFolder]);
     expect(exists('${replaced.appFolder}/main.dart.js'), isTrue);
@@ -167,19 +171,46 @@ void main() {
 
   test('a rollback that changes which posts are up has to be accepted', () {
     assembleSample(build: build, into: output, html: sampleHtml(home));
-    final live = Directory('${home.path}/live');
-    assembleSample(
+    final live = assembleSample(
       build: build,
-      into: live,
+      into: Directory('${home.path}/live'),
       html: sampleHtml(home, slugs: ['newer']),
     );
     ReleaseManifest rollBack({bool accept = false}) => prepareRollback(
       release: output,
-      replaced: live,
+      live: live,
       acceptPostChanges: accept,
     );
     expect(rollBack, stopsWith('Back: a-post. Gone: newer.'));
     expect(rollBack(accept: true).isRollback, isTrue);
+  });
+
+  test('a rollback has to be accepted when the live posts are unknown', () {
+    assemble();
+    expect(
+      () => prepareRollback(release: output),
+      stopsWith('not known which posts are up'),
+    );
+    expect(
+      prepareRollback(release: output, acceptPostChanges: true).isRollback,
+      isTrue,
+    );
+  });
+
+  test('a rollback remembers the addresses its posts have had since', () {
+    ReleaseManifest withPost(String slug, List<String> formerSlugs) =>
+        assemble().copyWith(
+          posts: [(id: '1', slug: slug, formerSlugs: formerSlugs)],
+        );
+    final live = withPost('two', ['zero', 'one']);
+    withPost('one', ['zero']).writeTo(output);
+    final rollback = prepareRollback(
+      release: output,
+      live: live,
+      acceptPostChanges: true,
+    );
+    expect(rollback.posts.single.slug, 'one');
+    expect(rollback.posts.single.formerSlugs, ['zero', 'two']);
   });
 
   test('an address both in the app and in HTML stops the release', () {
@@ -215,9 +246,19 @@ void main() {
 
   test('a page that would install a service worker stops the release', () {
     putFiles(build, {
-      'about.html': "navigator.serviceWorker.register('/sw.js')",
+      'about.html': "<script>navigator.serviceWorker.register('/sw')</script>",
     });
     expect(assemble, stopsWith('about.html'));
+  });
+
+  test('a page may write about service workers', () {
+    putFiles(build, {
+      'about.html':
+          '<script type="application/ld+json">{"headline": '
+          '"serviceWorker.register"}</script>'
+          "<code>navigator.serviceWorker.register('/sw')</code>",
+    });
+    expect(assemble, returnsNormally);
   });
 
   test('a page that lost its app folder setting stops the release', () {
