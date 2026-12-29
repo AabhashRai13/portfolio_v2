@@ -80,9 +80,19 @@ void main() {
       GameArt art,
       GameWorld world, {
       double Function(int column) walls = _noWalls,
+      bool isFollowed = false,
     }) {
-      final camera = CameraView()
-        ..update(size: _size, fovDegrees: 70, player: world.player);
+      final camera = CameraView();
+      if (isFollowed) {
+        camera.follow(
+          size: _size,
+          fovDegrees: 70,
+          player: world.player,
+          eye: world.eye..settle(world.player, world.grid),
+        );
+      } else {
+        camera.update(size: _size, fovDegrees: 70, player: world.player);
+      }
       return drawn(
         tester,
         _size,
@@ -98,6 +108,40 @@ void main() {
         ),
       );
     }
+
+    testWidgets('no wall hides the player, as one hides a hunter', (
+      tester,
+    ) async {
+      final art = (await tester.runAsync(GameArt.paint))!;
+      addTearDown(art.dispose);
+      final world = GameWorld(levelOf(openField))
+        ..player.angle = 0
+        ..player.position = Vector2(5.5, 5.5);
+      double nearWall(int _) => 0.5;
+      final alone = await drawWorld(
+        tester,
+        art,
+        world,
+        walls: nearWall,
+        isFollowed: true,
+      );
+      expect(alone.bytes, contains(greaterThan(0)));
+      world.hunters.add(
+        Hunter(
+          profile: HunterProfile.moose,
+          position: Vector2(7.5, 5.5),
+          grid: world.grid,
+        ),
+      );
+      final withMoose = await drawWorld(
+        tester,
+        art,
+        world,
+        walls: nearWall,
+        isFollowed: true,
+      );
+      expect(withMoose.bytes, alone.bytes);
+    });
 
     testWidgets('a tree shows over a nearer wall, and a bin does not', (
       tester,

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_intent.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -168,6 +169,24 @@ void main() {
     expect(pixels.redAt(rim, middle), greaterThan(180));
     expect(pixels.blueAt(rim, middle), lessThan(120));
     expect(pixels.redAt(800 - 12 - 112 + 9, middle), lessThan(120));
+  });
+
+  testWidgets('a teacher and a boy have marks of different colours', (
+    tester,
+  ) async {
+    Future<int> markOf(String hunter) async {
+      final world = GameWorld(
+        levelOf(['#' * 14, '#P...$hunter.......#', '#' * 14]),
+      )..player.angle = 0;
+      final pixels = await view(tester, MinimapRenderer(), world: world);
+      const cell = 112 / 16;
+      return pixels.at((800 - 12 - 56 + 4 * cell).round(), 12 + 56);
+    }
+
+    int rgba(Color color) =>
+        (color.toARGB32() << 8 | color.toARGB32() >>> 24) & 0xFFFFFFFF;
+    expect(await markOf('2'), rgba(GamePalette.staff));
+    expect(await markOf('3'), rgba(GamePalette.alarm));
   });
 
   testWidgets('somebody who is lost track of leaves a mark that fades', (
