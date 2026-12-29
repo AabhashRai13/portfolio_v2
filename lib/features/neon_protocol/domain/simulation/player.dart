@@ -9,7 +9,7 @@ import 'package:vector_math/vector_math.dart';
 enum Pace {
   crawl(speed: 0.8, loudness: 0, visibility: 0.35),
   sidle(speed: 1.3, loudness: 0, visibility: 1),
-  creep(speed: 1.3, loudness: 0, visibility: 0.55),
+  creep(speed: 1.6, loudness: 0, visibility: 0.55),
   walk(speed: 2.5, loudness: 2.5, visibility: 1),
   run(speed: 4.4, loudness: 7, visibility: 1.5);
 

@@ -447,13 +447,17 @@ void main() {
       ..open(GameScreen.settings)
       ..back();
     playFor(game, seconds: 0.5);
-    expect(sounds.playedSounds, [GameSound.itemTaken, GameSound.escaped]);
+    expect(sounds.playedSounds, [
+      GameSound.itemTaken,
+      GameSound.allClear,
+      GameSound.escaped,
+    ]);
 
     sounds.played.clear();
     game.controller.nextLevel();
     final world = game.controller.world!;
     world.hunters.add(_manAt(world.player.position.clone(), world));
-    playFor(game, seconds: 1);
+    playFor(game, seconds: 2);
     expect(sounds.playedSounds.last, GameSound.caught);
     expect(
       sounds.playedSounds.where((sound) => sound == GameSound.caught),

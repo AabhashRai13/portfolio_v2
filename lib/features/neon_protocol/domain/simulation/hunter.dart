@@ -21,6 +21,9 @@ enum HunterState {
   /// A teacher giving one of the rivals a piece of his mind.
   scolding,
 
+  /// Passing the time of day with one of his own.
+  chatting,
+
   /// Running off, from a teacher or to fetch somebody.
   fleeing,
   stunned;
@@ -29,7 +32,12 @@ enum HunterState {
 
   bool get isAlert => switch (this) {
     searching || lookingAround || chasing || checking || listening => true,
-    waiting || patrolling || scolding || fleeing || stunned => false,
+    waiting ||
+    patrolling ||
+    scolding ||
+    chatting ||
+    fleeing ||
+    stunned => false,
   };
 
   /// A hunter who sees stars is still to be reckoned with.
@@ -133,6 +141,19 @@ class Hunter {
   Hunter? helper;
   Hunter? scolded;
 
+  /// Whom he has stopped to talk to.
+  Hunter? companion;
+
+  /// Seconds since he last gave up looking for a player whom he had seen.
+  double secondsSinceLost = double.infinity;
+
+  /// Seconds before he can lay hands on a player whom he has only just
+  /// walked into or made out.
+  double startledLeft = 0;
+
+  /// Whether he has found something of his gone, and keeps his eyes open.
+  bool isWary = false;
+
   /// Whether he came close to finding the player and missed him, which has
   /// yet to be counted.
   bool hasJustMissedHim = false;
@@ -172,6 +193,12 @@ class Hunter {
 
   /// After the player or away from somebody.
   bool get isRunning => isChasing || isFleeing;
+
+  /// Free to pass the time of day.
+  bool get isAtLeisure =>
+      state == HunterState.waiting || state == HunterState.patrolling;
+
+  bool get isStartled => startledLeft > 0;
 
   bool get isStunned => state == HunterState.stunned;
 

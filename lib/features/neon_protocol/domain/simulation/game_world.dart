@@ -13,6 +13,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.da
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/changes_of_mind.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/checkpoint.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/cover.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/fixtures.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/furniture.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
@@ -28,6 +29,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player_int
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/rice_remarks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/shoulder_eye.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/small_talk.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/spilt_marbles.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_duster.dart';
@@ -122,6 +124,7 @@ class GameWorld {
       ..blowsTaken = caught.blowsTaken
       ..chases = caught.chases
       ..closeShaves = caught.closeShaves
+      ..feats.carryOnFrom(caught.feats)
       ..decoys = caught.decoys
       ..rivalsSentPacking = caught.rivalsSentPacking
       ..hasFoughtBack = caught.hasFoughtBack
@@ -152,6 +155,10 @@ class GameWorld {
 
   /// How long the player is told what began a chase.
   static const double _secondsOfAnUndoing = 5;
+  static const double _secondsOfATriumph = 2.4;
+
+  /// How near its keeper has to come to see that something is gone.
+  static const double _missesFrom = 3.5;
 
   /// How near somebody has to be for the player's skin to crawl.
   static const double _tooNearForComfort = 5;
@@ -217,6 +224,11 @@ class GameWorld {
 
   /// How often somebody who nearly had him gave him up.
   int closeShaves = 0;
+  final Feats feats = Feats();
+  double _triumphedAt = double.negativeInfinity;
+
+  /// What has been taken that its keeper has yet to miss, and where from.
+  final Map<HunterProfile, Vector2> _notYetMissed = {};
 
   /// How often somebody went to look at a noise that he made to draw them.
   int decoys = 0;
@@ -269,6 +281,7 @@ class GameWorld {
   late final Cell? _exit = grid.cellsOf(TileType.exit).firstOrNull;
   late final HunterBrain _brain = HunterBrain(grid, _random, haze, cover);
   late final WallLean _lean = WallLean(grid);
+  late final SmallTalk _smallTalk = SmallTalk(grid, _random);
   late final Attacks _attacks = Attacks(grid);
   final ChangesOfMind _changesOfMind = ChangesOfMind();
   HunterProfile? _lastToHurtHim;
@@ -497,6 +510,27 @@ class GameWorld {
   Undoing? get freshUndoing =>
       elapsed - _undoneAt < _secondsOfAnUndoing ? undoing : null;
 
+  /// How he has just got the better of somebody, for as long as it is news.
+  Triumph? get freshTriumph =>
+      elapsed - _triumphedAt < _secondsOfATriumph ? feats.latest : null;
+
+  void _triumph(Feat feat, {HunterProfile? over}) {
+    feats.add(feat, over: over);
+    _triumphedAt = elapsed;
+    if (feat == Feat.closeShave) {
+      _emit(GameEventType.closeShave, player.position);
+    } else {
+      _emit(GameEventType.outsmarted, player.position);
+    }
+  }
+
+  void _watchForFeats(double dt) {
+    if (status != WorldStatus.running) return;
+    for (final (:feat, :over) in feats.watch(hunters, player, grid, dt)) {
+      _triumph(feat, over: over);
+    }
+  }
+
   ReportCard get report => ReportCard.of(
     seconds: elapsed,
     parSeconds: level.parSeconds,
@@ -508,6 +542,8 @@ class GameWorld {
     teachersShoved: teachersShoved,
     alarmsSounded: alarmsSounded,
     closeShaves: closeShaves,
+    feats: feats.inAll,
+    mostFeatsInARow: feats.mostInARow,
     decoys: decoys,
     rivalsSentPacking: rivalsSentPacking,
     hasFoughtBack: hasFoughtBack,
@@ -568,6 +604,7 @@ class GameWorld {
     _remarkOnWhatHeSees();
     _tellChangesOfMind();
     _followDistraction(time);
+    _watchForFeats(time);
     intent.clearOneShots();
   }
 
@@ -591,7 +628,10 @@ class GameWorld {
     final hunter = _hunterCalled(change.hunter);
     if (hunter == null) return;
     switch (change.type) {
+      case GameEventType.sawSomething:
+        feats.endTheRow();
       case GameEventType.chaseBegan:
+        feats.endTheRow();
         undoing = _undoingBy(hunter);
         _undoneAt = elapsed;
       case GameEventType.heardSomething when change.isADecoyTaken:
@@ -599,10 +639,15 @@ class GameWorld {
       case GameEventType.sawThroughIt:
         _sayOnce(Aside.sawThroughIt);
       case GameEventType.sentPacking:
-        if (hunter.stateBefore.isAlert) rivalsSentPacking++;
+        if (hunter.stateBefore.isAlert) {
+          rivalsSentPacking++;
+          _triumph(Feat.toldOn, over: hunter.profile);
+        }
         if (_distanceTo(hunter) <= _recognisingRange) {
           _sayOnce(Aside.scolding);
         }
+      case GameEventType.missedSomething when isAwareOf(hunter):
+        _sayOnce(Aside.missed);
       case GameEventType.wentForHelp:
         _sayOnce(Aside.help);
       case _:
@@ -622,7 +667,7 @@ class GameWorld {
     if (hunters.any((hunter) => hunter.isAlert)) return;
     hunter.hasJustMissedHim = false;
     closeShaves++;
-    _emit(GameEventType.closeShave, player.position);
+    _triumph(Feat.closeShave, over: hunter.profile);
     if (message != null) return;
     _say(
       Message('Rice', sighsOfRelief[_random.nextInt(sighsOfRelief.length)]),
@@ -959,8 +1004,28 @@ class GameWorld {
       );
       if (hunter.profile.callsTheOthers) _callOnFirstSight(hunter);
     }
+    _haveKeepersMissThings();
+    _smallTalk.update(hunters, _brain, dt, tell: _overhear);
     _tellFootsteps();
   }
+
+  void _overhear(GameEventType type, Hunter hunter) {
+    _emit(type, hunter.position, hunter: hunter.profile);
+    if (type == GameEventType.chatted && _isInView(hunter)) {
+      _sayOnce(Aside.chatting);
+    }
+  }
+
+  void _haveKeepersMissThings() => _notYetMissed.removeWhere((keeper, place) {
+    final hunter = _hunterCalled(keeper);
+    final sees =
+        hunter != null &&
+        hunter.isAtLeisure &&
+        hunter.position.distanceTo(place) < _missesFrom &&
+        hasLineOfSight(grid, hunter.position, place);
+    if (sees) _brain.missSomething(hunter);
+    return sees;
+  });
 
   /// Only the nearest walkers' steps are heard, so that they tell the player
   /// where the closest danger is.
@@ -1056,6 +1121,13 @@ class GameWorld {
   void _takeItem(Pickup item) {
     item.collected = true;
     _emit(GameEventType.itemTaken, item.position);
+    if (level.keepers[item.type] case final keeper?) {
+      _notYetMissed[keeper] = item.position.clone();
+    }
+    if (awareness == Awareness.unnoticed) {
+      final nose = Feats.noseOver(item.position, hunters, grid);
+      _triumph(nose == null ? Feat.lifted : Feat.underHisNose, over: nose);
+    }
     if (item.type == level.backWay?.opener) return _takeTheOpener();
     final errand = remainingErrands.indexWhere((e) => e.item == item.type);
     if (errand < 0) return;

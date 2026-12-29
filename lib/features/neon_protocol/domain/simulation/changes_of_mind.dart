@@ -1,4 +1,5 @@
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter_brain.dart';
 import 'package:vector_math/vector_math.dart';
@@ -69,9 +70,15 @@ class ChangesOfMind {
       hunter.helper == null
           ? GameEventType.sentPacking
           : GameEventType.wentForHelp,
+    (_, HunterState.lookingAround)
+        when hunter.drawnBy == Giveaway.missedSomething =>
+      hunter.stateBefore.isAlert ? null : GameEventType.missedSomething,
     // He is there already when the noise is at his own feet.
     (
-      HunterState.waiting || HunterState.patrolling || HunterState.scolding,
+      HunterState.waiting ||
+          HunterState.patrolling ||
+          HunterState.scolding ||
+          HunterState.chatting,
       HunterState.searching || HunterState.lookingAround,
     ) =>
       HunterBrain.hasSpottedPlayer(hunter)

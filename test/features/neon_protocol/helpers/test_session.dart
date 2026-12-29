@@ -80,13 +80,12 @@ void loseLevel(
           grid: world.grid,
         )
         ..drawnBy = drewHim
-        ..sureBy = madeHimSure;
+        ..sureBy = madeHimSure
+        ..enter(HunterState.chasing);
   world.hunters.add(hunter);
   if (to.weapon != null) {
     world.player.health = 1;
-    hunter
-      ..enter(HunterState.chasing)
-      ..windUp = frame / 2;
+    hunter.windUp = frame / 2;
   }
   controller.tick(frame);
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -28,6 +29,7 @@ class GameHud extends StatelessWidget {
   static const double _margin = 12;
   static const double _gap = 8;
   static const double _crosshairClearance = 38;
+  static const double _triumphClearance = _crosshairClearance + 34;
   static const double _radioClearance = 30;
   static const double _widestRadio = 340;
 
@@ -59,6 +61,12 @@ class GameHud extends StatelessWidget {
                 child: Center(
                   child: _Prompt(hud: hud, isTouched: isTouched),
                 ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: area.maxHeight / 2 + _triumphClearance,
+                child: Center(child: _Triumph(hud: hud)),
               ),
             ],
           ),
@@ -788,6 +796,55 @@ class _DetectionPlate extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Names how the player has just got the better of somebody.
+class _Triumph extends StatelessWidget {
+  const _Triumph({required this.hud});
+
+  final ValueListenable<HudState?> hud;
+
+  @override
+  Widget build(BuildContext context) => _HudValue(
+    hud: hud,
+    select: (hud) => hud.triumph,
+    builder: (triumph) => HudArea(
+      child: Semantics(
+        liveRegion: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: GamePalette.ink.withValues(alpha: 0.86),
+            border: const Border(
+              bottom: BorderSide(color: GamePalette.pencil, width: 2),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 10,
+              children: [
+                _Label(_nameOf(triumph), color: GamePalette.pencil),
+                if (triumph.inARow > 1) _Label('×${triumph.inARow} unseen'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  static String _nameOf(Triumph triumph) {
+    final name = triumph.over?.fullName;
+    return switch (triumph.feat) {
+      Feat.slippedPast => 'Slipped past $name',
+      Feat.fooled => 'Fooled $name',
+      Feat.lifted => 'Nobody saw a thing',
+      Feat.underHisNose => 'Under $name’s nose',
+      Feat.closeShave => 'Close shave',
+      Feat.toldOn => '$name sent packing',
+    };
+  }
 }
 
 /// Offers whatever the player is facing, by the control that operates it.

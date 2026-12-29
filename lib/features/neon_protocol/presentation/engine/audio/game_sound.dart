@@ -81,7 +81,9 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.wentForHelp => GameSound.shout,
   GameEventType.noticed => GameSound.noticed,
   GameEventType.chased => GameSound.chased,
-  GameEventType.allClear || GameEventType.closeShave => GameSound.allClear,
+  GameEventType.allClear ||
+  GameEventType.closeShave ||
+  GameEventType.outsmarted => GameSound.allClear,
   GameEventType.alarmRang => GameSound.alarmBell,
   GameEventType.extinguisherBurst ||
   GameEventType.dusterBurst => GameSound.spray,
@@ -93,6 +95,11 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.gaveUp ||
   GameEventType.foundNothing ||
   GameEventType.sawThroughIt ||
+  GameEventType.muttered ||
+  GameEventType.chatted ||
+  GameEventType.answered ||
+  GameEventType.passedTheWord ||
+  GameEventType.missedSomething ||
   GameEventType.cameRound ||
   GameEventType.toldOff ||
   GameEventType.sentPacking ||

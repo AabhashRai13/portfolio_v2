@@ -29,6 +29,8 @@ class LocalGameRecordsRepository implements GameRecordsRepository {
       'chases': ?card.chases,
       'blowsTaken': ?card.blowsTaken,
       'closeShaves': ?card.closeShaves,
+      'feats': ?card.feats,
+      'mostFeatsInARow': ?card.mostFeatsInARow,
     },
   });
 
@@ -71,6 +73,8 @@ class LocalGameRecordsRepository implements GameRecordsRepository {
         chases: _countIn(record['chases']),
         blowsTaken: _countIn(record['blowsTaken']),
         closeShaves: _countIn(record['closeShaves']),
+        feats: _countIn(record['feats']),
+        mostFeatsInARow: _countIn(record['mostFeatsInARow']),
       ),
     _ => null,
   };

@@ -36,8 +36,22 @@ enum GameEventType {
   sentPacking,
   wentForHelp,
 
+  /// Of no concern to the player, but that it tells him who is where.
+  muttered,
+  chatted,
+  answered,
+
+  /// One who lost the player tells another where.
+  passedTheWord,
+
+  /// Somebody finds that what he kept is gone.
+  missedSomething,
+
   /// Somebody who nearly had the player has given him up.
   closeShave,
+
+  /// The player has got the better of somebody in another way.
+  outsmarted,
 
   /// Something other than feet has been heard, as far off as its weight in
   /// cells.

@@ -42,6 +42,14 @@ class HunterBrain {
   /// And how much one has who has a ball to look at. He looks no further to
   /// either side of it than this, in radians.
   static const double _noticeWhileDistracted = 0.5;
+  static const double _noticeWhileChatting = 0.6;
+  static const double _noticeOnceWary = 1.25;
+  static const double chatSeconds = 6;
+
+  /// How long he takes to believe it when he walks right into the player,
+  /// and when he makes him out from further off.
+  static const double _secondsStartledByABump = 0.9;
+  static const double _secondsStartledBySight = 0.35;
   static const double _hearingWhileDistracted = 0.4;
   static const double _looksAsideFromABall = 0.5;
   static const double _looksAsideAt = 1.2;
@@ -97,6 +105,7 @@ class HunterBrain {
   }) {
     hunter
       ..stateTime += dt
+      ..startledLeft = math.max(0, hunter.startledLeft - dt)
       ..secondsSinceScolded += dt;
     if (hunter.isStunned) return _comeRound(hunter);
     if (hunter.isReeling) return _findHisFeet(hunter, others, dt);
@@ -105,7 +114,7 @@ class HunterBrain {
       return _keepClearOf(others, hunter);
     }
     _look(hunter, player, dt);
-    if (_touches(hunter, player)) setOn(hunter, player, by: Giveaway.metHim);
+    if (_touches(hunter, player)) _walkInto(hunter, player);
     if (!hunter.seesPlayer) _listen(hunter, noises);
     if (hunter.profile.scoldsTrespassers) _watchForTrespassers(hunter, others);
     _act(hunter, player, dt);
@@ -137,9 +146,14 @@ class HunterBrain {
       _isInSightRange(hunter, player.position - hunter.position) &&
       _plainnessOf(player, to: hunter) > 0;
 
+  void _walkInto(Hunter hunter, Player player) {
+    if (!hunter.isChasing) hunter.startledLeft = _secondsStartledByABump;
+    setOn(hunter, player, by: Giveaway.metHim);
+  }
+
   /// Being sure of the player is not enough: he has to get hold of him.
   bool catches(Hunter hunter, Player player) {
-    if (hunter.isHelpless) return false;
+    if (hunter.isHelpless || hunter.isStartled) return false;
     if (player.hidingEntrance case final entrance?) {
       return hunter.profile.fetchesFromHiding &&
           hunter.sawPlayerHide &&
@@ -170,7 +184,8 @@ class HunterBrain {
     if (!hunter.isChasing) hunter.sureBy = by ?? hunter.sureBy;
     hunter
       ..seesPlayer = true
-      ..suspicion = 1;
+      ..suspicion = 1
+      ..lastSawPlayerAt = player.position.clone();
     _chase(hunter, player.position);
   }
 
@@ -218,7 +233,8 @@ class HunterBrain {
     ..watchedPlace = null
     ..ballCameFrom = null
     ..helper = null
-    ..scolded = null;
+    ..scolded = null
+    ..companion = null;
 
   /// Sends him staggering back from the player, and leaves him in no doubt
   /// of who did it.
@@ -384,10 +400,15 @@ class HunterBrain {
     );
     hunter.peakSuspicion = math.max(hunter.peakSuspicion, hunter.suspicion);
     if (hunter.suspicion >= 1) {
-      if (!hunter.isChasing) hunter.sureBy = _sightOf(player, by: hunter);
+      if (!hunter.isChasing) {
+        hunter
+          ..sureBy = _sightOf(player, by: hunter)
+          ..startledLeft = _secondsStartledBySight;
+      }
       return _chase(hunter, player.position);
     }
     if (hunter.suspicion < curiosity) return;
+    hunter.lastSawPlayerAt = player.position.clone();
     hunter.drawnBy ??= _sightOf(player, by: hunter);
     _search(hunter, player.position);
   }
@@ -402,8 +423,10 @@ class HunterBrain {
       hunter.profile.watchfulness *
       switch (hunter.state) {
         HunterState.scolding => _noticeWhileScolding,
+        HunterState.chatting => _noticeWhileChatting,
         _ when hunter.ballCameFrom != null && !hunter.hasMadeOutPlayer =>
           _noticeWhileDistracted,
+        _ when hunter.isWary => _noticeOnceWary,
         _ => 1,
       };
 
@@ -542,7 +565,7 @@ class HunterBrain {
       case HunterState.searching:
         _follow(hunter, hunter.profile.searchSpeed, dt);
         if (_hasReachedGoal(hunter)) _lookIntoIt(hunter);
-      case HunterState.chasing when hunter.isTakingAim:
+      case HunterState.chasing when hunter.isStartled || hunter.isTakingAim:
         _facePlayer(hunter, player, dt);
       case HunterState.chasing when hunter.seesPlayer:
         _runAt(hunter, player, dt);
@@ -563,8 +586,11 @@ class HunterBrain {
       case HunterState.listening:
         _listenAtTheDoor(hunter, player, dt);
       case HunterState.scolding:
-        _faceWhomHeScolds(hunter, dt);
+        _faceTheOther(hunter, hunter.scolded, dt);
         if (hunter.stateTime >= scoldSeconds) _startPatrol(hunter);
+      case HunterState.chatting:
+        _faceTheOther(hunter, hunter.companion, dt);
+        if (hunter.stateTime >= chatSeconds) _startPatrol(hunter);
       case HunterState.fleeing:
         break;
     }
@@ -602,9 +628,35 @@ class HunterBrain {
     _turnTo(hunter, watched, dt);
   }
 
-  void _faceWhomHeScolds(Hunter hunter, double dt) {
-    final rival = hunter.scolded;
-    if (rival != null) _turnTo(hunter, rival.position, dt);
+  void _faceTheOther(Hunter hunter, Hunter? other, double dt) {
+    if (other != null) _turnTo(hunter, other.position, dt);
+  }
+
+  /// Both stand and face each other for a while.
+  void stopToChat(Hunter one, Hunter other) {
+    for (final (hunter, companion) in [(one, other), (other, one)]) {
+      hunter
+        ..companion = companion
+        ..isOffRound = true
+        ..enter(HunterState.chatting);
+    }
+  }
+
+  /// Sends both to where [teller] lost the player.
+  void takeTheWordOf(Hunter teller, Hunter listener) {
+    final place = teller.lastSawPlayerAt;
+    if (place == null) return;
+    teller.secondsSinceLost = double.infinity;
+    listener.drawnBy = Giveaway.wasCalled;
+    _search(listener, place);
+  }
+
+  /// Leaves him wary for the rest of the day, and has him look about.
+  void missSomething(Hunter hunter) {
+    hunter
+      ..isWary = true
+      ..drawnBy = Giveaway.missedSomething
+      ..enter(HunterState.lookingAround);
   }
 
   void _turnTo(Hunter hunter, Vector2 place, double dt) {
@@ -633,7 +685,9 @@ class HunterBrain {
 
   static bool _mayCheckAnother(Hunter hunter) =>
       hunter.placesChecked < hunter.profile.hidingPlacesChecked &&
-      (hunter.hasMadeOutPlayer || hunter.profile.checksOnAHunch);
+      (hunter.hasMadeOutPlayer ||
+          hunter.profile.checksOnAHunch ||
+          hunter.drawnBy == Giveaway.missedSomething);
 
   Cell? _nearestHidingPlace(Hunter hunter, {Cell? except}) {
     final (x, y) = (hunter.position.x.floor(), hunter.position.y.floor());
@@ -710,6 +764,7 @@ class HunterBrain {
   /// A search that never became a chase is a close shave, if he had seen
   /// anything of the player at all.
   static void _giveHimUp(Hunter hunter) {
+    if (hunter.hasMadeOutPlayer) hunter.secondsSinceLost = 0;
     final wasNearlySure =
         hunter.sureBy == null && hunter.peakSuspicion >= _nearlySure;
     hunter

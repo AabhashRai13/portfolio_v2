@@ -413,7 +413,7 @@ void main() {
         profile: HunterProfile.grimsby,
         position: world.player.position.clone(),
         grid: world.grid,
-      ),
+      )..enter(HunterState.chasing),
     );
     run(world);
     expect(world.status, WorldStatus.caught);

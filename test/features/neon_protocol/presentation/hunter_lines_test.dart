@@ -5,13 +5,20 @@ import 'package:my_portfolio/features/neon_protocol/presentation/hunter_lines.da
 
 void main() {
   bool comesTo(HunterMoment moment, HunterProfile hunter) => switch (moment) {
-    HunterMoment.toldOff => hunter.isStaff,
+    HunterMoment.toldOff || HunterMoment.missedSomething => hunter.isStaff,
     HunterMoment.sentPacking || HunterMoment.wentForHelp => !hunter.isStaff,
     _ => true,
   };
 
-  test('every hunter has three lines for every moment that comes to him, '
-      'and two for coming round', () {
+  int leastFor(HunterMoment moment) => switch (moment) {
+    HunterMoment.cameRound ||
+    HunterMoment.passedTheWord ||
+    HunterMoment.missedSomething => 2,
+    HunterMoment.muttered => 4,
+    _ => 3,
+  };
+
+  test('every hunter has enough lines for every moment that comes to him', () {
     for (final hunter in HunterProfile.values) {
       for (final moment in HunterMoment.values) {
         final lines = HunterLines.of(hunter, moment);
@@ -20,7 +27,7 @@ void main() {
           expect(lines, isEmpty, reason: reason);
           continue;
         }
-        final count = moment == HunterMoment.cameRound ? 2 : 3;
+        final count = leastFor(moment);
         expect(lines, hasLength(count), reason: reason);
         expect(lines.toSet(), hasLength(count), reason: reason);
         for (final line in lines) {

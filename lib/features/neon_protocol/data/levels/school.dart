@@ -63,6 +63,10 @@ const school = LevelDefinition(
           'shed.',
     ),
   ),
+  keepers: {
+    PickupType.phone: HunterProfile.stroud,
+    PickupType.boltCutters: HunterProfile.grimsby,
+  },
   firstStops: {
     // More than once in a corner is a longer look at it, with his back to
     // the door. He keeps to the far end while a new player finds his feet.

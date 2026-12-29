@@ -23,6 +23,8 @@ enum Aside {
   decoyInTheWay('Bad throw. Now he’s standing where I need to go.'),
   sawThroughIt('He knows I’m throwing them. Time to be elsewhere.'),
   scolding('The staff can’t stand St Aldric’s either. Worth knowing.'),
+  missed('He’s noticed it’s gone. Time I was, too.'),
+  chatting('Look at them, gossiping. Round the back.'),
   help('He’s gone for the others. He’ll be back, and not alone.'),
   underADesk('The Head doesn’t bend. Not for anybody.');
 

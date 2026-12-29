@@ -484,7 +484,9 @@ void main() {
       }
       expect(
         world.takeEvents().map((event) => event.type).toSet(),
-        everyElement(GameEventType.footstep),
+        everyElement(
+          isIn([GameEventType.footstep, GameEventType.muttered]),
+        ),
       );
     });
 

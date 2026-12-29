@@ -3,6 +3,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/aimed_throw.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
@@ -48,6 +49,7 @@ class HudState extends Equatable {
     this.lesson,
     this.aim,
     this.distraction,
+    this.triumph,
     this.isWorthLeaning = false,
     this.isWorthShoving = false,
     this.isListenedFor = false,
@@ -82,6 +84,7 @@ class HudState extends Equatable {
       null => null,
     },
     distraction: world.distraction,
+    triumph: world.freshTriumph,
     isWorthLeaning: world.isWorthLeaning,
     isWorthShoving: world.isWorthShoving,
     isListenedFor: world.isListenedFor,
@@ -159,6 +162,9 @@ class HudState extends Equatable {
 
   /// Who has gone to look at a ball, and whether that is of any use to him.
   final Distraction? distraction;
+
+  /// How he has just got the better of somebody.
+  final Triumph? triumph;
   final bool isWorthLeaning;
   final bool isWorthShoving;
 
@@ -195,6 +201,7 @@ class HudState extends Equatable {
     lesson,
     aim,
     distraction,
+    triumph,
     isWorthLeaning,
     isWorthShoving,
     isListenedFor,
