@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/core/services/live_site.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
-import 'package:my_portfolio/features/blog_detail/data/datasources/blog_detail_remote_data_source.dart';
 import 'package:my_portfolio/features/contact/data/repositories/email_js_contact_repository.dart';
 import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
 
@@ -25,24 +24,6 @@ void main() {
 
   group('on a copy of the site', () {
     final copy = _site('http://localhost/');
-
-    test('a view, like or comment never reaches Firestore', () {
-      final posts = BlogDetailRemoteDataSource(
-        firestore: () => fail('Firestore was touched'),
-        requireLiveSite: copy.requireLive,
-      );
-      final isRefused = throwsA(isA<NotLiveSiteException>());
-      expect(() => posts.createView('post', 'session'), isRefused);
-      expect(() => posts.createLike('post', 'browser'), isRefused);
-      expect(
-        () => posts.createComment(
-          postId: 'post',
-          authorName: 'Reader',
-          message: 'Hello',
-        ),
-        isRefused,
-      );
-    });
 
     test('a contact message is not sent', () {
       final contact = EmailJsContactRepository(

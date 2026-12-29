@@ -20,9 +20,10 @@ echo "$LIVE_MANIFEST" > live-manifest.json
 printf '%s' "$LIVE_STATUS"
 ''';
 
-/// Fails the check of the live site when told to.
+/// Notes what it is asked, and fails the check of the live site when told to.
 const _dartStandIn = r'''
 #!/usr/bin/env bash
+echo "$*" >> asked-of-dart
 [ -z "${CHECK_FAILS:-}" ]
 ''';
 
@@ -120,6 +121,23 @@ void main() {
       expect(
         result.stdout,
         contains('::warning::${manifest.id} is not stored'),
+      );
+    });
+
+    test('is compared with a rollback even when it is not stored', () {
+      run('Keep the release for rolling back');
+      final stored = manifest.id;
+      const live = '20261230T000000Z-0000000';
+      environment
+        ..['LIVE_MANIFEST'] = '{"id": "$live"}'
+        ..['LIVE'] = live
+        ..['ROLLBACK_TO'] = stored;
+      Directory('${home.path}/build/release').deleteSync(recursive: true);
+      expect(run(step).exitCode, 0);
+      expect(run('Fetch the release to put back').exitCode, 0);
+      expect(
+        File('${home.path}/asked-of-dart').readAsStringSync(),
+        allOf(contains('--live live-manifest.json'), isNot(contains('--prev'))),
       );
     });
 

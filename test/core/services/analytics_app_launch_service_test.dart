@@ -67,6 +67,9 @@ class _RecordingInner implements AppLaunchService {
 
   @override
   Future<void> openExternalUrl(String url) async => opened.add(url);
+
+  @override
+  Future<void> openPage(String route) async => opened.add(route);
 }
 
 class _RecordingAnalytics extends SiteAnalyticsService {

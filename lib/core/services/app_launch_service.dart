@@ -1,10 +1,11 @@
 import 'package:url_launcher/url_launcher.dart';
 
-// This abstraction is intentional so app features depend on an injectable
-// launcher contract instead of a concrete plugin.
-// ignore: one_member_abstracts
+/// Leaves the app, for another site or for a page of this one that the app does
+/// not draw.
 abstract class AppLaunchService {
   Future<void> openExternalUrl(String url);
+
+  Future<void> openPage(String route);
 }
 
 class UrlLauncherAppLaunchService implements AppLaunchService {
@@ -21,5 +22,10 @@ class UrlLauncherAppLaunchService implements AppLaunchService {
     if (!launched) {
       throw Exception('Unable to open $url');
     }
+  }
+
+  @override
+  Future<void> openPage(String route) async {
+    await launchUrl(Uri.base.resolve(route), webOnlyWindowName: '_self');
   }
 }

@@ -12,13 +12,16 @@ import 'package:my_portfolio/features/contact/presentation/views/contact_panel.d
 enum SiteSection {
   work('Work', AppRoutes.work),
   about('About', AppRoutes.about),
-  writing('Writing', AppRoutes.blog),
+  writing('Writing', AppRoutes.blog, isHtmlPage: true),
   contact('Contact', AppRoutes.contact);
 
-  const SiteSection(this.label, this.route);
+  const SiteSection(this.label, this.route, {this.isHtmlPage = false});
 
   final String label;
   final String route;
+
+  /// Served beside the app rather than drawn by it, so opening it loads a page.
+  final bool isHtmlPage;
 }
 
 /// Contact opens as a panel over the current page; the rest are routes.
@@ -28,6 +31,10 @@ void openSiteSection(
 ) {
   if (section == SiteSection.contact) {
     unawaited(showContactPanel(context));
+    return;
+  }
+  if (section.isHtmlPage) {
+    unawaited(getIt<AppLaunchService>().openPage(section.route));
     return;
   }
   unawaited(context.push<void>(section.route));

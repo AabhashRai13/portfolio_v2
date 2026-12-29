@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'html_site.dart';
 import 'release_manifest.dart';
 
 /// A release being put together. It refuses anything that would overwrite
@@ -58,6 +59,7 @@ ReleaseManifest assembleSite({
   required String commit,
   required DateTime builtAt,
   Directory? previous,
+  HtmlSite? html,
 }) {
   _startAfresh(output);
   final release = ReleaseFolder(output);
@@ -79,11 +81,14 @@ ReleaseManifest assembleSite({
     if (app.containsKey(path)) continue;
     if (path == _page) {
       release.addText(path, _pointedAt(appFolder, file.readAsStringSync()));
+    } else if (path == _serverRules && html != null) {
+      release.addText(path, html.rulesWithRedirects(file.readAsStringSync()));
     } else {
       release.add(file, path);
     }
   }
   release.add(File('tool/release/$_worker'), _worker);
+  html?.addTo(release, assetRules: _keepForAYear);
   _refuseServiceWorkers(output, flutterBuild);
 
   final id = '${_stamp(builtAt)}-${commit.substring(0, 7)}';
@@ -92,30 +97,72 @@ ReleaseManifest assembleSite({
     commit: commit,
     builtAt: builtAt,
     appFolder: appFolder,
+    posts: html?.posts ?? const [],
+    postsHash: html?.postsHash ?? '',
     files: const {},
   );
   return _finish(output, manifest, previous: previous);
 }
 
-/// Marks a stored release as a rollback and carries the app of the release it
-/// replaces, so pages already open keep working.
+/// Marks a stored release as a rollback and carries what pages already open
+/// still need from the release it replaces.
+///
+/// The posts go back too, so one that was unpublished since would return. That
+/// takes [acceptPostChanges]. [live] is what the site says it is now, which is
+/// known even when the release itself, [replaced], is no longer stored.
 ReleaseManifest prepareRollback({
   required Directory release,
   Directory? replaced,
+  ReleaseManifest? live,
+  bool acceptPostChanges = false,
 }) {
   final stored = ReleaseManifest.readFrom(release);
+  if (!acceptPostChanges) _refusePostChanges(stored, live);
   return _finish(
     release,
-    ReleaseManifest(
-      id: stored.id,
-      commit: stored.commit,
-      builtAt: stored.builtAt,
-      appFolder: stored.appFolder,
-      carriedFolders: stored.carriedFolders,
-      files: const {},
+    stored.copyWith(
       isRollback: true,
+      posts: _withAddressesSince(stored.posts, live?.posts ?? []),
     ),
     previous: replaced,
+  );
+}
+
+/// The next deploy redirects from every address a post has ever had, and knows
+/// them only from the manifest that is live by then.
+List<LivePost> _withAddressesSince(List<LivePost> posts, List<LivePost> live) {
+  final now = {for (final post in live) post.id: post};
+  return [
+    for (final (:id, :slug, :formerSlugs) in posts)
+      (
+        id: id,
+        slug: slug,
+        formerSlugs: {
+          ...formerSlugs,
+          ...?now[id]?.formerSlugs,
+          ?now[id]?.slug,
+        }.where((former) => former != slug).toList(),
+      ),
+  ];
+}
+
+void _refusePostChanges(ReleaseManifest stored, ReleaseManifest? live) {
+  if (live == null) {
+    throw const ReleaseException(
+      'It is not known which posts are up, so this rollback may change them. '
+      'If that is right, run it again and accept the post changes.',
+    );
+  }
+  final before = {for (final post in stored.posts) post.slug};
+  final now = {for (final post in live.posts) post.slug};
+  final returning = before.difference(now);
+  final leaving = now.difference(before);
+  if (returning.isEmpty && leaving.isEmpty) return;
+  throw ReleaseException(
+    'This rollback changes which posts are up. '
+    'Back: ${returning.isEmpty ? 'none' : returning.join(', ')}. '
+    'Gone: ${leaving.isEmpty ? 'none' : leaving.join(', ')}. '
+    'If that is right, run it again and accept the post changes.',
   );
 }
 
@@ -124,29 +171,33 @@ ReleaseManifest _finish(
   ReleaseManifest draft, {
   Directory? previous,
 }) {
-  final carried = {...draft.carriedFolders};
+  final carriedFolders = {...draft.carriedFolders};
+  final carriedAssets = {...draft.carriedAssets};
   if (previous != null) {
-    final folder = ReleaseManifest.readFrom(previous).appFolder;
-    if (folder != draft.appFolder && carried.add(folder)) {
-      final release = ReleaseFolder(output);
+    final before = ReleaseManifest.readFrom(previous);
+    final release = ReleaseFolder(output);
+    if (before.appFolder != draft.appFolder &&
+        carriedFolders.add(before.appFolder)) {
       filesIn(
-        Directory('${previous.path}/$folder'),
-      ).forEach((path, file) => release.add(file, '$folder/$path'));
+        Directory('${previous.path}/${before.appFolder}'),
+      ).forEach((path, file) => release.add(file, '${before.appFolder}/$path'));
+    }
+    for (final path in before.files.keys) {
+      final isOwnAsset =
+          HtmlSite.isAsset(path) && !before.carriedAssets.contains(path);
+      if (!isOwnAsset || File('${output.path}/$path').existsSync()) continue;
+      release.add(File('${previous.path}/$path'), path);
+      carriedAssets.add(path);
     }
   }
-  final manifest = ReleaseManifest(
-    id: draft.id,
-    commit: draft.commit,
-    builtAt: draft.builtAt,
-    appFolder: draft.appFolder,
-    carriedFolders: carried.toList(),
-    isRollback: draft.isRollback,
+  return draft.copyWith(
+    carriedFolders: carriedFolders.toList(),
+    carriedAssets: carriedAssets.toList(),
     files: {
       for (final MapEntry(key: path, value: file) in filesIn(output).entries)
         if (path != ReleaseManifest.fileName) path: hashOf(file),
     },
   )..writeTo(output);
-  return manifest;
 }
 
 void _startAfresh(Directory output) {
@@ -174,6 +225,12 @@ String _pointedAt(String appFolder, String page) {
   );
 }
 
+/// Code only: a post may well explain service workers.
+final _scripts = RegExp(
+  r'<script\b(?![^>]*application/ld\+json)[^>]*>(.*?)</script>',
+  dotAll: true,
+);
+
 /// A worker would take over every page of the site, HTML ones included.
 /// Flutter's own loader knows how to register one, so its code is set aside.
 void _refuseServiceWorkers(Directory output, Directory flutterBuild) {
@@ -185,7 +242,8 @@ void _refuseServiceWorkers(Directory output, Directory flutterBuild) {
     if (!path.endsWith('.html')) continue;
     var page = file.readAsStringSync();
     if (loaderCode.isNotEmpty) page = page.replaceAll(loaderCode, '');
-    if (page.contains(
+    final code = _scripts.allMatches(page).map((script) => script[1]).join();
+    if (code.contains(
       RegExp(r'serviceWorker\.register|serviceWorkerSettings'),
     )) {
       throw ReleaseException('$path would install a service worker');

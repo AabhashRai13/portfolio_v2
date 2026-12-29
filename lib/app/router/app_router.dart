@@ -6,10 +6,6 @@ import 'package:my_portfolio/app/router/app_routes.dart';
 import 'package:my_portfolio/core/presentation/widgets/app_theme_scope.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
 import 'package:my_portfolio/features/about/presentation/views/about_page.dart';
-import 'package:my_portfolio/features/blog_detail/presentation/controllers/blog_post_detail_controller.dart';
-import 'package:my_portfolio/features/blog_detail/presentation/views/blog_post_detail_page.dart';
-import 'package:my_portfolio/features/blog_list/presentation/controllers/blog_list_controller.dart';
-import 'package:my_portfolio/features/blog_list/presentation/views/blog_list_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/contact_landing_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/landing_page.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
@@ -91,33 +87,6 @@ class AppRouter {
           ),
         ),
         GoRoute(
-          path: AppRoutes.blog,
-          pageBuilder: (context, state) => _sitePage(
-            state,
-            AppThemeScope(
-              child: BlogListPage(
-                blogListController: getIt.get<BlogListController>(),
-              ),
-            ),
-          ),
-          routes: [
-            GoRoute(
-              path: AppRoutes.blogDetailSegment,
-              pageBuilder: (context, state) => _sitePage(
-                state,
-                AppThemeScope(
-                  child: BlogPostDetailPage(
-                    slug: state.pathParameters['slug']!,
-                    blogPostDetailController: getIt
-                        .get<BlogPostDetailController>(),
-                    newsletterController: getIt.get<NewsletterController>(),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        GoRoute(
           path: AppRoutes.newsletter,
           pageBuilder: (context, state) => _sitePage(
             state,
@@ -135,7 +104,7 @@ class AppRouter {
   static Page<void> _sitePage(GoRouterState state, Widget child) {
     return NoTransitionPage<void>(
       key: state.pageKey,
-      // The matched pattern (e.g. /blog/:slug) keeps screen_view low-cardinality.
+      // The matched pattern, not the address, keeps screen_view low-cardinality.
       name: state.fullPath ?? state.uri.path,
       child: child,
     );

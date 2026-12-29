@@ -1,0 +1,43 @@
+name: Publish new posts
+
+# Posts are written in Firestore, and their pages are made by a deploy. This looks
+# once a day and starts one only when a reader would see a difference. GitHub
+# stops schedules after 60 quiet days, so "Deploy the live site" is the sure way.
+on:
+  schedule:
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Compare the posts with the live ones
+        env:
+          SITE: https://aabhashrai.com
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sSf --retry 3 -o live-manifest.json "$SITE/deploy-manifest.json"
+          if [ "$(jq -r .isRollback live-manifest.json)" = true ]; then
+            echo "A rollback is live. Nothing is published until the next deploy of main."
+            exit 0
+          fi
+          (cd site && npm ci && node tools/snapshot.mjs --live ../live-manifest.json)
+          if [ "$(jq -r .hash site/snapshot.json)" = "$(jq -r .postsHash live-manifest.json)" ]; then
+            echo "The live posts are up to date."
+          else
+            gh workflow run deploy.yml --ref main
+            echo "Started a deploy."
+          fi

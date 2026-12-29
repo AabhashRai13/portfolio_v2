@@ -1,8 +1,8 @@
 # Aabhash Rai
 
-> Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities, healthcare, government and NGOs. Open to freelance projects and full-time roles.
+> Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications. 6+ years building iOS and Android apps for charities, healthcare, government and NGOs.
 
-The site is a Flutter web app, so its pages render with JavaScript. The Markdown profile below carries the same content as plain text.
+Articles are plain HTML. The other pages are drawn by Flutter and need JavaScript, so the Markdown profile below carries their content as text.
 
 ## Profile
 

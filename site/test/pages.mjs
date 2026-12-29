@@ -1,0 +1,114 @@
+// Checks every page of a finished build: npm run build && npm run test:pages
+//
+// A failure here stops every deploy, so nothing a post says may cause one. What
+// a writer should look at is only noted.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { marked } from 'marked';
+
+const root = new URL('../dist/', import.meta.url).pathname;
+const site = JSON.parse(fs.readFileSync(new URL('../../shared/site.json', import.meta.url), 'utf8'));
+const { posts, pictures } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
+const served = new URL('../../web/', import.meta.url).pathname;
+const rules = fs.readFileSync(path.join(served, '.htaccess'), 'utf8');
+const appRoutes = [...rules.matchAll(/RewriteRule (\S+) \/index\.html \[L\]/g)].map(([, pattern]) => new RegExp(pattern));
+
+const files = fs.readdirSync(root, { recursive: true }).map(String);
+const pages = files
+  .filter((file) => file.endsWith('.html'))
+  .map((file) => ({ route: `/${file.slice(0, -'.html'.length)}`, html: fs.readFileSync(path.join(root, file), 'utf8') }));
+
+const one = (html, pattern) => {
+  const found = [...html.matchAll(pattern)].map((match) => match[1]);
+  assert.equal(found.length, 1, `expected one ${pattern}, found ${found.length}`);
+  return found[0];
+};
+const isPost = (route) => route.startsWith('/blog/');
+const article = /<article class="card prose">[\s\S]*?<\/article>/;
+const picturesWithoutSize = Object.values(pictures).filter(({ width }) => !width).map(({ src }) => src);
+const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
+
+test('there is a page for the list and for each post', () => {
+  assert.deepEqual(pages.map(({ route }) => route).sort(), ['/blog', ...posts.map(({ slug }) => `/blog/${slug}`)].sort());
+});
+
+for (const { route, html } of pages) {
+  test(`${route} says what it is and where it lives`, () => {
+    one(html, /<h1[^>]*>([\s\S]*?)<\/h1>/g);
+    assert.ok(one(html, /<title>(.*?)<\/title>/g).length > 10);
+    assert.ok(one(html, /<meta name="description" content="(.*?)"/g).length > (isPost(route) ? 0 : 50));
+    assert.equal(one(html, /<link rel="canonical" href="(.*?)"/g), site.url + route);
+    assert.equal(one(html, /<meta property="og:url" content="(.*?)"/g), site.url + route);
+    const data = JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g));
+    assert.ok(data['@graph'].length);
+  });
+
+  test(`${route} links only to pages and files that exist`, (t) => {
+    const linksIn = (part) => new Set([...part.matchAll(/ (?:href|src)="(\/(?!\/)[^"#?]*)/g)].map(([, link]) => link));
+    const exists = (link) =>
+      !link.endsWith('.html') &&
+      (link === '/' ||
+        pages.some((page) => page.route === link) ||
+        appRoutes.some((pattern) => pattern.test(link.slice(1))) ||
+        [root, served].some((folder) => fs.existsSync(path.join(folder, link))));
+    const written = html.match(article)?.[0] ?? '';
+    for (const link of linksIn(html.replace(article, ''))) assert.ok(exists(link), `${route} links to ${link}`);
+    for (const link of linksIn(written)) {
+      if (!exists(link) && !link.startsWith('/blog-media/')) t.diagnostic(`the post links to ${link}, which is not there`);
+    }
+  });
+
+  test(`${route} uses no id twice`, () => {
+    const ids = [...html.matchAll(/<[^>]* id="(.*?)"/g)].map(([, id]) => id);
+    assert.deepEqual(ids.filter((id, index) => ids.indexOf(id) !== index), []);
+  });
+
+  test(`${route} describes its pictures and skips no heading level`, () => {
+    for (const [picture] of html.matchAll(/<img(?:[^>"]|"[^"]*")*>/g)) {
+      assert.match(picture, / alt[= >]/, picture);
+      if (picturesWithoutSize.some((src) => picture.includes(` src="${src.replaceAll('&', '&amp;')}"`))) continue;
+      for (const size of [/ width="?\d/, / height="?\d/]) assert.match(picture, size, 'the page would jump as this loads');
+    }
+    const levels = [...html.matchAll(/<h([1-6])[ >]/g)].map(([, level]) => Number(level));
+    levels.forEach((level, index) => assert.ok(!index || level <= levels[index - 1] + 1, `h${level} after h${levels[index - 1]}`));
+  });
+}
+
+test('no two pages share a title or a description, posts aside', () => {
+  for (const pattern of [/<title>(.*?)<\/title>/g, /<meta name="description" content="(.*?)"/g]) {
+    const all = pages.filter(({ route }) => !isPost(route)).map(({ html }) => one(html, pattern));
+    assert.equal(new Set(all).size, all.length);
+  }
+});
+
+/** Everything a post says, piece by piece. */
+function wordsWritten(markdown) {
+  const pieces = [];
+  marked.walkTokens(marked.lexer(markdown), (token) => {
+    if (token.type === 'image') token.tokens = [];
+    if (['text', 'codespan', 'code', 'html'].includes(token.type) && !token.tokens) pieces.push(token.text);
+  });
+  return pieces.map(wordsOf);
+}
+
+/** Letters and digits only, since the page writes the rest in its own way. */
+const wordsOf = (words) =>
+  ` ${words.replaceAll('&amp;', '&').replace(/https?:\/\/(www\.)?|&#?\w+;/g, ' ').match(/[\p{L}\p{N}\p{M}]+/gu)?.join(' ') ?? ''} `;
+
+test('each post is in its page, readable without JavaScript', () => {
+  for (const post of posts) {
+    const page = wordsOf(text(pages.find(({ route }) => route === `/blog/${post.slug}`).html));
+    for (const words of wordsWritten(post.markdown)) {
+      assert.ok(words.trim() === '' || page.includes(words), `"${words}" is missing from ${post.slug}`);
+    }
+  }
+});
+
+test('the sitemap lists the home page and every HTML page, without .html', () => {
+  const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+  const listed = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
+  assert.deepEqual(listed.sort(), [`${site.url}/`, ...pages.map(({ route }) => site.url + route)].sort());
+});

@@ -127,4 +127,7 @@ class _NoopLaunchService implements AppLaunchService {
 
   @override
   Future<void> openExternalUrl(String url) async {}
+
+  @override
+  Future<void> openPage(String route) async {}
 }

@@ -11,9 +11,9 @@
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <title>Aabhash Rai | Mobile App Developer for iOS &amp; Android</title>
+    <title>Aabhash Rai | Senior Mobile Engineer, Flutter &amp; Android</title>
     <meta name="description"
-        content="Aabhash Rai is a Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities, healthcare, government and NGOs. Available for freelance projects and full-time roles.">
+        content="Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.">
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -23,7 +23,7 @@
                 "@id": "https://aabhashrai.com/#website",
                 "url": "https://aabhashrai.com/",
                 "name": "Aabhash Rai",
-                "description": "Portfolio of Aabhash Rai, a Sydney-based mobile app developer for iOS and Android.",
+                "description": "The site of Aabhash Rai, an independent mobile engineer specialising in Flutter and native Android.",
                 "inLanguage": "en",
                 "publisher": { "@id": "https://aabhashrai.com/#person" }
             },
@@ -31,7 +31,7 @@
                 "@type": "ProfilePage",
                 "@id": "https://aabhashrai.com/#profile",
                 "url": "https://aabhashrai.com/",
-                "name": "Aabhash Rai | Mobile App Developer for iOS & Android",
+                "name": "Aabhash Rai | Senior Mobile Engineer, Flutter & Android",
                 "isPartOf": { "@id": "https://aabhashrai.com/#website" },
                 "mainEntity": { "@id": "https://aabhashrai.com/#person" }
             },
@@ -40,8 +40,8 @@
                 "@id": "https://aabhashrai.com/#person",
                 "name": "Aabhash Rai",
                 "url": "https://aabhashrai.com/",
-                "jobTitle": "Mobile App Developer",
-                "description": "Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities, healthcare, government and NGOs. Available for freelance projects and full-time roles.",
+                "jobTitle": "Senior Mobile Engineer",
+                "description": "Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.",
                 "email": "mailto:raiaabhash3@gmail.com",
                 "address": {
                     "@type": "PostalAddress",
@@ -69,9 +69,9 @@
     <!-- Link previews (LinkedIn, Slack, WhatsApp, X, Upwork) -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://aabhashrai.com/">
-    <meta property="og:title" content="Aabhash Rai | Mobile App Developer for iOS &amp; Android">
+    <meta property="og:title" content="Aabhash Rai | Senior Mobile Engineer, Flutter &amp; Android">
     <meta property="og:description"
-        content="6+ years building iOS and Android apps for charities, healthcare, government and NGOs. Available for freelance projects and full-time roles.">
+        content="Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.">
     <meta property="og:image" content="https://aabhashrai.com/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -174,14 +174,13 @@
 <body>
     <div id="loader">
         <h1>Aabhash Rai</h1>
-        <p>Mobile app developer · iOS &amp; Android</p>
+        <p>Senior mobile engineer · Flutter &amp; Android</p>
     </div>
     <!-- The app needs JavaScript; this is the page for readers and agents without it. -->
     <noscript>
         <main id="static-profile">
             <h1>Aabhash Rai</h1>
-            <p>Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities,
-                healthcare, government and NGOs. Open to freelance projects and full-time roles.</p>
+            <p>Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.</p>
             <nav aria-label="Site">
                 <ul>
                     <li><a href="/about">About</a></li>
@@ -204,6 +203,11 @@
             var loader = document.getElementById('loader');
             if (loader) loader.remove();
         });
+    </script>
+    <script>
+        // The app holds Firestore but no page of it reads any, so its 188 KB stay
+        // away. Take this out once something does.
+        window.flutterfire_ignore_scripts = ['firestore'];
     </script>
     <!-- Inlined at build time, saving a round trip before main.dart.js can start. -->
     <script>{{flutter_bootstrap_js}}</script>

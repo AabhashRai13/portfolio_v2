@@ -7,7 +7,7 @@ class PortfolioApp extends StatelessWidget {
   const PortfolioApp({super.key});
 
   static const String title =
-      'Aabhash Rai | Mobile App Developer for iOS & Android';
+      'Aabhash Rai | Senior Mobile Engineer, Flutter & Android';
 
   @override
   Widget build(BuildContext context) {

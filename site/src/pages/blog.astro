@@ -1,0 +1,241 @@
+---
+import '../styles/blog.css';
+import Cover from '../components/Cover.astro';
+import Page from '../layouts/Page.astro';
+import { dateOf, posts, readTimeOf, routeOf } from '../lib/posts';
+import { addressOf, site } from '../lib/site';
+
+const title = `Writing on Flutter, Android and software | ${site.name}`;
+const description = `Articles by ${site.name}, a senior mobile engineer, on Flutter architecture, mobile development and the craft of building software.`;
+const data = [
+  {
+    '@type': 'Blog',
+    '@id': `${addressOf('/blog')}#blog`,
+    url: addressOf('/blog'),
+    name: `Writing by ${site.name}`,
+    description,
+    inLanguage: 'en',
+    author: { '@type': 'Person', '@id': `${site.url}/#person`, name: site.name, url: addressOf('/') },
+    blogPost: posts.map((post) => ({ '@type': 'BlogPosting', headline: post.title, url: addressOf(routeOf(post)), datePublished: post.publishedAt })),
+  },
+];
+---
+
+<Page route="/blog" title={title} description={description} data={data}>
+  <div class="list">
+    <header>
+      <h1>This is where I write</h1>
+      <p>
+        A place for everything I want to say about software, tech, and the craft of building things properly, with a
+        pinch of humor, a little side-eye for bad code, and maybe, for reasons still unknown, the occasional poem.
+      </p>
+    </header>
+    <div class="bar">
+      <h2>Latest stories</h2>
+      <select aria-label="Order" hidden>
+        <option value="recent">Recent First</option>
+        <option value="oldest">Oldest First</option>
+      </select>
+    </div>
+    <ol class="stories">
+      {
+        posts.map((post, index) => (
+          <li>
+            <article class="card">
+              <Cover post={post} eager={index === 0} />
+              <div class="words">
+                <ul class="chips">
+                  {post.tags.slice(0, 3).map((tag) => (
+                    <li>{tag}</li>
+                  ))}
+                </ul>
+                <h3>
+                  <a href={routeOf(post)}>{post.title}</a>
+                </h3>
+                <p>{post.summary}</p>
+                <div class="meta">
+                  <time datetime={post.publishedAt}>{dateOf(post.publishedAt)}</time>
+                  <span>{readTimeOf(post)}</span>
+                  <span class="read" aria-hidden="true">
+                    Read article
+                  </span>
+                </div>
+              </div>
+            </article>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</Page>
+
+<script>
+  const order = document.querySelector('select')!;
+  const stories = document.querySelector('.stories')!;
+  order.hidden = false;
+  order.addEventListener('change', () => stories.append(...[...stories.children].reverse()));
+</script>
+
+<style>
+  .list {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 24px 64px;
+  }
+
+  header {
+    text-align: center;
+  }
+
+  h1 {
+    margin: 0 0 18px;
+    font-size: clamp(34px, 6vw, 42px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -1.2px;
+  }
+
+  header p {
+    max-width: 760px;
+    margin: 0 auto 48px;
+    color: var(--blog-text-secondary);
+    font-weight: 500;
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 60px;
+    padding-top: 18px;
+    border-top: 1px solid var(--blog-divider-soft);
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--blog-text-secondary);
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  select {
+    padding: 8px 14px;
+    border: 1px solid var(--blog-border-soft);
+    border-radius: 999px;
+    background: var(--blog-surface-elevated);
+    color: var(--blog-text-secondary);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .stories {
+    display: grid;
+    gap: 24px;
+    margin: 34px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  article {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 12px;
+    border-radius: 30px;
+  }
+
+  article :global(.cover) {
+    aspect-ratio: 16 / 9;
+  }
+
+  .words {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 10px 12px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.14;
+    letter-spacing: -0.6px;
+  }
+
+  h3 a {
+    text-decoration: none;
+  }
+
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 30px;
+  }
+
+  h3 a:focus-visible {
+    outline: none;
+  }
+
+  h3 a:focus-visible::after {
+    outline: 3px solid var(--home-link-active);
+    outline-offset: 3px;
+  }
+
+  .words p {
+    margin: 0;
+    color: var(--blog-text-secondary);
+  }
+
+  .meta {
+    margin-top: auto;
+    padding-top: 8px;
+  }
+
+  .read {
+    margin-left: auto;
+    color: var(--home-link-active);
+  }
+
+  article:hover h3 {
+    color: var(--home-link-active);
+  }
+
+  @media (width >= 880px) {
+    .stories {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .stories li:first-child {
+      grid-column: 1 / -1;
+    }
+
+    .stories li:first-child article {
+      display: grid;
+      grid-template-columns: 11fr 15fr;
+      gap: 24px;
+      min-height: 370px;
+      padding: 16px;
+      border-radius: 34px;
+    }
+
+    .stories li:first-child article :global(.cover) {
+      aspect-ratio: auto;
+      height: 100%;
+    }
+
+    .stories li:first-child .words {
+      padding: 22px;
+    }
+
+    .stories li:first-child h3 {
+      font-size: 28px;
+      line-height: 1.08;
+    }
+  }
+</style>

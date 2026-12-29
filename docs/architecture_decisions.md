@@ -43,11 +43,28 @@ cheap.
 Sign-ups go through a Cloud Function, so the Buttondown key never ships in the web
 bundle. The function only accepts calls that pass App Check.
 
-## Blog posts are split into sections before rendering
+## The blog is HTML, written before anyone asks for it
 
-The table of contents scrolls to a `GlobalKey` on each section. Those keys once sat
-inside the Markdown package's own widgets, which it rebuilds when the theme changes,
-so the links stopped working. Keys now sit only on widgets this project owns.
+Flutter draws a page as a picture, so search engines and AI assistants found no text in
+it. Articles are now HTML files that Astro writes from the posts in Firestore, in `site/`.
+Likes, comments, views and sign-ups load afterwards, against the same data as before.
+
+The build reads the posts once, checks that none is missing or malformed, and compares
+them with what is live. A post that is gone stops the deploy until it is named in
+`removed_posts`, because the deploy would delete its page. A renamed post redirects from
+its old address. A daily check deploys when the posts have changed.
+
+Only a post that is missing or malformed may stop a deploy. How one is written may not, so
+the page checks are strict about what the code makes and only note what a writer should
+look at, such as a dead link. `npm run test:odd-posts` keeps it that way.
+
+The snapshot also looks at every picture. Ours are made smaller by the build, and their
+address holds a hash of their contents, so one replaced under the same name reaches readers
+who have the old one. Another site's picture stays where it is. One that cannot be read is
+shown without a size, with a warning in the run.
+
+What the app and the HTML pages share, such as colours and contact details, is in
+`shared/`. A test fails when the app differs from it.
 
 ## Path URLs on Hostinger
 

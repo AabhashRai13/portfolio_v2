@@ -23,30 +23,24 @@ void main() {
   });
 
   test('an address the app does not have is left to answer 404', () {
-    for (final path in ['/nope', '/work/nope', '/blog/a-post/nope', '/llms']) {
+    for (final path in [
+      '/nope',
+      '/work/nope',
+      '/blog',
+      '/blog/a-post',
+      '/llms',
+    ]) {
       expect(_loadsTheApp(path), isFalse, reason: path);
     }
   });
 
-  test('the sitemap lists only pages the app has', () {
-    final pages = [
-      for (final path in _pagePaths()) 'https://aabhashrai.com$path',
-    ];
-    expect(_sitemapAddresses(), isNotEmpty);
-    expect(_sitemapAddresses(), everyElement(isIn(pages)));
-  });
-
-  // Every address answers with this one HTML file, so a canonical address in it
-  // would tell search engines that each blog post is the home page.
+  // Every page the app draws answers with this one HTML file, so a canonical
+  // address in it would tell search engines that Work is the home page.
   test('the page every address shares names no canonical address', () {
     expect(
       File('web/index.html').readAsStringSync(),
       isNot(contains('rel="canonical"')),
     );
-  });
-
-  test('the sitemap lists only the home page while pages share its HTML', () {
-    expect(_sitemapAddresses(), ['https://aabhashrai.com/']);
   });
 }
 
@@ -57,11 +51,6 @@ final RegExp _parameter = RegExp(':[A-Za-z]+');
 List<String> _appPaths() => [
   for (final route in _appRoutes())
     route.path.replaceAll(_parameter, 'any-post'),
-];
-
-List<String> _pagePaths() => [
-  for (final route in _appRoutes())
-    if (!route.redirects && !route.path.contains(_parameter)) route.path,
 ];
 
 List<_AppRoute> _appRoutes() {
@@ -84,10 +73,6 @@ Iterable<_AppRoute> _routesIn(
     yield* _routesIn(route.routes, path);
   }
 }
-
-Iterable<String> _sitemapAddresses() => RegExp(
-  '<loc>(.*?)</loc>',
-).allMatches(File('web/sitemap.xml').readAsStringSync()).map((m) => m[1]!);
 
 final List<RegExp> _appRoutesRules =
     RegExp(

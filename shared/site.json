@@ -1,0 +1,25 @@
+{
+  "url": "https://aabhashrai.com",
+  "name": "Aabhash Rai",
+  "jobTitle": "Senior Mobile Engineer",
+  "title": "Aabhash Rai | Senior Mobile Engineer, Flutter & Android",
+  "description": "Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.",
+  "country": "Australia",
+  "email": "raiaabhash3@gmail.com",
+  "resume": "/resume.pdf",
+  "profiles": {
+    "github": "https://github.com/AabhashRai13/",
+    "linkedin": "https://linkedin.com/in/aabhashrai/",
+    "instagram": "https://www.instagram.com/_aabhash13/"
+  },
+  "socialImage": "/og-image.png",
+  "analyticsId": "G-GVMHJZFZY2",
+  "firebase": {
+    "apiKey": "AIzaSyB9obDI9A_E1RAlJcghcdl-nqf5H0mOo1k",
+    "appId": "1:505742284930:web:e23e276eab9ee36200fc9b",
+    "messagingSenderId": "505742284930",
+    "projectId": "aabhash-portfolio-blog",
+    "authDomain": "aabhash-portfolio-blog.firebaseapp.com",
+    "storageBucket": "aabhash-portfolio-blog.firebasestorage.app"
+  }
+}

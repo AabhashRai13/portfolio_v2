@@ -1,6 +1,6 @@
 # Aabhash Rai
 
-Mobile app developer for iOS and Android, based in Sydney, Australia.
+Senior mobile engineer, specialising in Flutter and native Android. Based in Sydney, Australia.
 
 For six years I've taken mobile apps from first idea to the App Store and Google Play. I own the whole build, from first screen to launch and every update after, so you can stay focused on the business.
 

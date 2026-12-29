@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'html_site.dart';
 import 'release_manifest.dart';
 
 typedef LiveReport = ({List<String> problems, List<String> notes});
@@ -102,6 +103,7 @@ class LiveCheck {
   String _addressOf(String path) => switch (path) {
     'index.html' => '/',
     '404.html' => _missingAddress,
+    _ when path.startsWith(HtmlSite.pagesFolder) => HtmlSite.addressOf(path),
     _ when path.endsWith('.html') && !path.startsWith('app/') =>
       '/${path.substring(0, path.length - '.html'.length)}',
     _ => '/$path',

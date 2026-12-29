@@ -21,12 +21,13 @@ A Flutter Web app with a landing hub, work and about pages, a contact form, a
 Markdown-driven blog, a newsletter signup, and Bunk: a third-person stealth game, not linked from
 the site yet, in which you sneak out of school past three rivals and two teachers.
 None of it downloads until you open its page. Backend is Firebase
-(Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR
-merged to `main`.
+(Firestore + Analytics + App Check). The blog is plain HTML, written by Astro in `site/`
+from the same Firestore posts. Deploys automatically to Hostinger on every PR merged to
+`main`.
 
 ## Stack
 
-Flutter · Dart · `go_router` · `get_it` · `dartz` · Firebase · `flame` · `flutter_markdown_plus`
+Flutter · Dart · `go_router` · `get_it` · `dartz` · Firebase · `flame` · Astro
 
 ## Architecture in a nutshell
 
@@ -46,8 +47,6 @@ lib/
 └── features/
     ├── landing/
     ├── about/
-    ├── blog_list/
-    ├── blog_detail/
     ├── projects/
     ├── contact/
     ├── newsletter/
@@ -91,21 +90,32 @@ dart run tool/generate_player_sheets.dart
 
 ## Contributing — blog contributions are *very* welcome 🎉
 
-If you've ever wanted to contribute to an open-source Flutter project, **the blog is
-the perfect place to start.** I'd genuinely love your help here — whether it's a
-typo fix, a new post, better Markdown rendering, nicer typography, dark-mode polish,
-accessibility, code-block themes… all of it.
+If you've ever wanted to contribute to an open-source project, **the blog is the perfect
+place to start.** I'd genuinely love your help here — whether it's a typo fix, better
+Markdown rendering, nicer typography, dark-mode polish, accessibility, code-block
+themes… all of it.
 
 The blog code lives under:
 
-- `lib/features/blog_list/` — the blog index
-- `lib/features/blog_detail/` — the post view + Markdown rendering
+- `site/src/pages/blog.astro` — the blog index
+- `site/src/pages/blog/[slug].astro` — the post, with `site/src/lib/markdown.ts`
+
+```bash
+cd site && npm install
+npm run snapshot -- --nothing-live   # reads the published posts
+npm run dev
+```
+
+`npm test` checks the parts. After `npm run build`, `npm run test:pages` checks every page and
+`npm run test:browser` looks at them in Chrome, where nothing can reach the real Firebase.
+`npm run test:odd-posts` does all of that with posts that are written oddly, and leaves those
+in `snapshot.json`.
 
 **How to jump in:**
 
 1. Open an issue (or just a draft PR) — even half-formed ideas are great.
 2. Don't stress about matching the style perfectly. We'll iterate together in the PR.
-3. First-time Flutter contributors especially welcome — happy to walk through the
+3. First-time contributors especially welcome — happy to walk through the
    code with you.
 
 For non-blog parts of the site, please open an issue first so we can chat before you

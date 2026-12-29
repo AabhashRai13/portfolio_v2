@@ -11,6 +11,13 @@ on:
       rollback_to:
         description: 'Put this stored release back, such as 20261229T032254Z-2817c1a. Leave empty to deploy main.'
         required: false
+      removed_posts:
+        description: 'Posts to take down, as slugs with commas between. A deploy stops when a live post is gone and not named here.'
+        required: false
+      accept_post_changes:
+        description: 'Roll back even if that brings posts back or takes some down.'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,6 +33,9 @@ env:
   SITE: https://aabhashrai.com
   GH_TOKEN: ${{ github.token }}
   ROLLBACK_TO: ${{ inputs.rollback_to }}
+  REMOVED_POSTS: ${{ inputs.removed_posts }}
+  ACCEPT_POST_CHANGES: ${{ inputs.accept_post_changes }}
+  ASTRO_TELEMETRY_DISABLED: 1
 
 jobs:
   deploy:
@@ -42,6 +52,12 @@ jobs:
           flutter-version: 3.47.7
           channel: stable
           cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
 
       - name: Install lftp and Apache
         run: |
@@ -79,9 +95,10 @@ jobs:
         if: env.ROLLBACK_TO != ''
         run: |
           tool/release_store.sh fetch "$ROLLBACK_TO" build/release
-          previous=()
-          [ ! -d build/live ] || previous=(--previous build/live)
-          dart run tool/assemble_site.dart --rollback build/release "${previous[@]}"
+          replaced=()
+          [ -z "${LIVE:-}" ] || replaced+=(--live live-manifest.json)
+          [ ! -d build/live ] || replaced+=(--previous build/live)
+          dart run tool/assemble_site.dart --rollback build/release --accept-post-changes "${ACCEPT_POST_CHANGES:-false}" "${replaced[@]}"
 
       - name: Create keys.dart
         if: env.ROLLBACK_TO == ''
@@ -97,13 +114,33 @@ jobs:
         if: env.ROLLBACK_TO == ''
         run: flutter test
 
+      # Stops here, with the site untouched, if a post is missing or malformed.
+      - name: Read the posts
+        if: env.ROLLBACK_TO == ''
+        working-directory: site
+        run: |
+          npm ci
+          npm test
+          live=(--nothing-live)
+          [ -z "${LIVE:-}" ] || live=(--live ../live-manifest.json)
+          node tools/snapshot.mjs "${live[@]}" --removed "${REMOVED_POSTS:-}"
+
+      - name: Write the HTML pages
+        if: env.ROLLBACK_TO == ''
+        working-directory: site
+        env:
+          PUBLIC_APP_CHECK_SITE_KEY: ${{ secrets.FIREBASE_APP_CHECK_WEB_SITE_KEY }}
+        run: |
+          npm run build
+          npm run test:pages
+
       - name: Build the release
         if: env.ROLLBACK_TO == ''
         run: |
           flutter build web --release
           previous=()
           [ ! -d build/live ] || previous=(--previous build/live)
-          dart run tool/assemble_site.dart --build build/web --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
+          dart run tool/assemble_site.dart --build build/web --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
 
       # Before the upload, because a release that then goes wrong is live and
       # the next deploy still needs it.
