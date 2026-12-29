@@ -274,8 +274,9 @@ const data = [
   /* A low window gets smaller posters, to keep the pills and the last link in sight. */
   @media (width >= 720px) and (height < 1000px) {
     .work {
-      --rest-of-page: 432px;
+      --rest-of-page: 440px;
       --poster: clamp(200px, (100svh - var(--rest-of-page)) * 0.78, min(320px, (100vw - 96px) / 2.75));
+      padding-bottom: 16px;
     }
 
     .intro {

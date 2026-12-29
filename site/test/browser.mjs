@@ -376,11 +376,11 @@ test('a screen reader hears which project is shown', async (t) => {
 });
 
 for (const [width, height] of [[1440, 900], [1280, 720]]) {
-  test(`the way to every project is in sight on Work at ${width} × ${height}`, async (t) => {
+  test(`Work fits its window at ${width} × ${height}`, async (t) => {
     const page = await open(t, `${live}/work`, { width, height });
-    const bottom = await page.run(`document.querySelector('.all a').getBoundingClientRect().bottom`);
+    const bottom = await page.run(`document.querySelector('.work').getBoundingClientRect().bottom`);
     assert.ok(bottom <= height, `it ends at ${bottom}`);
-    const isCentred = `(({ x, width }) => Math.abs(x + width / 2 - innerWidth / 2) < 1)(document.querySelector('[data-place=middle] img').getBoundingClientRect())`;
+    const isCentred = `(({ x, width }) => Math.abs(x + width / 2 - document.documentElement.clientWidth / 2) < 1)(document.querySelector('[data-place=middle] img').getBoundingClientRect())`;
     for (let turns = 0; turns < 3; turns++) {
       await page.until(`document.getAnimations().length === 0`);
       assert.ok(await page.run(isCentred), `${await middleOf(page)} is off centre`);
