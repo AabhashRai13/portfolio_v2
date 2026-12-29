@@ -222,9 +222,23 @@ test('the carousel turns by arrow, pill, key and side poster, and opens the midd
   assert.ok(await page.until(`location.pathname === '/work/idpoor'`));
 });
 
+for (const width of [1440, 390]) {
+  test(`the video plays at the size of its picture at ${width} px, and is not a way out`, async (t) => {
+    const page = await open(t, `${live}/about`, { width, height: 900 });
+    const sizeOf = (selector) => page.run(`(({ width, height }) => [width, height].map(Math.round))(document.querySelector('${selector}').getBoundingClientRect())`);
+    const picture = await sizeOf('.video img');
+    await page.run(`document.querySelector('[data-video]').click()`);
+    assert.match(await page.until(`document.querySelector('.video iframe')?.src`), /youtube-nocookie\.com\/embed\/jRT0dsBE3Tg/);
+    assert.deepEqual(await sizeOf('.video iframe'), picture);
+    assert.ok(picture[0] > width / 3 && Math.abs(picture[0] / picture[1] - 16 / 9) < 0.02);
+    assert.ok(!(await page.run(`dataLayer.some(([, event]) => event === 'outbound_click')`)));
+  });
+}
+
 test('YouTube is asked for nothing until the video is played', async (t) => {
   const page = await open(t, `${live}/about`);
   assert.equal(requests.filter(({ url }) => url.includes('youtube')).length, 0);
-  await page.run(`document.querySelector('.video').click()`);
-  assert.match(await page.until(`document.querySelector('.video iframe')?.src`), /youtube-nocookie\.com\/embed\/jRT0dsBE3Tg/);
+  await page.run(`document.querySelector('[data-video]').click()`);
+  await page.until(`document.querySelector('.video iframe')`);
+  assert.ok(requests.some(({ url }) => url.includes('youtube')));
 });
