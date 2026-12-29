@@ -1,19 +1,33 @@
+ErrorDocument 404 /404.html
+
+AddType "text/markdown; charset=utf-8" .md
+AddDefaultCharset UTF-8
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  RewriteRule ^index\.html$ - [L]
+  RewriteCond %{HTTP_ACCEPT} text/markdown
+  RewriteRule ^$ /index.md [L]
 
-  RewriteCond %{REQUEST_FILENAME} !-f
-  RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule . /index.html [L]
+  # Only the app's own routes load index.html, so every other missing address
+  # answers 404. A route added to the app must be added here too.
+  RewriteRule ^(work(/all)?|game(/bunk)?|about|contact|blog(/[^/]+)?|newsletter|content)/?$ /index.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
-  # Pages and manifests: always check for a new deploy, but reuse the
-  # cached copy when unchanged (304) instead of downloading it again.
-  <FilesMatch "\.(html|json)$">
+  # Pages, manifests and the files written for crawlers: always check for a
+  # new deploy, but reuse the cached copy when unchanged (304) instead of
+  # downloading it again.
+  <FilesMatch "\.(html|json|md|txt|xml)$">
     Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # The home page answers in HTML or Markdown depending on what was asked for.
+  <FilesMatch "^index\.(html|md)$">
+    Header append Vary Accept
+  </FilesMatch>
+  <FilesMatch "^index\.html$">
+    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
   </FilesMatch>
   # index.html requests main.dart.js?v=<hash>, so each build has its own URL.
   <FilesMatch "^main\.dart\.js$">

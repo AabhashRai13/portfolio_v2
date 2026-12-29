@@ -1,8 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:my_portfolio/app/router/app_router.dart';
+import 'package:my_portfolio/app/router/app_routes.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('the deploy ships web/.htaccess and keeps no rules of its own', () {
     final deploy = File('.github/workflows/main.yml').readAsStringSync();
     expect(deploy, contains('cp web/.htaccess build/web/.htaccess'));
@@ -31,7 +36,85 @@ void main() {
       expect(_cacheControlFor(name), isNull, reason: name);
     }
   });
+
+  test('every page of the app, opened or refreshed at its own address, '
+      'loads the app', () {
+    for (final path in _appPaths()) {
+      expect(_loadsTheApp(path), isTrue, reason: path);
+    }
+  });
+
+  test('an address the app does not have is left to answer 404', () {
+    for (final path in ['/nope', '/work/nope', '/blog/a-post/nope', '/llms']) {
+      expect(_loadsTheApp(path), isFalse, reason: path);
+    }
+  });
+
+  test('the sitemap lists only pages the app has', () {
+    final pages = [
+      for (final path in _pagePaths()) 'https://aabhashrai.com$path',
+    ];
+    expect(_sitemapAddresses(), isNotEmpty);
+    expect(_sitemapAddresses(), everyElement(isIn(pages)));
+  });
+
+  test('the sitemap lists only the address every page names as canonical', () {
+    final canonical = RegExp(
+      '<link rel="canonical" href="(.+?)">',
+    ).firstMatch(File('web/index.html').readAsStringSync())![1];
+    expect(_sitemapAddresses(), everyElement(canonical));
+  });
 }
+
+typedef _AppRoute = ({String path, bool redirects});
+
+final RegExp _parameter = RegExp(':[A-Za-z]+');
+
+List<String> _appPaths() => [
+  for (final route in _appRoutes())
+    route.path.replaceAll(_parameter, 'any-post'),
+];
+
+List<String> _pagePaths() => [
+  for (final route in _appRoutes())
+    if (!route.redirects && !route.path.contains(_parameter)) route.path,
+];
+
+List<_AppRoute> _appRoutes() {
+  final router = AppRouter.createRouter();
+  addTearDown(router.dispose);
+  return [..._routesIn(router.configuration.routes)];
+}
+
+// A shell route has no path of its own, so its routes sit under its parent's.
+Iterable<_AppRoute> _routesIn(
+  List<RouteBase> routes, [
+  String parent = '',
+]) sync* {
+  for (final route in routes) {
+    var path = parent;
+    if (route is GoRoute) {
+      path = route.path.startsWith('/') ? route.path : '$parent/${route.path}';
+      yield (path: path, redirects: route.redirect != null);
+    }
+    yield* _routesIn(route.routes, path);
+  }
+}
+
+Iterable<String> _sitemapAddresses() => RegExp(
+  '<loc>(.*?)</loc>',
+).allMatches(File('web/sitemap.xml').readAsStringSync()).map((m) => m[1]!);
+
+final RegExp _appRoutesRule = RegExp(
+  RegExp(
+    r'RewriteRule (\S+) /index\.html \[L\]',
+  ).firstMatch(File('web/.htaccess').readAsStringSync())![1]!,
+);
+
+// As the server does: a rewrite rule sees the address without its leading
+// slash, and the home page is index.html with no rewrite at all.
+bool _loadsTheApp(String path) =>
+    path == AppRoutes.home || _appRoutesRule.hasMatch(path.substring(1));
 
 final List<String> _gameFiles = [
   ..._namesIn('assets/images/neon_protocol'),

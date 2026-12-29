@@ -1,0 +1,27 @@
+# Aabhash Rai
+
+> Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities, healthcare, government and NGOs. Open to freelance projects and full-time roles.
+
+The site is a Flutter web app, so its pages render with JavaScript. The Markdown profile below carries the same content as plain text.
+
+## Profile
+
+- [Full profile in Markdown](https://aabhashrai.com/index.md): About, how I work, projects, skills and contact details
+- [Resume (PDF)](https://aabhashrai.com/resume.pdf): Work history and education
+
+## Pages
+
+- [Home](https://aabhashrai.com/): Overview and entry point to every section
+- [Work](https://aabhashrai.com/work): Apps built end to end, with the problem, what was built and the result
+- [All projects](https://aabhashrai.com/work/all): Every shipped app, including team projects
+- [About](https://aabhashrai.com/about): Who I work well with, how I work and my skills
+- [Blog](https://aabhashrai.com/blog): Articles on mobile development
+- [Newsletter](https://aabhashrai.com/newsletter): Subscribe to new articles
+- [Bunk](https://aabhashrai.com/game/bunk): A small browser game built in Flutter
+
+## Contact
+
+- [Contact page](https://aabhashrai.com/contact): Send a message about a project or role
+- [Email](mailto:raiaabhash3@gmail.com): raiaabhash3@gmail.com
+- [LinkedIn](https://linkedin.com/in/aabhashrai/): Professional profile
+- [GitHub](https://github.com/AabhashRai13/): Source code and open work
