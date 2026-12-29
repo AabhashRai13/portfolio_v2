@@ -8,7 +8,7 @@ import { breadcrumbs } from '../../lib/people';
 import { addressOf, site } from '../../lib/site';
 
 const title = 'All projects: apps designed, built and shipped';
-const description = `Every app ${site.name} has helped design, build and ship, for charities, healthcare, government and NGOs, on the App Store and Google Play.`;
+const description = `Every app ${site.name} has helped design, build and ship, including apps for charities, healthcare, government and NGOs.`;
 const groups = [
   { heading: 'Built end to end', apps: ownApps },
   { heading: 'Built with a team', apps: teamApps },
@@ -41,7 +41,7 @@ const data = [
           {apps.map(({ name, about, icon, address }) => (
             <li>
               <a href={address}>
-                <Image src={icon} alt="" width={56} height={56} />
+                <Image src={icon} alt="" width={56} height={56} densities={[1, 2, 3]} />
                 <strong>{name}</strong>
                 <span>{about}</span>
               </a>

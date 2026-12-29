@@ -22,9 +22,8 @@ a form never keeps old text between visits.
 
 ## Errors are values above the data layer
 
-Firestore and newsletter calls return `Either<Failure, T>`. Exceptions are mapped to
-typed failures in the data layer, and one function turns a failure into the message
-a reader sees.
+Firestore calls in the app go through `FirestoreRequestHandler`, which returns
+`Either<Failure, T>`: exceptions become typed failures in the data layer.
 
 ## Pages are HTML, and Flutter is for what moves
 

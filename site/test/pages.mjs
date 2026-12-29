@@ -65,6 +65,11 @@ for (const { route, html } of pages) {
     assert.ok(dataOf(html).length);
   });
 
+  test(`${route} has a trail of at least two steps, or none`, () => {
+    const trail = dataOf(html).find((thing) => thing['@type'] === 'BreadcrumbList');
+    assert.ok(!trail || trail.itemListElement.length > 1);
+  });
+
   test(`${route} links only to pages and files that exist`, (t) => {
     const linksIn = (part) => new Set([...part.matchAll(/ (?:href|src)="(\/(?!\/)[^"#?]*)/g)].map(([, link]) => link));
     const exists = (link) =>
@@ -106,6 +111,13 @@ test('a service recommends the posts it names, and leaves out one that is not pu
     assert.deepEqual(linked.sort(), published.sort());
     assert.equal(html.includes('Further reading'), published.length > 0);
   }
+});
+
+test('the icons of all projects are sharp on a phone', () => {
+  const { html } = pages.find(({ route }) => route === '/work/all');
+  const icons = [...html.matchAll(/<img [^>]*width="56"[^>]*>/g)].map(([icon]) => icon);
+  assert.ok(icons.length > 0);
+  for (const icon of icons) assert.match(icon, / srcset="[^"]* 2x, [^"]* 3x"/);
 });
 
 test('a case study is about an app, and the app is what the stores list', () => {
