@@ -159,8 +159,10 @@ class GameWorld {
   static const double _secondsOfAnUndoing = 5;
   static const double _secondsOfATriumph = 2.4;
 
-  /// How near its keeper has to come to see that something is gone.
+  /// How near its keeper has to come to see that something is gone, and how
+  /// long the player has to get away with it first.
   static const double _missesFrom = 3.5;
+  static const double _secondsBeforeItIsMissed = 5;
 
   /// How near somebody has to be for the player's skin to crawl.
   static const double _tooNearForComfort = 5;
@@ -231,7 +233,7 @@ class GameWorld {
   double _triumphedAt = double.negativeInfinity;
 
   /// What has been taken that its keeper has yet to miss, and where from.
-  final Map<HunterProfile, Vector2> _notYetMissed = {};
+  final Map<HunterProfile, ({Vector2 place, double since})> _notYetMissed = {};
 
   /// How often somebody went to look at a noise that he made to draw them.
   int decoys = 0;
@@ -1059,13 +1061,14 @@ class GameWorld {
     }
   }
 
-  void _haveKeepersMissThings() => _notYetMissed.removeWhere((keeper, place) {
+  void _haveKeepersMissThings() => _notYetMissed.removeWhere((keeper, taken) {
     final hunter = _hunterCalled(keeper);
     final sees =
         hunter != null &&
         hunter.isAtLeisure &&
-        hunter.position.distanceTo(place) < _missesFrom &&
-        hasLineOfSight(grid, hunter.position, place);
+        elapsed - taken.since >= _secondsBeforeItIsMissed &&
+        hunter.position.distanceTo(taken.place) < _missesFrom &&
+        _brain.isFacing(hunter, taken.place);
     if (sees) _brain.missSomething(hunter);
     return sees;
   });
@@ -1165,7 +1168,7 @@ class GameWorld {
     item.collected = true;
     _emit(GameEventType.itemTaken, item.position);
     if (level.keepers[item.type] case final keeper?) {
-      _notYetMissed[keeper] = item.position.clone();
+      _notYetMissed[keeper] = (place: item.position.clone(), since: elapsed);
     }
     if (awareness == Awareness.unnoticed) {
       final nose = Feats.noseOver(item.position, hunters, grid);

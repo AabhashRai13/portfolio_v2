@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
@@ -144,6 +145,53 @@ void main() {
         contains(GameEventType.missedSomething),
       );
       expect(stroud.isWary, isTrue);
+    });
+
+    test('sees nothing of it behind his back, nor in the moment that it '
+        'goes', () {
+      final world = withAKeeper();
+      final stroud = world.hunters.single
+        ..position = Vector2(4.5, 1.5)
+        ..restSeconds = 1000;
+      void keepFacing(double angle, {required double seconds}) {
+        for (var i = 0; i < seconds / _step; i++) {
+          stroud
+            ..facing = angle
+            ..enter(HunterState.waiting);
+          world.step(_step, PlayerIntent());
+        }
+      }
+
+      stroud.facing = 0;
+      walkTo(world, x: 2.2);
+      expect(world.freshTriumph?.feat, Feat.underHisNose);
+      world.player.hideIn(1, 0, outwards: Vector2(0, 1));
+      keepFacing(math.pi, seconds: 1);
+      expect(stroud.isWary, isFalse);
+      keepFacing(0, seconds: 8);
+      expect(stroud.isWary, isFalse);
+      keepFacing(math.pi, seconds: 0.1);
+      expect(stroud.isWary, isTrue);
+    });
+
+    test('is quicker to notice the player from then on', () {
+      double suspicionOf({required bool isWary}) {
+        final world = withAKeeper();
+        final stroud = world.hunters.single
+          ..isWary = isWary
+          ..facing = math.pi
+          ..restSeconds = 1000;
+        for (var i = 0; i < 30; i++) {
+          stroud.facing = math.pi;
+          world.step(_step, PlayerIntent());
+        }
+        return stroud.suspicion;
+      }
+
+      expect(
+        suspicionOf(isWary: true),
+        greaterThan(suspicionOf(isWary: false) * 1.1),
+      );
     });
   });
 
