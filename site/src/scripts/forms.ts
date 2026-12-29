@@ -23,7 +23,7 @@ export function offerForm(
   send: (values: FormData) => Promise<string>,
 ): void {
   const button = form.querySelector<HTMLButtonElement>('button')!;
-  const feedback = form.querySelector('.feedback')!;
+  const feedback = form.querySelector<HTMLElement>('.feedback')!;
   const label = button.textContent;
   form.hidden = false;
   form.addEventListener('input', ({ target }) => (target as Field).setCustomValidity(''));
@@ -34,6 +34,7 @@ export function offerForm(
       feedback.textContent = copyNotice;
       return;
     }
+    const wasOnButton = document.activeElement === button;
     button.disabled = true;
     button.textContent = busyLabel;
     feedback.textContent = '';
@@ -46,6 +47,8 @@ export function offerForm(
       button.disabled = false;
       button.textContent = label;
     }
+    // A disabled button loses the focus, and the next Tab would start at the top.
+    if (wasOnButton && document.activeElement === document.body) feedback.focus();
   });
 }
 

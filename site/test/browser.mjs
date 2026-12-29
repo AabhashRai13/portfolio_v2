@@ -181,11 +181,13 @@ test('spaces do not count towards a comment', async (t) => {
 });
 
 const note = { name: 'Ada', email: 'ada@example.com', message: 'An app for my shop' };
+const choose = (page, topic) => page.run(`document.querySelector('.topic input[value="${topic}"]').click()`);
 
 test('a contact message is sent with its topic, and the visitor told when to expect a reply', async (t) => {
   services['api.emailjs.com'] = () => ({ status: 200, type: 'text/plain', body: 'OK' });
   const page = await open(t, `${live}/contact`);
-  await fill(page, '.contact form', { ...note, topic: 'New app' });
+  await choose(page, 'New app');
+  await fill(page, '.contact form', note);
   assert.equal(await said(page, '.contact form'), "Got it. I'll reply to ada@example.com within one business day.");
   const [sent] = sentTo('api.emailjs.com').map(({ postData }) => JSON.parse(postData));
   assert.deepEqual(sent.template_params, { ...note, message: 'Topic: New app\n\nAn app for my shop' });
@@ -199,6 +201,66 @@ test('a contact message that does not go through leaves an address to write to, 
   assert.match(await said(page, '.contact form'), /write to .+@.+ instead/);
   assert.equal(await page.run(`document.querySelector('.contact form').elements.message.value`), note.message);
 });
+
+test('an address that nobody can reply to is not accepted', async (t) => {
+  services['api.emailjs.com'] = () => ({ status: 200, type: 'text/plain', body: 'OK' });
+  const page = await open(t, `${live}/contact`);
+  for (const email of ['ada@gmail', 'ada@gmail.c', 'ada@']) {
+    await fill(page, '.contact form', { ...note, email });
+    assert.equal(await page.run(`document.querySelector('.contact form :invalid')?.name`), 'email', email);
+  }
+  assert.match(await page.run(`document.querySelector('.contact [name=email]').title`), /dot after the @/);
+  assert.equal(sentTo('api.emailjs.com').length, 0);
+  await fill(page, '.contact form', { ...note, email: "ada.o'neil+app@mail.example.co.uk" });
+  assert.match(await said(page, '.contact form'), /^Got it/);
+});
+
+test('a name can be one character long, but not a space', async (t) => {
+  services['api.emailjs.com'] = () => ({ status: 200, type: 'text/plain', body: 'OK' });
+  const page = await open(t, `${live}/contact`);
+  await fill(page, '.contact form', { ...note, name: ' ' });
+  assert.equal(await page.run(`document.querySelector('.contact form :invalid')?.name`), 'name');
+  assert.equal(sentTo('api.emailjs.com').length, 0);
+  await fill(page, '.contact form', { ...note, name: '李' });
+  assert.match(await said(page, '.contact form'), /^Got it/);
+});
+
+test('one topic can be chosen at a time, and taken back', async (t) => {
+  const page = await open(t, `${live}/contact`);
+  const { press } = handsOn(page);
+  const chosen = () => page.run(`[...document.querySelectorAll('.topic :checked')].map(({ value }) => value).join()`);
+  await choose(page, 'Hiring');
+  assert.equal(await chosen(), 'Hiring');
+  await choose(page, 'New app');
+  assert.equal(await chosen(), 'New app');
+  await choose(page, 'New app');
+  assert.equal(await chosen(), '');
+  await page.run(`document.querySelector('.topic input').focus()`);
+  await press(' ');
+  assert.equal(await chosen(), 'New app');
+  await press(' ');
+  assert.equal(await chosen(), '');
+});
+
+for (const [route, form, values] of [
+  ['/contact', '.contact form', note],
+  ['/newsletter', '[data-newsletter]', { email: 'ada@example.com' }],
+  [address.slice(live.length), '[data-comment-form]', { name: 'Reader', message: 'Hello there' }],
+]) {
+  test(`whoever sends the form on ${route} from the keyboard lands on the answer`, async (t) => {
+    services['api.emailjs.com'] = () => ({ status: 200, type: 'text/plain', body: 'OK' });
+    const page = await open(t, `${live}${route}`);
+    await page.until(`!document.querySelector('${form}').hidden`);
+    await page.run(`(() => {
+      const form = document.querySelector('${form}');
+      for (const [name, value] of Object.entries(${JSON.stringify(values)})) form.elements[name].value = value;
+      form.querySelector('button').focus();
+    })()`);
+    await handsOn(page).press('Enter');
+    await said(page, form);
+    assert.ok(await page.until(`document.activeElement.matches('${form} .feedback')`));
+  });
+}
 
 test('the newsletter page signs a reader up', async (t) => {
   const page = await open(t, `${live}/newsletter`);

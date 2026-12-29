@@ -5,11 +5,12 @@ import '../styles/blog.css';
 import '../styles/forms.css';
 import Page from '../layouts/Page.astro';
 import portrait from '../images/intro-video.jpg';
-import { breadcrumbs } from '../lib/people';
 import { addressOf, site } from '../lib/site';
 
 const title = `Contact ${site.name}, senior mobile engineer`;
 const description = `Tell ${site.name} about the app you are building or need rescued. Independent Flutter and native Android engineer based in Australia. Replies within one business day.`;
+/** `type="email"` alone accepts ada@gmail, which no reply can reach. */
+const addressWithDot = '.+@.+\\.[^.]{2,}';
 const topics = ['New app', 'Fix my app', 'Hiring', 'Just saying hi'];
 const profiles = [
   { name: 'GitHub', address: site.profiles.github },
@@ -25,7 +26,6 @@ const data = [
     description,
     mainEntity: { '@type': 'Person', '@id': `${site.url}/#person`, name: site.name, jobTitle: site.jobTitle, email: `mailto:${site.email}`, url: addressOf('/'), sameAs: Object.values(site.profiles) },
   },
-  breadcrumbs({ name: 'Contact', route: '/contact' }),
 ];
 ---
 
@@ -45,13 +45,13 @@ const data = [
       <fieldset>
         <legend class="visually-hidden">What is it about?</legend>
         {topics.map((topic) => (
-          <label class="topic"><input type="radio" name="topic" value={topic} />{topic}</label>
+          <label class="topic"><input type="checkbox" name="topic" value={topic} />{topic}</label>
         ))}
       </fieldset>
-      <label>Your message <textarea name="message" rows="5" placeholder="Tell me a bit about it…" required minlength="2" maxlength="5000"></textarea></label>
+      <label>Your message <textarea name="message" rows="5" placeholder="Tell me a bit about it…" required maxlength="5000"></textarea></label>
       <p class="reply">Where can I reply?</p>
-      <label>Name <input name="name" autocomplete="name" required minlength="2" maxlength="80" /></label>
-      <label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" /></label>
+      <label>Name <input name="name" autocomplete="name" required maxlength="80" /></label>
+      <label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" pattern={addressWithDot} title="An address has a dot after the @, as in name@example.com." /></label>
       <button type="submit">Send message</button>
       <p class="feedback" role="status" tabindex="-1"></p>
     </form>
