@@ -181,3 +181,17 @@ A play-tester's report (`reports/Bunk playtest.md`) led to these changes on 2026
 - **Smaller things.** A rival standing close no longer keeps the gate shut. The HUD names the place he hid from. Arrow-key turning is capped to the world's step. The controls screen lists crouching and cover and everything the use key does, and the touch button for creeping has a new icon. The end cards scroll on a sideways phone with their buttons always in reach.
 
 Not done, and why: teaching in the assembly hall, the direction Rice faces at the start and where a retry puts him next to a teacher are level design, and another piece of work is refitting the school's map; the game is not linked from the site's pages, which is the developer's call; nobody has listened to the sounds.
+
+## After the second play-test
+
+Changes made on 2026-12-29. They supersede the text above where the two disagree.
+
+- **Throwing.** Holding the button takes aim and letting go throws. A level throw carries six cells (it came down two cells away before). The arc, the landing and who would go and look are shown, with a warning when that would bring him past the player.
+- **Distraction.** Whoever goes to see about a ball keeps his eyes on it, notices half as quickly and misses quiet steps. `HunterProfile.ballsBelieved` is how many he falls for before he goes to where the last was thrown from: the Head and Slink one, Mr Stroud and Stub two, Moose all of them.
+- **What Rice says.** `GameWorld.distraction` tells whether the way is clear, not yet, or blocked by the one who was drawn. Rice and the HUD both read it, so neither says to go too soon.
+- **Being walked into.** Whoever bumps into the player is startled for 0.9 seconds before he can lay hands on him.
+- **Feats.** `Feats` names and counts the ways of outsmarting somebody unseen. The report shows the total, the longest row and a nickname.
+- **The five.** `SmallTalk` has them mutter, chat and pass the word. `LevelDefinition.keepers` says who misses what is taken.
+- **The eye.** It comes no nearer than 1.25 cells. A wall that it is then behind is cut away (`castRayPastCut`), and furniture in front of the player fades.
+- **Slow devices.** A long frame is played in several steps, up to a quarter of a second. Low and medium have a budget of pixels (`RenderDetail.mostPixels`).
+- **The play-test in the tests.** `test/features/neon_protocol/playtest/` has a player who reads the map and keeps out of sight. Change Stub's `firstStops` or what a ball does, and it says whether the opening is still fair.

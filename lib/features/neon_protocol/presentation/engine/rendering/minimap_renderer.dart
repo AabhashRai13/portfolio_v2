@@ -318,17 +318,33 @@ class MinimapRenderer {
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
     for (var y = 0; y < world.grid.height; y++) {
-      for (var x = 0; x < world.grid.width; x++) {
-        if (!isExplored(x, y)) continue;
-        // The overlap hides hairlines between neighbouring cells.
-        canvas.drawRect(
-          Rect.fromLTWH(x.toDouble(), y.toDouble(), 1.04, 1.04),
-          _paint..color = _cellColor(world, world.grid.tileAt(x, y)),
-        );
+      for (var x = 0; x < world.grid.width;) {
+        final color = _colorAt(world, x, y);
+        var end = x + 1;
+        while (end < world.grid.width && _colorAt(world, end, y) == color) {
+          end++;
+        }
+        if (color != null) _paintRun(canvas, y, from: x, to: end, color: color);
+        x = end;
       }
     }
     return recorder.endRecording();
   }
+
+  Color? _colorAt(GameWorld world, int x, int y) =>
+      isExplored(x, y) ? _cellColor(world, world.grid.tileAt(x, y)) : null;
+
+  /// The overlap hides hairlines between neighbouring runs.
+  void _paintRun(
+    Canvas canvas,
+    int y, {
+    required int from,
+    required int to,
+    required Color color,
+  }) => canvas.drawRect(
+    Rect.fromLTRB(from.toDouble(), y.toDouble(), to + 0.06, y + 1.06),
+    _paint..color = color,
+  );
 
   static const Color _floor = Color(0xFF565B66);
 
