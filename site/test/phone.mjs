@@ -102,8 +102,9 @@ test('a click beside the phone leaves the keys to the page', async () => {
 
 test('the words behind the phone can be selected', async () => {
   const page = await openHome();
-  const { x, y, width } = await page.run(`document.querySelector('.tagline').getBoundingClientRect().toJSON()`);
-  await page.drag({ x: x + 5, y: y + 10 }, width - 10);
+  const from = await page.centreOf('.tagline .word:nth-child(2)');
+  const to = await page.centreOf('.tagline .word:last-child');
+  await page.drag(from, to.x - from.x);
   assert.match(await page.until('getSelection().toString()'), /FOUNDERS/i);
 });
 
@@ -156,6 +157,7 @@ test('a click on a tile opens it, and one on Contact the form, which Escape clos
   await page.until(`document.querySelector('.box textarea')`);
   await page.settle();
   await page.click(await page.centreOf('.box textarea'));
+  await page.settle();
   await page.command('Input.insertText', { text: 'An app' });
   await page.until(`document.querySelector('.box textarea').value === 'An app'`);
   await page.press('Escape');
