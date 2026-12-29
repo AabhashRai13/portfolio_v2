@@ -95,9 +95,10 @@ jobs:
         if: env.ROLLBACK_TO != ''
         run: |
           tool/release_store.sh fetch "$ROLLBACK_TO" build/release
-          previous=()
-          [ ! -d build/live ] || previous=(--previous build/live)
-          dart run tool/assemble_site.dart --rollback build/release --accept-post-changes "${ACCEPT_POST_CHANGES:-false}" "${previous[@]}"
+          replaced=()
+          [ -z "${LIVE:-}" ] || replaced+=(--live live-manifest.json)
+          [ ! -d build/live ] || replaced+=(--previous build/live)
+          dart run tool/assemble_site.dart --rollback build/release --accept-post-changes "${ACCEPT_POST_CHANGES:-false}" "${replaced[@]}"
 
       - name: Create keys.dart
         if: env.ROLLBACK_TO == ''

@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 
+import type { Picture } from './markdown';
+
 export interface Post {
   id: string;
   slug: string;
@@ -12,8 +14,16 @@ export interface Post {
   modifiedAt: string;
 }
 
+/** What the snapshot learned about a picture. Without a size, it could not be read. */
+interface KnownPicture extends Picture {
+  /** Ours, and of a kind the build can make smaller copies of. */
+  canResize: boolean;
+}
+
 interface Snapshot {
   posts: Post[];
+  /** By the address the post gives it. */
+  pictures: Record<string, KnownPicture>;
 }
 
 const wordsPerMinute = 200;
@@ -26,8 +36,11 @@ function readSnapshot(): Snapshot {
   }
 }
 
+const snapshot = readSnapshot();
+
 /** Newest first. */
-export const posts = readSnapshot().posts;
+export const posts = snapshot.posts;
+export const pictures = snapshot.pictures;
 
 export const routeOf = (post: Post) => `/blog/${post.slug}`;
 

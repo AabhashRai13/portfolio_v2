@@ -204,6 +204,11 @@
             if (loader) loader.remove();
         });
     </script>
+    <script>
+        // The app holds Firestore but no page of it reads any, so its 188 KB stay
+        // away. Take this out once something does.
+        window.flutterfire_ignore_scripts = ['firestore'];
+    </script>
     <!-- Inlined at build time, saving a round trip before main.dart.js can start. -->
     <script>{{flutter_bootstrap_js}}</script>
 </body>

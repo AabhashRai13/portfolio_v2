@@ -47,7 +47,6 @@
 }
 
 .heading .meta {
-  color: var(--blog-text-secondary);
   font-size: 13px;
 }
 
@@ -155,9 +154,11 @@
 
 .prose img {
   display: block;
-  max-height: 520px;
+  max-height: 600px;
   margin: 24px auto;
   border-radius: 20px;
+  background: var(--blog-surface-subtle);
+  object-fit: contain;
 }
 
 .prose blockquote {

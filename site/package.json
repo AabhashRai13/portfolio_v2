@@ -11,7 +11,9 @@
     "check": "astro check",
     "snapshot": "node tools/snapshot.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:pages": "node --test test/pages.mjs"
+    "test:pages": "node --test test/pages.mjs",
+    "test:browser": "node --test test/browser.mjs",
+    "test:odd-posts": "node test/odd_posts.mjs && npm run build && npm run test:pages && npm run test:browser"
   },
   "dependencies": {
     "@fontsource-variable/lora": "6.0.1",
@@ -20,7 +22,8 @@
     "@fontsource/poppins": "6.0.0",
     "astro": "7.5.4",
     "firebase": "13.5.1",
-    "marked": "18.4.5"
+    "marked": "18.4.5",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
