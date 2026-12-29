@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 /// Sydney wall-clock time for [utc], e.g. `3:42:07 PM AEDT`. Daylight saving
 /// (UTC+11) runs from 2am on the first Sunday of October to 3am on the first
 /// Sunday of April; both switches fall at 16:00 UTC the Saturday before.
-// ponytail: hard-coded NSW rule, add the timezone package if it ever changes.
+// Hard-coded NSW rule: use the timezone package if it ever changes.
 String sydneyClockLabel(DateTime utc) {
   DateTime switchAt(int month) {
     final first = DateTime.utc(utc.year, month);

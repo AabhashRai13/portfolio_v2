@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/app/di/service_locator.dart';
+import 'package:my_portfolio/core/resources/styles/dark_theme.dart';
 import 'package:my_portfolio/features/projects/data/static_project_summaries.dart';
 import 'package:my_portfolio/features/projects/presentation/controllers/work_controller.dart';
 import 'package:my_portfolio/features/projects/presentation/views/all_projects_page.dart';
@@ -47,5 +48,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(project.problem), findsOneWidget);
     expect(launch.opened, isEmpty);
+  });
+
+  testWidgets('the project view keeps the dark theme', (tester) async {
+    setViewSize(tester, const Size(1440, 900));
+    await pumpRouted(tester, Theme(data: kDarkTheme, child: page()));
+
+    final project = featuredProjects.first;
+    await tester.tap(tile(project.title));
+    await tester.pumpAndSettle();
+
+    final details = tester.element(find.text(project.problem));
+    expect(Theme.of(details).brightness, Brightness.dark);
   });
 }

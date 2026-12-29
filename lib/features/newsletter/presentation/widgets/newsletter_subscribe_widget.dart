@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/blog_palette.dart';
+import 'package:my_portfolio/core/utils/email_address.dart';
 import 'package:my_portfolio/features/newsletter/presentation/controllers/newsletter_controller.dart';
 
 class NewsletterSubscribeWidget extends StatefulWidget {
@@ -170,7 +171,7 @@ class _NewsletterSubscribeWidgetState extends State<NewsletterSubscribeWidget> {
                             )
                           : const Icon(Icons.send_rounded, size: 20),
                       label: Text(
-                        isLoading ? 'Subscribing...' : 'Send me the next Blog',
+                        isLoading ? 'Subscribing...' : 'Send me the next post',
                       ),
                     );
                   },
@@ -207,8 +208,6 @@ class _NewsletterSubscribeWidgetState extends State<NewsletterSubscribeWidget> {
 class _NewsletterEmailField extends StatelessWidget {
   const _NewsletterEmailField({required this.controller});
 
-  static final RegExp _emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
-
   final TextEditingController controller;
 
   @override
@@ -224,7 +223,7 @@ class _NewsletterEmailField extends StatelessWidget {
         if (email.isEmpty) {
           return 'Please enter your email';
         }
-        if (!_emailRegex.hasMatch(email)) {
+        if (!isEmailAddress(email)) {
           return 'Enter a valid email';
         }
         return null;

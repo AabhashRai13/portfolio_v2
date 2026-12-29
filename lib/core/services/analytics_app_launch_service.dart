@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:my_portfolio/constants/sns_links.dart';
 import 'package:my_portfolio/core/services/app_launch_service.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
 
-/// Wraps a launcher so every outbound link is recorded before it opens.
+/// Wraps a launcher so every outbound link is recorded as it opens.
 /// The resume is the one link worth its own event — it's the clearest
 /// recruiter-intent signal.
 class AnalyticsAppLaunchService implements AppLaunchService {
@@ -17,7 +19,7 @@ class AnalyticsAppLaunchService implements AppLaunchService {
 
   @override
   Future<void> openExternalUrl(String url) async {
-    await _log(url);
+    unawaited(_log(url));
     await _inner.openExternalUrl(url);
   }
 

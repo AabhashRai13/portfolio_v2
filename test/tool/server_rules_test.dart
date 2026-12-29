@@ -67,11 +67,17 @@ void main() {
     expect(_sitemapAddresses(), everyElement(isIn(pages)));
   });
 
-  test('the sitemap lists only the address every page names as canonical', () {
-    final canonical = RegExp(
-      '<link rel="canonical" href="(.+?)">',
-    ).firstMatch(File('web/index.html').readAsStringSync())![1];
-    expect(_sitemapAddresses(), everyElement(canonical));
+  // Every address answers with this one HTML file, so a canonical address in it
+  // would tell search engines that each blog post is the home page.
+  test('the page every address shares names no canonical address', () {
+    expect(
+      File('web/index.html').readAsStringSync(),
+      isNot(contains('rel="canonical"')),
+    );
+  });
+
+  test('the sitemap lists only the home page while pages share its HTML', () {
+    expect(_sitemapAddresses(), ['https://aabhashrai.com/']);
   });
 }
 
@@ -133,7 +139,6 @@ final List<String> _gameFiles = [
 
 final List<String> _iconFonts = [
   'MaterialIcons-Regular.otf',
-  ..._fontsOf('cupertino_icons'),
   ..._fontsOf('font_awesome_flutter'),
 ];
 

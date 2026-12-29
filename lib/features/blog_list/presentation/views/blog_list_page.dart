@@ -7,7 +7,7 @@ import 'package:my_portfolio/core/resources/styles/blog_palette.dart';
 import 'package:my_portfolio/core/services/smooth_wheel_scroll_controller.dart';
 import 'package:my_portfolio/features/blog_list/domain/usecases/get_blog_posts_use_case.dart';
 import 'package:my_portfolio/features/blog_list/presentation/controllers/blog_list_controller.dart';
-import 'package:my_portfolio/features/blog_list/presentation/widgets/blog_feed_back_state.dart';
+import 'package:my_portfolio/features/blog_list/presentation/widgets/blog_feedback_state.dart';
 import 'package:my_portfolio/features/blog_list/presentation/widgets/blog_hero.dart';
 import 'package:my_portfolio/features/blog_list/presentation/widgets/featured_story_card.dart';
 import 'package:my_portfolio/features/blog_list/presentation/widgets/story_card.dart';
@@ -91,7 +91,7 @@ class _BlogListPageState extends State<BlogListPage> {
                             if (command.error != null) {
                               return Center(
                                 child: BlogFeedbackState(
-                                  title: 'Unable to load the Blogs right now.',
+                                  title: 'Unable to load the blog right now.',
                                   message: command.error!,
                                   actionLabel: 'Try again',
                                   onPressed: blogListController.loadBlogs,

@@ -63,7 +63,6 @@ Government social-support app in Cambodia. Solo mobile developer, built from scr
 - **Built:** An app for Cambodia's Ministry of Planning: interview requests, objections and feedback, ID-card scanning and Equity Card checks.
 - **Result:** Started from an empty project and built every screen alone, on a clean architecture with BLoC.
 - **Stack:** Flutter, BLoC, Clean Architecture
-- [App Store](https://apps.apple.com/kh/app/public-idpoor/id1636608437?platform=iphone)
 
 ## Team projects
 
