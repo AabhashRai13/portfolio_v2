@@ -7,7 +7,7 @@ import 'package:my_portfolio/features/contact/presentation/views/contact_section
 import 'package:my_portfolio/features/contact/presentation/widgets/contact_chat_header.dart';
 
 /// The contact form sized for the landing phone's screen: a back header over
-/// the shared form. Owns its controller, like the contact panel.
+/// [ContactSection]. Owns its controller.
 class PhoneContactForm extends StatefulWidget {
   const PhoneContactForm({required this.onClose, super.key});
 

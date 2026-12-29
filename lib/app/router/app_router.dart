@@ -17,10 +17,6 @@ class AppRouter {
     String initialLocation = AppRoutes.home,
     List<NavigatorObserver> observers = const <NavigatorObserver>[],
   }) {
-    // Pages are pushed so the landing stays alive underneath, but the address
-    // bar must still show the open page. Every pushed route is a top-level,
-    // deep-linkable path, so reflecting it is safe.
-    GoRouter.optionURLReflectsImperativeAPIs = true;
     return GoRouter(
       initialLocation: initialLocation,
       observers: observers,

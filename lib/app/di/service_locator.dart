@@ -30,7 +30,7 @@ void setupDependencies() {
 
   final liveSite = LiveSite(Uri.base);
 
-  // Analytics and sign-ups wait on this; on a copy of the site it refuses them.
+  // Analytics waits on this; on a copy of the site it is refused.
   Future<void> liveFirebase() async {
     liveSite.requireLive();
     await getIt.get<FirebaseBootstrap>().ensureInitialized();
