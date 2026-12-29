@@ -1,0 +1,124 @@
+name: Deploy the live site
+
+# Merging into main deploys what main holds. A manual run does the same, or puts
+# a stored release back when given its id.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_to:
+        description: 'Put this stored release back, such as 20261229T032254Z-2817c1a. Leave empty to deploy main.'
+        required: false
+
+permissions:
+  contents: write
+
+# Deploys wait for each other and none is dropped or cut short: a cancelled
+# upload, or a merge lost behind another, would leave the site out of date.
+concurrency:
+  group: deploy-live-site
+  cancel-in-progress: false
+  queue: max
+
+env:
+  SITE: https://aabhashrai.com
+  GH_TOKEN: ${{ github.token }}
+  ROLLBACK_TO: ${{ inputs.rollback_to }}
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      # Always the newest main, so a run that waited never brings back older code.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      - name: Install lftp and Apache
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lftp apache2
+
+      - run: flutter pub get
+
+      # Only a clear "not there" counts as a first deploy. Anything else that
+      # goes wrong stops here, before the site is touched.
+      - name: See what is live
+        run: |
+          status=$(curl -sS --retry 3 -o live-manifest.json -w '%{http_code}' "$SITE/deploy-manifest.json")
+          case "$status" in
+            200)
+              live=$(jq -re .id live-manifest.json)
+              echo "Live now: $live"
+              echo "LIVE=$live" >> "$GITHUB_ENV"
+              tool/release_store.sh fetch "$live" build/live || echo "::warning::$live is not stored, so pages already open may need a reload."
+              ;;
+            404)
+              echo "The site has no manifest yet. Files this release does not have stay until the next deploy."
+              echo "KEEP_UNLISTED=1" >> "$GITHUB_ENV"
+              ;;
+            *)
+              echo "::error::The site answered $status for its manifest."
+              exit 1
+              ;;
+          esac
+
+      - name: Fetch the release to put back
+        if: env.ROLLBACK_TO != ''
+        run: |
+          tool/release_store.sh fetch "$ROLLBACK_TO" build/release
+          previous=()
+          [ ! -d build/live ] || previous=(--previous build/live)
+          dart run tool/assemble_site.dart --rollback build/release "${previous[@]}"
+
+      - name: Create keys.dart
+        if: env.ROLLBACK_TO == ''
+        run: |
+          cat > lib/keys.dart <<EOF
+          const String emailJsServiceId = '${{ secrets.EMAILJS_SERVICE_ID }}';
+          const String emailJsTemplateId = '${{ secrets.EMAILJS_TEMPLATE_ID }}';
+          const String emailJsPublicKey = '${{ secrets.EMAILJS_PUBLIC_KEY }}';
+          const String firebaseAppCheckWebSiteKey = '${{ secrets.FIREBASE_APP_CHECK_WEB_SITE_KEY }}';
+          EOF
+
+      - name: Test
+        if: env.ROLLBACK_TO == ''
+        run: flutter test
+
+      - name: Build the release
+        if: env.ROLLBACK_TO == ''
+        run: |
+          flutter build web --release
+          previous=()
+          [ ! -d build/live ] || previous=(--previous build/live)
+          dart run tool/assemble_site.dart --build build/web --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
+
+      - name: Upload
+        timeout-minutes: 60
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: tool/upload_release.sh build/release domains/aabhashrai.com/public_html public_html .
+
+      - name: Check the live site
+        run: |
+          if ! dart run tool/verify_live.dart "$SITE" build/release; then
+            echo "::error::The live site does not match this release. To go back, run this workflow with rollback_to: ${LIVE:-none stored yet}"
+            exit 1
+          fi
+
+      - name: Keep the release for rolling back
+        if: env.ROLLBACK_TO == ''
+        run: |
+          tool/release_store.sh save build/release
+          tool/release_store.sh prune

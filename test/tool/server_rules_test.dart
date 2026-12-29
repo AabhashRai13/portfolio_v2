@@ -8,9 +8,10 @@ import 'package:my_portfolio/app/router/app_routes.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the deploy ships web/.htaccess and keeps no rules of its own', () {
-    final deploy = File('.github/workflows/main.yml').readAsStringSync();
-    expect(deploy, contains('cp web/.htaccess build/web/.htaccess'));
+  test('deploys wait for each other, and none is dropped or cut short', () {
+    final deploy = File('.github/workflows/deploy.yml').readAsStringSync();
+    expect(deploy, contains('cancel-in-progress: false'));
+    expect(deploy, contains('queue: max'));
     expect(deploy, isNot(contains('FilesMatch')));
   });
 

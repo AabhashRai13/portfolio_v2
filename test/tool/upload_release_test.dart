@@ -15,6 +15,12 @@ const _standIn = r'''
 #!/usr/bin/env bash
 script=$2
 case "$script" in
+  *"mirror -R"* | *"; find"*) ;;
+  *) folder=$(printf '%s' "$script" | sed -n 's#^ *cd ##p')
+    if [ "$folder" = "${MISSING:-}" ]; then echo "no $folder" >> "$CALLS"; exit 1; fi
+    echo "yes $folder" >> "$CALLS"; exit 0 ;;
+esac
+case "$script" in
   *"; find"*) echo find >> "$CALLS"; exit 0 ;;
   *--delete*) call=delete ;;
   *) call=$(printf '%s' "$script" | sed -n 's#.*lcd [^;]*/\([a-z]*\);.*#\1#p') ;;
@@ -88,6 +94,25 @@ void main() {
       expect(calls.readAsLinesSync(), [...oneTry, ...oneTry]);
     });
 
+    test('of several folders, the first on the server is used', () async {
+      final result = await Process.run(
+        'bash',
+        [
+          _script,
+          release.path,
+          'missing',
+          'public_html',
+          '.',
+        ],
+        environment: {...environment, 'MISSING': 'missing'},
+      );
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(
+        calls.readAsLinesSync().take(3),
+        ['no missing', 'yes public_html', 'find'],
+      );
+    });
+
     test('files the release does not have can be left alone', () async {
       await upload({...environment, 'KEEP_UNLISTED': '1'});
       expect(calls.readAsLinesSync(), isNot(contains('delete')));
@@ -103,8 +128,19 @@ void main() {
   group('with the real lftp', skip: _skipWithoutLftp, () {
     late Map<String, String> environment;
 
+    // lftp treats a local folder as a server. CI also names a real one, whose
+    // files lie in UPLOAD_TEST_ROOT.
     setUp(() {
-      environment = {'FTP_SERVER': 'file://', 'REMOTE': server.path};
+      final realServer = Platform.environment['UPLOAD_TEST_SERVER'];
+      if (realServer == null) {
+        environment = {'FTP_SERVER': 'file://', 'REMOTE': server.path};
+        return;
+      }
+      server = Directory(Platform.environment['UPLOAD_TEST_ROOT']!);
+      for (final entry in server.listSync()) {
+        entry.deleteSync(recursive: true);
+      }
+      environment = {'FTP_SERVER': realServer, 'REMOTE': '.'};
     });
 
     Map<String, String> onServer() => {

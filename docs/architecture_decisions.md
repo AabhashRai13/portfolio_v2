@@ -51,6 +51,35 @@ so the links stopped working. Keys now sit only on widgets this project owns.
 
 ## Path URLs on Hostinger
 
-Pages use clean paths such as `/blog/my-post`, so `web/.htaccess` sends unknown paths
-to `index.html`. Deploys mirror the build and delete everything else on the server,
-except `blog-media/`, where blog images are uploaded by hand.
+Pages use clean paths such as `/blog/my-post`. `web/.htaccess` lists the app's routes
+and sends those to `index.html`; every other missing address answers 404. Each page has
+one address, so `www`, `.html` endings and trailing slashes redirect to it. The rules are
+tested in a real Apache, though Hostinger runs LiteSpeed, so each deploy also checks the
+live site.
+
+Search engines are verified with a DNS record. A verification file ending in `.html`
+would be redirected away from its address.
+
+## Each build of the app has its own folder
+
+The app is served from `/app/<hash>/`, named after its contents, while its pages keep
+their addresses. Browsers can then keep every file for a year, and an update can never
+mix old files with new. The previous build stays for one more deploy, for pages someone
+already has open.
+
+## Deploys go one at a time, and new files go first
+
+Merging into `main` runs `.github/workflows/deploy.yml`. Deploys queue and are never
+cut short. New files go up first, then the pages that use them, then the server rules,
+and old files are deleted last, so a stalled upload leaves the site working.
+`blog-media/`, where blog images are uploaded by hand, is never touched.
+
+After each deploy the live site is compared with what was sent, and the release is kept.
+To go back, run "Deploy the live site" from the Actions tab with `rollback_to` set to a
+release id. The ids are on the `site-releases` pre-release and in the live
+`deploy-manifest.json`. A rollback builds nothing. The next deploy of `main` replaces it.
+
+## Copies of the site stay quiet
+
+Anywhere but `aabhashrai.com`, the app records no visits, likes or comments, and sends
+no mail. Trying a build locally cannot touch real data.

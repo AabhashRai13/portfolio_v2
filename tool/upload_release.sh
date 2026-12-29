@@ -2,14 +2,16 @@
 # Uploads a release so the site works at every moment: new files first, then the
 # pages that need them, then the server rules, and old files go last.
 #
-#   tool/upload_release.sh <release folder> <remote folder>
+#   tool/upload_release.sh <release folder> <remote folder>...
 #
+# Of several remote folders, the first that exists is used.
 # FTP_SERVER, FTP_USERNAME and FTP_PASSWORD say where. KEEP_UNLISTED=1 leaves
 # files the release does not have.
 set -euo pipefail
 
 release=${1:?release folder}
-remote=${2:?remote folder}
+shift
+remote=${1:?remote folder}
 passes=${UPLOAD_PASSES:-3}
 pause=${UPLOAD_PAUSE:-30}
 
@@ -40,6 +42,18 @@ on_server() {
     open -u ${FTP_USERNAME:-},${FTP_PASSWORD:-} $FTP_SERVER;
     $1
   "
+}
+
+choose_remote() {
+  local candidate
+  for candidate in "$@"; do
+    if on_server "cd $candidate" 2>/dev/null; then
+      remote=$candidate
+      return
+    fi
+  done
+  echo "None of these folders is on the server: $*" >&2
+  exit 1
 }
 
 split_release() {
@@ -93,6 +107,7 @@ upload() {
     delete_unlisted
 }
 
+[ $# -eq 1 ] || choose_remote "$@"
 split_release
 for pass in $(seq 1 "$passes"); do
   echo "Upload pass $pass of $passes"

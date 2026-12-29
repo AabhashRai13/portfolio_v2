@@ -101,7 +101,7 @@ ReleaseManifest assembleSite({
 /// replaces, so pages already open keep working.
 ReleaseManifest prepareRollback({
   required Directory release,
-  required Directory replaced,
+  Directory? replaced,
 }) {
   final stored = ReleaseManifest.readFrom(release);
   return _finish(
