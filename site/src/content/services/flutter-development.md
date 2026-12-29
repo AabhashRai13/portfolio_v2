@@ -4,8 +4,8 @@ title: Flutter developer for iOS and Android apps
 description: Hire an independent senior Flutter developer based in Australia to build, extend and release your iOS and Android app from one codebase.
 lead: One codebase, two stores, and the same engineer from the first screen to the release and every update after.
 proof:
-  - { label: Sadaqa, route: /work/sadaqa, why: A donation and ticketing app with Stripe, Apple Pay and Google Pay. }
-  - { label: Public IDPoor, route: /work/idpoor, why: A government service in Cambodia, built from an empty project. }
+  - { label: Sadaqa, route: /work/sadaqa, why: 'A donation and ticketing app with Stripe, Apple Pay and Google Pay.' }
+  - { label: Public IDPoor, route: /work/idpoor, why: 'A government service in Cambodia, built from an empty project.' }
 reading: [flutter-recommended-architecture, i-thought-i-had-a-clever-solution-i-didnt]
 order: 1
 ---

@@ -7,7 +7,7 @@ const markdownIn = (folder: string) => glob({ pattern: '*.md', base: `./src/cont
 const work = defineCollection({
   loader: markdownIn('work'),
   schema: ({ image }) =>
-    z.object({
+    z.strictObject({
       name: z.string(),
       title: z.string(),
       description: z.string().min(70).max(200),
@@ -17,20 +17,20 @@ const work = defineCollection({
       role: z.string(),
       platforms: z.string(),
       stack: z.array(z.string()),
-      links: z.array(z.object({ label: z.string(), address: z.url() })).default([]),
-      service: z.object({ label: z.string(), route: z.string() }),
+      links: z.array(z.strictObject({ label: z.string(), address: z.url() })).default([]),
+      service: z.strictObject({ label: z.string(), route: z.string() }),
       order: z.number(),
     }),
 });
 
 const services = defineCollection({
   loader: markdownIn('services'),
-  schema: z.object({
+  schema: z.strictObject({
     name: z.string(),
     title: z.string(),
     description: z.string().min(70).max(200),
     lead: z.string(),
-    proof: z.array(z.object({ label: z.string(), route: z.string(), why: z.string() })).default([]),
+    proof: z.array(z.strictObject({ label: z.string(), route: z.string(), why: z.string() })).default([]),
     /** Posts by slug. One that is not published is left out of the page. */
     reading: z.array(z.string()).default([]),
     order: z.number(),
