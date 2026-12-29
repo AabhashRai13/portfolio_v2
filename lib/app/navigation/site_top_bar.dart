@@ -63,7 +63,7 @@ class SiteTopBar extends StatelessWidget {
                 plain: true,
                 fontSize: 16,
                 selected: section == current,
-                onTap: () => openSiteSection(context, section),
+                onTap: () => openHtmlPage(section.route),
               ),
             ),
             if (section == SiteSection.work)
@@ -145,7 +145,7 @@ class SiteTopBar extends StatelessWidget {
 
     // Act after the sheet closes, from the page's context.
     if (!context.mounted) return;
-    if (choice is SiteSection) openSiteSection(context, choice);
+    if (choice is SiteSection) openHtmlPage(choice.route);
     if (choice == _servicesChoice) openHtmlPage(AppRoutes.services);
     if (choice == _resumeChoice) await openResume();
   }

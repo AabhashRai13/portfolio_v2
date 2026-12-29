@@ -2,7 +2,7 @@
 
 > Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications. 6+ years building iOS and Android apps for charities, healthcare, government and NGOs.
 
-Articles, Services and the case studies are plain HTML. The other pages are drawn by Flutter and need JavaScript, so the Markdown profile below carries their content as text.
+Every page but the home page and the game is plain HTML and can be read without JavaScript. The Markdown profile below carries the home page's content as text.
 
 ## Profile
 
@@ -12,7 +12,7 @@ Articles, Services and the case studies are plain HTML. The other pages are draw
 ## Pages
 
 - [Home](https://aabhashrai.com/): Overview and entry point to every section
-- [Work](https://aabhashrai.com/work): Apps built end to end, with the problem, what was built and the result
+- [Work](https://aabhashrai.com/work): Apps built end to end, each with a link to its case study
 - [All projects](https://aabhashrai.com/work/all): Every shipped app, including team projects
 - [Case study: Babe, Get This](https://aabhashrai.com/work/babe-get-this): An offline-first native Android shopping list for couples
 - [Case study: Sadaqa](https://aabhashrai.com/work/sadaqa): A Sydney charity's donation and ticketing app in Flutter

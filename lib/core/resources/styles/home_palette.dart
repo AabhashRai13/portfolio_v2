@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Semantic colors for every page outside the blog.
 ///
-/// Mirrors `BlogPalette`: a [ThemeExtension] with `.light` / `.dark` variants
-/// registered on `kLightTheme` / `kDarkTheme`, consumed via
+/// A [ThemeExtension] with `.light` / `.dark` variants registered on `kLightTheme` / `kDarkTheme`, consumed via
 /// `Theme.of(context).homePalette`.
 @immutable
 class HomePalette extends ThemeExtension<HomePalette> {

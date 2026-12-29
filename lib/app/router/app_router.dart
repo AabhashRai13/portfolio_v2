@@ -5,15 +5,8 @@ import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/app/router/app_routes.dart';
 import 'package:my_portfolio/core/presentation/widgets/app_theme_scope.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
-import 'package:my_portfolio/features/about/presentation/views/about_page.dart';
-import 'package:my_portfolio/features/landing/presentation/views/contact_landing_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/landing_page.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
-import 'package:my_portfolio/features/newsletter/presentation/controllers/newsletter_controller.dart';
-import 'package:my_portfolio/features/newsletter/presentation/views/newsletter_page.dart';
-import 'package:my_portfolio/features/projects/presentation/controllers/work_controller.dart';
-import 'package:my_portfolio/features/projects/presentation/views/all_projects_page.dart';
-import 'package:my_portfolio/features/projects/presentation/views/work_page.dart';
 
 class AppRouter {
   static final GoRouter router = createRouter(
@@ -24,10 +17,6 @@ class AppRouter {
     String initialLocation = AppRoutes.home,
     List<NavigatorObserver> observers = const <NavigatorObserver>[],
   }) {
-    // Pages are pushed so the landing stays alive underneath, but the address
-    // bar must still show the open page. Every pushed route is a top-level,
-    // deep-linkable path, so reflecting it is safe.
-    GoRouter.optionURLReflectsImperativeAPIs = true;
     return GoRouter(
       initialLocation: initialLocation,
       observers: observers,
@@ -40,28 +29,6 @@ class AppRouter {
           ),
         ),
         GoRoute(
-          path: AppRoutes.work,
-          pageBuilder: (context, state) => _sitePage(
-            state,
-            AppThemeScope(
-              child: WorkPage(controller: getIt.get<WorkController>()),
-            ),
-          ),
-          routes: [
-            GoRoute(
-              path: AppRoutes.allWorkSegment,
-              pageBuilder: (context, state) => _sitePage(
-                state,
-                AppThemeScope(
-                  child: AllProjectsPage(
-                    controller: getIt.get<WorkController>(),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        GoRoute(
           path: AppRoutes.game,
           redirect: (context, state) => AppRoutes.bunk,
         ),
@@ -70,31 +37,6 @@ class AppRouter {
           pageBuilder: (context, state) => _sitePage(
             state,
             const AppThemeScope(child: NeonProtocolPage()),
-          ),
-        ),
-        GoRoute(
-          path: AppRoutes.about,
-          pageBuilder: (context, state) => _sitePage(
-            state,
-            const AppThemeScope(child: AboutPage()),
-          ),
-        ),
-        GoRoute(
-          path: AppRoutes.contact,
-          pageBuilder: (context, state) => _sitePage(
-            state,
-            const AppThemeScope(child: ContactLandingPage()),
-          ),
-        ),
-        GoRoute(
-          path: AppRoutes.newsletter,
-          pageBuilder: (context, state) => _sitePage(
-            state,
-            AppThemeScope(
-              child: NewsletterPage(
-                newsletterController: getIt.get<NewsletterController>(),
-              ),
-            ),
           ),
         ),
       ],

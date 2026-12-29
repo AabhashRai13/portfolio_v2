@@ -3,7 +3,7 @@ name: Babe, Get This
 title: Babe, Get This, an offline-first Android app
 description: How I built a native Android shopping list for couples that works without a signal, syncs between two phones, and turns speech into lists.
 lead: A shared shopping list for couples. I designed it, built it in Kotlin and Jetpack Compose, and took it to Google Play on my own.
-poster: ../../../../assets/projects/babe_get_this_poster.jpg
+poster: ../../images/projects/babe_get_this_poster.jpg
 posterAlt: Two phones showing two shopping lists, Byron Bay Weekend and Sunday Roast, in Babe, Get This
 role: Solo developer, from design to release
 platforms: Android

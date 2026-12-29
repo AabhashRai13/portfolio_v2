@@ -36,6 +36,11 @@ const namesIn = (folder) => fs.readdirSync(new URL(`../src/content/${folder}/`, 
 
 test('there is a page for every post, case study and service', () => {
   const expected = [
+    '/about',
+    '/contact',
+    '/newsletter',
+    '/work',
+    '/work/all',
     '/blog',
     ...posts.map(({ slug }) => `/blog/${slug}`),
     ...namesIn('work').map((name) => `/work/${name}`),
@@ -58,6 +63,11 @@ for (const { route, html } of pages) {
     assert.equal(one(html, /<link rel="canonical" href="(.*?)"/g), site.url + route);
     assert.equal(one(html, /<meta property="og:url" content="(.*?)"/g), site.url + route);
     assert.ok(dataOf(html).length);
+  });
+
+  test(`${route} has a trail of at least two steps, or none`, () => {
+    const trail = dataOf(html).find((thing) => thing['@type'] === 'BreadcrumbList');
+    assert.ok(!trail || trail.itemListElement.length > 1);
   });
 
   test(`${route} links only to pages and files that exist`, (t) => {
@@ -103,8 +113,15 @@ test('a service recommends the posts it names, and leaves out one that is not pu
   }
 });
 
+test('the icons of all projects are sharp on a phone', () => {
+  const { html } = pages.find(({ route }) => route === '/work/all');
+  const icons = [...html.matchAll(/<img [^>]*width="56"[^>]*>/g)].map(([icon]) => icon);
+  assert.ok(icons.length > 0);
+  for (const icon of icons) assert.match(icon, / srcset="[^"]* 2x, [^"]* 3x"/);
+});
+
 test('a case study is about an app, and the app is what the stores list', () => {
-  for (const { route, html } of pages.filter(({ route }) => route.startsWith('/work/'))) {
+  for (const { route, html } of pages.filter(({ route }) => namesIn('work').includes(route.replace('/work/', '')))) {
     const study = dataOf(html).find((thing) => thing['@type'] === 'CreativeWork');
     assert.equal(study.sameAs, undefined, route);
     assert.equal(study.about['@type'], 'MobileApplication');

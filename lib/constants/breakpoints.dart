@@ -16,13 +16,11 @@ abstract final class Breakpoints {
   /// mouse-wheel scrolling.
   static const double smallTablet = 600;
 
-  /// Three posters fit side by side from here. Below it the Work carousel
-  /// and the project view use their phone layouts, and the newsletter hero
-  /// stacks.
+  /// Bunk's stage no longer fills the window from here.
   static const double tablet = 720;
 
-  /// Desktop layouts from here: the full top bar, the landing page's phone
-  /// mockup and the contact form as a side panel.
+  /// Desktop layouts from here: the full top bar and the landing page's phone
+  /// mockup.
   static const double desktop = 1000;
 
   /// The landing page spreads out further from here.

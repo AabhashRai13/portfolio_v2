@@ -3,7 +3,7 @@ name: Sadaqa
 title: Sadaqa, a donation and ticketing app
 description: How I built a Sydney charity's donation and event ticketing app in Flutter, from the first build to both stores, with Stripe, Apple Pay and Google Pay.
 lead: A Sydney charity could only take donations and sell event tickets through its website. I joined as the founding mobile engineer and built its iOS and Android app.
-poster: ../../../../assets/projects/sadaqa_poster.jpg
+poster: ../../images/projects/sadaqa_poster.jpg
 posterAlt: Two phones showing donation appeals and the Quick Donate form in the Sadaqa app
 role: Founding mobile engineer, from the first build to release
 platforms: iOS and Android

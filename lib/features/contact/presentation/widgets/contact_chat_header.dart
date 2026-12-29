@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 
-/// Chat-style header for the contact form: who the visitor is writing to,
-/// plus the host's back (landing phone) or close (contact panel) action.
+/// Chat-style header for the contact form in the landing's phone: who the
+/// visitor is writing to, and the way back.
 class ContactChatHeader extends StatelessWidget {
-  const ContactChatHeader({this.onBack, this.onClose, super.key});
+  const ContactChatHeader({required this.onBack, super.key});
 
-  final VoidCallback? onBack;
-  final VoidCallback? onClose;
+  final VoidCallback onBack;
 
   static const String _avatar = 'assets/images/intro_video_thumb.jpg';
 
@@ -24,24 +23,18 @@ class ContactChatHeader extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          onBack == null ? 20 : 4,
-          8,
-          onClose == null ? 20 : 4,
-          8,
-        ),
+        padding: const EdgeInsets.fromLTRB(4, 8, 20, 8),
         child: Row(
           children: [
-            if (onBack != null)
-              IconButton(
-                tooltip: 'Back to widgets',
-                icon: Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: 18,
-                  color: palette.textStrong,
-                ),
-                onPressed: onBack,
+            IconButton(
+              tooltip: 'Back to widgets',
+              icon: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 18,
+                color: palette.textStrong,
               ),
+              onPressed: onBack,
+            ),
             ExcludeSemantics(
               child: ClipOval(
                 child: Image.asset(
@@ -77,12 +70,6 @@ class ContactChatHeader extends StatelessWidget {
                 ],
               ),
             ),
-            if (onClose != null)
-              IconButton(
-                tooltip: 'Close',
-                icon: Icon(Icons.close_rounded, color: palette.textSecondary),
-                onPressed: onClose,
-              ),
           ],
         ),
       ),

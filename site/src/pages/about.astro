@@ -1,0 +1,343 @@
+---
+import { Image } from 'astro:assets';
+
+import '../styles/pages.css';
+import HowIWork from '../components/HowIWork.astro';
+import Page from '../layouts/Page.astro';
+import { education, experience } from '../data/experience';
+import { skills } from '../data/skills';
+import introVideo from '../images/intro-video.jpg';
+import { addressOf, site } from '../lib/site';
+
+const title = `About ${site.name}, senior mobile engineer`;
+const description = `${site.name} is an independent mobile engineer with more than six years of building iOS and Android apps, from first idea to the App Store and Google Play.`;
+const video = 'jRT0dsBE3Tg';
+const statement = [
+  "For six years I've taken mobile apps from first idea to the App Store and Google Play.",
+  'I own the whole build, from first screen to launch and every update after, so you can stay focused on the business.',
+];
+const goodFit = [
+  'Want to ship fast and still get a stable app that scales with you.',
+  'Want to hand over a goal, not a spec.',
+  'Care what happens after launch: crashes, reviews, updates.',
+  'Want platform limits flagged before they cost you a week, with a plan B ready.',
+];
+const data = [
+  {
+    '@type': 'ProfilePage',
+    '@id': `${addressOf('/about')}#about`,
+    url: addressOf('/about'),
+    name: title,
+    description,
+    mainEntity: {
+      '@type': 'Person',
+      '@id': `${site.url}/#person`,
+      name: site.name,
+      jobTitle: site.jobTitle,
+      url: addressOf('/'),
+      email: `mailto:${site.email}`,
+      image: new URL(introVideo.src, site.url).href,
+      knowsAbout: skills.map(({ name }) => name),
+      sameAs: Object.values(site.profiles),
+    },
+  },
+];
+---
+
+<Page route="/about" title={title} description={description} image={introVideo.src} imageAlt={`${site.name} in the intro video`} data={data}>
+  <div class="page about">
+    <h1>About</h1>
+
+    <figure>
+      <div class="video">
+        <a href={`https://www.youtube.com/watch?v=${video}`} data-video={video}>
+          <Image src={introVideo} alt={`${site.name} in the intro video`} widths={[480, 960, 1280]} sizes="(width >= 720px) 640px, 92vw" loading="eager" fetchpriority="high" />
+          <span>▶ Play intro · 1:02</span>
+        </a>
+      </div>
+      <figcaption><a href={`https://www.youtube.com/watch?v=${video}`}>Watch on YouTube ↗</a></figcaption>
+    </figure>
+
+    <div class="statement">
+      {statement.map((line) => (
+        <p>{line.split(' ').map((word) => <><span>{word}</span>{' '}</>)}</p>
+      ))}
+    </div>
+
+    <p class="label" data-clock>Sydney</p>
+    <p class="label available">Open to freelance projects and full-time roles</p>
+
+    <section>
+      <h2>Skills</h2>
+      <ul class="skills">
+        {skills.map(({ name, path }) => (
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>{name}</li>
+        ))}
+      </ul>
+    </section>
+
+    <HowIWork />
+
+    <section>
+      <h2>You'll be a good fit if you…</h2>
+      <ol class="fit">{goodFit.map((line) => <li>{line}</li>)}</ol>
+    </section>
+
+    <section id="experience">
+      <h2>Experience</h2>
+      <ol class="experience">
+        {experience.map(({ company, role, place, from, to }) => (
+          <li>
+            <h3>{company}</h3>
+            <p>{role}</p>
+            <p class="when">{from} to {to}, {place}</p>
+          </li>
+        ))}
+      </ol>
+      <p>{education}</p>
+      <p>My <a href="/work">selected work</a> shows what came out of it, and <a href="/services">Services</a> says what I can do for you.</p>
+    </section>
+
+    <section class="end">
+      <h2>Sound like you?</h2>
+      <a class="call" href="/contact">Tell me what you're building</a>
+      <p class="label">I reply within one business day.</p>
+      <a href={site.resume} data-event="cv_opened">Or grab my résumé (PDF) ↓</a>
+    </section>
+  </div>
+</Page>
+
+<script>
+  import { offerVideo, showClock } from '../scripts/about';
+
+  offerVideo(document.querySelector('[data-video]')!);
+  showClock(document.querySelector('[data-clock]')!);
+</script>
+
+<style>
+  .about {
+    max-width: 928px;
+  }
+
+  section {
+    margin-top: clamp(64px, 10vw, 96px);
+  }
+
+  figure {
+    max-width: 640px;
+    margin: 32px auto 0;
+  }
+
+  .video {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: 24px;
+    background: #000;
+  }
+
+  .video:has(:focus-visible) {
+    outline: 3px solid var(--home-link-active);
+    outline-offset: 3px;
+  }
+
+  .video img,
+  .video :global(iframe) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+  }
+
+  .video span {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    padding: 12px 20px;
+    border-radius: 999px;
+    background: #fff;
+    color: #2d241e;
+  }
+
+  .label,
+  .video span,
+  figcaption {
+    font: 500 13px/1.5 'IBM Plex Mono', monospace;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  figcaption {
+    margin-top: 12px;
+    font-size: 11px;
+  }
+
+  .statement p {
+    margin: 40px 0 0;
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  .label {
+    margin: 10px 0 0;
+    color: var(--home-text-secondary);
+  }
+
+  .statement + .label {
+    margin-top: 32px;
+  }
+
+  .available::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 6px #22c55e80;
+  }
+
+  .skills {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .skills li {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 12px;
+    min-height: 116px;
+    padding: 12px 6px;
+    border: 1px solid var(--home-glass-border);
+    border-radius: 20px;
+    background: var(--home-surface-card);
+    font-size: 13px;
+    line-height: 1.3;
+    text-align: center;
+  }
+
+  .skills svg {
+    width: 30px;
+    height: 30px;
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .fit,
+  .experience {
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fit li {
+    padding: 22px 0;
+    border-top: 1px solid color-mix(in srgb, var(--home-primary-accent) 40%, transparent);
+    font-size: clamp(19px, 3vw, 26px);
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .experience li {
+    display: grid;
+    gap: 2px 24px;
+    padding: 18px 0;
+    border-top: 1px solid color-mix(in srgb, var(--home-primary-accent) 40%, transparent);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.4;
+  }
+
+  .experience p {
+    margin: 0;
+  }
+
+  .when {
+    color: var(--home-text-secondary);
+    font-size: 15px;
+  }
+
+  #experience a,
+  .end > a:last-child {
+    color: var(--home-link-active);
+  }
+
+  .end {
+    display: grid;
+    justify-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+
+  .call {
+    padding: 28px 44px;
+    border-radius: 999px;
+    background: var(--home-text-strong);
+    color: var(--home-section-background);
+    font: 900 clamp(28px, 6vw, 56px) / 1 Display, 'Arial Narrow', sans-serif;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+
+  .call:hover {
+    background: var(--home-link-active);
+  }
+
+  @media (width >= 700px) {
+    .skills {
+      grid-template-columns: repeat(6, 1fr);
+    }
+
+    .experience li {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .experience h3 {
+      grid-row: span 2;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Words light up as they are scrolled to, where the browser can tie the two. */
+    @supports (animation-timeline: view()) {
+      .statement span {
+        animation: light linear both;
+        animation-timeline: view();
+        animation-range: entry 100% cover 45%;
+      }
+
+      section h2,
+      .skills li,
+      .fit li,
+      .experience li {
+        animation: rise linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 70%;
+      }
+    }
+  }
+
+  @keyframes light {
+    from {
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(20px);
+    }
+  }
+</style>

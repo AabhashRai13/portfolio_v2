@@ -22,7 +22,7 @@ class LandingPage extends StatelessWidget {
         builder: (context, entrance, {required phoneMotion}) => LandingView(
           entrance: entrance,
           phoneMotion: phoneMotion,
-          onOpenWidget: (section) => openSiteSection(context, section),
+          onOpenWidget: (section) => openHtmlPage(section.route),
         ),
       ),
     );

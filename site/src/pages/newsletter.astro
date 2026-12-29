@@ -1,0 +1,103 @@
+---
+import '@fontsource-variable/lora/wght.css';
+
+import '../styles/blog.css';
+import '../styles/forms.css';
+import Newsletter from '../components/Newsletter.astro';
+import Page from '../layouts/Page.astro';
+import { addressOf, site } from '../lib/site';
+
+const title = 'The newsletter: software and AI, from the inside';
+const description = 'Personal stories about building software with and without AI, checked against actual data. One email when there is something worth your time.';
+const promises = [
+  { heading: 'Stories from the inside', body: 'Real moments from building real software, not polished case studies written after the fact.' },
+  { heading: 'Checked against data', body: 'Every claim is held up against what actually happened. Conclusions earned, not vibes.' },
+  { heading: 'Honest and ruthless', body: 'Honest about how the work feels, ruthless about what the facts say. Both, every time.' },
+];
+const data = [
+  { '@type': 'WebPage', '@id': `${addressOf('/newsletter')}#newsletter`, url: addressOf('/newsletter'), name: title, description },
+];
+---
+
+<Page route="/newsletter" title={`${title} | ${site.name}`} description={description} data={data}>
+  <div class="page">
+    <h1>Software and AI, from the inside.</h1>
+    <p class="lead">Personal stories checked against actual data. Honest about the feelings, ruthless about the facts.</p>
+    <div class="offer">
+      <ul>
+        {promises.map(({ heading, body }) => (
+          <li><h2>{heading}</h2><p>{body}</p></li>
+        ))}
+      </ul>
+      <div>
+        <Newsletter title="Read it from the inside" description="One email when there is something genuinely worth your time. No spam, no schedule to keep up with, unsubscribe any time." />
+        <noscript><p>Signing up needs JavaScript.</p></noscript>
+      </div>
+    </div>
+    <p>You can read <a href="/blog">what I have written so far</a> first.</p>
+  </div>
+</Page>
+
+<script>
+  import { offerNewsletter } from '../scripts/forms';
+
+  offerNewsletter(document.querySelector<HTMLFormElement>('[data-newsletter]')!);
+</script>
+
+<style>
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 48px 24px 96px;
+  }
+
+  h1 {
+    max-width: 12em;
+    margin: 0;
+    font: 700 clamp(34px, 6vw, 54px) / 1.15 'Lora Variable', Georgia, serif;
+  }
+
+  .lead {
+    max-width: 640px;
+    margin: 20px 0 0;
+    color: var(--blog-text-secondary);
+    font-size: 18px;
+  }
+
+  .offer {
+    display: grid;
+    align-items: start;
+    gap: 32px;
+    margin: 48px 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  ul h2 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    line-height: 1.4;
+  }
+
+  li p {
+    margin: 0;
+    color: var(--blog-text-secondary);
+  }
+
+  .page > p a {
+    color: var(--home-link-active);
+  }
+
+  @media (width >= 900px) {
+    .offer {
+      grid-template-columns: 1fr 1.1fr;
+      gap: 64px;
+    }
+  }
+</style>

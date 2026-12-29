@@ -15,8 +15,7 @@ import 'package:my_portfolio/features/contact/presentation/controllers/contact_c
 /// The contact form, styled as a chat: a greeting bubble, topic chips, the
 /// message, then where to reply. Message first, details second: once someone
 /// has written, giving an email finishes a conversation instead of starting
-/// paperwork. Hosts (the contact panel, the landing phone) provide the
-/// header and the scrolling.
+/// paperwork. Its host provides the header and the scrolling.
 class ContactSection extends StatefulWidget {
   const ContactSection({required this.controller, super.key});
 

@@ -17,12 +17,12 @@
 
 ## What's inside
 
-A Flutter Web app with a landing hub, work and about pages, a contact form, a
-Markdown-driven blog, a newsletter signup, and Bunk: a third-person stealth game, not linked from
-the site yet, in which you sneak out of school past three rivals and two teachers.
-None of it downloads until you open its page. Backend is Firebase
-(Firestore + Analytics + App Check). The blog is plain HTML, written by Astro in `site/`
-from the same Firestore posts. Deploys automatically to Hostinger on every PR merged to
+A Flutter Web landing page with a phone you can pick up, and Bunk: a third-person
+stealth game, not linked from the site yet, in which you sneak out of school past three
+rivals and two teachers. Bunk does not download until you open it. Every other page is
+plain HTML, written by Astro in `site/`: work and case studies, services, about, contact,
+the newsletter, and a blog whose posts come from Firestore. Backend is Firebase
+(Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR merged to
 `main`.
 
 ## Stack
@@ -46,10 +46,7 @@ lib/
 ├── constants/       # Colors, sizes, breakpoints
 └── features/
     ├── landing/
-    ├── about/
-    ├── projects/
     ├── contact/
-    ├── newsletter/
     └── neon_protocol/
         ├── data/         # the school's map, story, saved settings
         ├── domain/       # game rules in pure Dart
