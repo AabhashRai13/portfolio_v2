@@ -198,7 +198,7 @@ const data = [
 
   .skills {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    grid-template-columns: repeat(3, 1fr);
     gap: 12px;
     margin: 24px 0 0;
     padding: 0;
@@ -291,6 +291,10 @@ const data = [
   }
 
   @media (width >= 700px) {
+    .skills {
+      grid-template-columns: repeat(6, 1fr);
+    }
+
     .experience li {
       grid-template-columns: 1fr 1fr;
     }
