@@ -31,7 +31,9 @@ const services = defineCollection({
     title: z.string(),
     description: z.string().min(70).max(200),
     lead: z.string(),
-    proof: z.array(z.object({ label: z.string(), route: z.string(), why: z.string() })),
+    proof: z.array(z.object({ label: z.string(), route: z.string(), why: z.string() })).default([]),
+    /** Posts by slug. One that is not published is left out of the page. */
+    reading: z.array(z.string()).default([]),
     order: z.number(),
   }),
 });

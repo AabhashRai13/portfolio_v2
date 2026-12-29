@@ -6,6 +6,7 @@ lead: One codebase, two stores, and the same engineer from the first screen to t
 proof:
   - { label: Sadaqa, route: /work/sadaqa, why: A donation and ticketing app with Stripe, Apple Pay and Google Pay. }
   - { label: Public IDPoor, route: /work/idpoor, why: A government service in Cambodia, built from an empty project. }
+reading: [flutter-recommended-architecture, i-thought-i-had-a-clever-solution-i-didnt]
 order: 1
 ---
 
@@ -25,7 +26,3 @@ order: 1
 ## When Flutter is the right choice
 
 Flutter suits an app that should look and behave the same on both platforms, with one team maintaining it. If yours depends heavily on what is particular to Android, such as widgets, background work or the newest system features, I may suggest going native instead. I do both, so the advice is not tied to one of them.
-
-## Further reading
-
-I write about how I work with Flutter: [the architecture I use, without the drama](/blog/flutter-recommended-architecture), and [a notification feature that taught me to talk to the backend team first](/blog/i-thought-i-had-a-clever-solution-i-didnt).

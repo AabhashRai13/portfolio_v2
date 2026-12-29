@@ -31,6 +31,7 @@ const article = /<article class="card prose">[\s\S]*?<\/article>/;
 const picturesWithoutSize = Object.values(pictures).filter(({ width }) => !width).map(({ src }) => src);
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
 
+const dataOf = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))['@graph'];
 const namesIn = (folder) => fs.readdirSync(new URL(`../src/content/${folder}/`, import.meta.url)).map((file) => path.basename(file, '.md'));
 
 test('there is a page for every post, case study and service', () => {
@@ -56,8 +57,7 @@ for (const { route, html } of pages) {
     assert.ok(one(html, /<meta name="description" content="(.*?)"/g).length > (isPost(route) ? 0 : 50));
     assert.equal(one(html, /<link rel="canonical" href="(.*?)"/g), site.url + route);
     assert.equal(one(html, /<meta property="og:url" content="(.*?)"/g), site.url + route);
-    const data = JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g));
-    assert.ok(data['@graph'].length);
+    assert.ok(dataOf(html).length);
   });
 
   test(`${route} links only to pages and files that exist`, (t) => {
@@ -90,6 +90,18 @@ for (const { route, html } of pages) {
     levels.forEach((level, index) => assert.ok(!index || level <= levels[index - 1] + 1, `h${level} after h${levels[index - 1]}`));
   });
 }
+
+test('a service recommends the posts it names, and leaves out one that is not published', () => {
+  for (const name of namesIn('services')) {
+    const written = fs.readFileSync(new URL(`../src/content/services/${name}.md`, import.meta.url), 'utf8');
+    const named = written.match(/^reading: \[(.*)\]$/m)?.[1].split(', ') ?? [];
+    const published = named.filter((slug) => posts.some((post) => post.slug === slug));
+    const { html } = pages.find(({ route }) => route === `/services/${name}`);
+    const linked = [...html.matchAll(/ href="\/blog\/([^"]+)"/g)].map(([, slug]) => slug);
+    assert.deepEqual(linked.sort(), published.sort());
+    assert.equal(html.includes('Further reading'), published.length > 0);
+  }
+});
 
 test('no two pages share a title or a description, posts aside', () => {
   for (const pattern of [/<title>(.*?)<\/title>/g, /<meta name="description" content="(.*?)"/g]) {
