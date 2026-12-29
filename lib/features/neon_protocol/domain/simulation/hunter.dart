@@ -148,7 +148,7 @@ class Hunter {
   double secondsSinceLost = double.infinity;
 
   /// Seconds before he can lay hands on a player whom he has only just
-  /// walked into or made out.
+  /// walked into or made out, or begin to strike him.
   double startledLeft = 0;
 
   /// Whether he has found something of his gone, and keeps his eyes open.

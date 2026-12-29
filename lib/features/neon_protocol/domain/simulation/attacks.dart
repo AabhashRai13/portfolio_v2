@@ -92,7 +92,9 @@ class Attacks {
     final windUp = hunter.windUp;
     if (windUp == null) {
       final canBegin =
-          hunter.restLeft == 0 && _hasInReach(hunter, player, weapon.reach);
+          hunter.restLeft == 0 &&
+          !hunter.isStartled &&
+          _hasInReach(hunter, player, weapon.reach);
       if (canBegin) hunter.windUp = weapon.windUp;
       return false;
     }

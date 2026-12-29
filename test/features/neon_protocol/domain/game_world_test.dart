@@ -2017,7 +2017,8 @@ void main() {
   group('a rival', () {
     const yard = ['#########', '#P......#', '#.......#', '#########'];
 
-    /// The rival stands a step east of the player and has seen him.
+    /// The rival stands a step east of the player, has seen him and is over
+    /// the start that it gave him.
     ({GameWorld world, Hunter rival}) setUpon(
       HunterProfile profile, {
       double apart = 0.8,
@@ -2029,7 +2030,7 @@ void main() {
         grid: world.grid,
       )..facing = math.pi;
       world.hunters.add(rival);
-      while (!rival.isChasing) {
+      while (!rival.isChasing || rival.isStartled) {
         run(world);
       }
       return (world: world, rival: rival);
