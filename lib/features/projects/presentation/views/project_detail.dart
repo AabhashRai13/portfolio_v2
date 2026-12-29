@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:my_portfolio/app/navigation/site_navigation.dart';
 import 'package:my_portfolio/app/navigation/site_text_link.dart';
 import 'package:my_portfolio/constants/breakpoints.dart';
 import 'package:my_portfolio/core/presentation/widgets/press_scale.dart';
@@ -266,13 +267,14 @@ class _Details extends StatelessWidget {
           const SizedBox(height: 16),
           // SiteTextLink pads itself for its focus ring; pull it back so its
           // text lines up with the copy above.
-          for (final link in project.links)
+          for (final (label, open) in [
+            ('Read the case study →', () => openHtmlPage(project.caseStudy)),
+            for (final link in project.links)
+              ('View on ${_storeName(link)} ↗', () => onOpenStore(link)),
+          ])
             Transform.translate(
               offset: const Offset(-6, 0),
-              child: SiteTextLink(
-                label: 'View on ${_storeName(link)} ↗',
-                onTap: () => onOpenStore(link),
-              ),
+              child: SiteTextLink(label: label, onTap: open),
             ),
         ],
       ),

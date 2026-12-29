@@ -8,5 +8,6 @@ abstract final class AppRoutes {
   static const String about = '/about';
   static const String contact = '/contact';
   static const String blog = '/blog';
+  static const String services = '/services';
   static const String newsletter = '/newsletter';
 }

@@ -48,6 +48,22 @@ void main() {
     expect(launch.opened, ['/resume.pdf']);
   });
 
+  testWidgets('Services opens the HTML page, from the bar and the menu', (
+    tester,
+  ) async {
+    setViewSize(tester, const Size(1440, 900));
+    await pumpRouted(tester, bar);
+    await tester.tap(find.text('Services'));
+
+    setViewSize(tester, const Size(390, 844));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Services'));
+    await tester.pumpAndSettle();
+    expect(launch.opened, ['/services', '/services']);
+  });
+
   testWidgets('contact opens the panel, not a route', (tester) async {
     setViewSize(tester, const Size(1440, 900));
     await pumpRouted(tester, bar);

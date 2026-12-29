@@ -34,11 +34,15 @@ void openSiteSection(
     return;
   }
   if (section.isHtmlPage) {
-    unawaited(getIt<AppLaunchService>().openPage(section.route));
+    openHtmlPage(section.route);
     return;
   }
   unawaited(context.push<void>(section.route));
 }
+
+/// Opens a page that is served beside the app rather than drawn by it.
+void openHtmlPage(String route) =>
+    unawaited(getIt<AppLaunchService>().openPage(route));
 
 Future<void> openResume() => openExternal(SnsLinks.resume);
 
