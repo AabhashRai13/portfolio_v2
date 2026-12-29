@@ -51,7 +51,7 @@ for (const { route, html } of pages) {
   });
 
   test(`${route} describes its pictures and skips no heading level`, () => {
-    for (const [picture] of html.matchAll(/<img[^>]*>/g)) {
+    for (const [picture] of html.matchAll(/<img(?:[^>"]|"[^"]*")*>/g)) {
       assert.match(picture, / alt[= >]/, picture);
       for (const size of [/ width="?\d/, / height="?\d/]) assert.match(picture, size, 'the page would jump as this loads');
     }
