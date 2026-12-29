@@ -128,10 +128,6 @@ class AppRouter {
             ),
           ),
         ),
-        GoRoute(
-          path: AppRoutes.content,
-          redirect: (context, state) => AppRoutes.home,
-        ),
       ],
     );
   }
