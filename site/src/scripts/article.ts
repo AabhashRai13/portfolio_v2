@@ -70,16 +70,26 @@ async function showComments(readers: Readers): Promise<void> {
 }
 
 async function countView(readers: Readers): Promise<void> {
-  let views = await readers.countViews(post);
-  if (isLive && !hasViewed(slug)) {
-    await readers.addView(post, sessionId());
-    rememberView(slug);
-    record('blog_post_viewed', { slug });
-    views++;
-  }
+  const views = await readers.countViews(post);
   const label = find<HTMLElement>('[data-views]');
-  label.textContent = plural(views, 'read');
-  label.hidden = false;
+  const show = (count: number) => {
+    label.textContent = plural(count, 'read');
+    label.hidden = false;
+  };
+  if (await addView(readers)) show(views + 1);
+  else show(views);
+}
+
+async function addView(readers: Readers): Promise<boolean> {
+  if (!isLive || hasViewed(slug)) return false;
+  try {
+    await readers.addView(post, sessionId());
+  } catch {
+    return false;
+  }
+  rememberView(slug);
+  record('blog_post_viewed', { slug });
+  return true;
 }
 
 async function offerLikes(readers: Readers): Promise<void> {
@@ -114,14 +124,34 @@ async function offerLikes(readers: Readers): Promise<void> {
   find<HTMLElement>('[data-love]').hidden = false;
 }
 
+type Field = HTMLInputElement | HTMLTextAreaElement;
+
+const isTooShort = ({ value, minLength }: Field) => value.length < minLength;
+
+/** Browsers count spaces as an answer, and Firestore does not. */
+function isFilledIn(form: HTMLFormElement): boolean {
+  for (const field of form.querySelectorAll<Field>('input, textarea')) {
+    field.value = field.value.trim();
+    if (isTooShort(field)) field.setCustomValidity(`Please write at least ${field.minLength} characters.`);
+  }
+  return form.reportValidity();
+}
+
 /** Shows a form and runs `send` on it, telling the reader how it went. */
-function offerForm(form: HTMLFormElement, busyLabel: string, failure: string, send: (values: FormData) => Promise<string>): void {
+function offerForm(
+  form: HTMLFormElement,
+  busyLabel: string,
+  explain: (error: unknown) => string | Promise<string>,
+  send: (values: FormData) => Promise<string>,
+): void {
   const button = form.querySelector<HTMLButtonElement>('button')!;
   const feedback = form.querySelector('.feedback')!;
   const label = button.textContent;
   form.hidden = false;
+  form.addEventListener('input', ({ target }) => (target as Field).setCustomValidity(''));
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!isFilledIn(form)) return;
     if (!isLive) {
       feedback.textContent = copyNotice;
       return;
@@ -132,8 +162,8 @@ function offerForm(form: HTMLFormElement, busyLabel: string, failure: string, se
     try {
       feedback.textContent = await send(new FormData(form));
       form.reset();
-    } catch {
-      feedback.textContent = failure;
+    } catch (error) {
+      feedback.textContent = await explain(error);
     } finally {
       button.disabled = false;
       button.textContent = label;
@@ -141,13 +171,13 @@ function offerForm(form: HTMLFormElement, busyLabel: string, failure: string, se
   });
 }
 
-const text = (values: FormData, name: string) => String(values.get(name) ?? '').trim();
+const text = (values: FormData, name: string) => String(values.get(name) ?? '');
 
 function offerComments(readers: Readers): void {
   offerForm(
     find('[data-comment-form]'),
     'Sending...',
-    'Unable to post your comment right now. Please try again later.',
+    () => 'Unable to post your comment right now. Please try again later.',
     async (values) => {
       await readers.addComment(post, text(values, 'name'), text(values, 'message'));
       record('blog_comment_submitted', { slug });
@@ -157,11 +187,13 @@ function offerComments(readers: Readers): void {
 }
 
 function offerNewsletter(): void {
+  const unreachable = 'The newsletter service is unreachable right now. Please try again later.';
+  const load = () => import('./newsletter');
   offerForm(
     find('[data-newsletter]'),
     'Subscribing...',
-    'The newsletter service is unreachable right now. Please try again later.',
-    async (values) => (await import('./newsletter')).subscribe(text(values, 'email')),
+    async (error) => (await load().catch(() => null))?.reasonOf(error) ?? unreachable,
+    async (values) => (await load()).subscribe(text(values, 'email')),
   );
 }
 
