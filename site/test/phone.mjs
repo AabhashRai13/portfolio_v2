@@ -53,12 +53,16 @@ async function openHome({ width = 1440, height = 900, touch = false } = {}) {
   await page.until(`!document.querySelector('.phone').checkVisibility({ visibilityProperty: true })`);
   await page.until(`document.querySelector('${tile('/work')}')`);
   const hands = handsOn(page);
-  const scrolled = () => page.run('Math.round(scrollY)');
+  /** A key scrolls smoothly, and the next step must not begin on the way. */
+  const stopScrolling = () =>
+    page.until(`new Promise((resume) => { const from = scrollY; setTimeout(() => resume(scrollY === from), 150); })`);
   return {
     ...page,
     ...hands,
-    scrolled,
-    toTop: () => page.run(`scrollTo({ top: 0, behavior: 'instant' })`),
+    toTop: async () => {
+      await stopScrolling();
+      await page.run(`scrollTo({ top: 0, behavior: 'instant' })`);
+    },
     hasScrolled: () => page.until('scrollY > 20'),
     /** Lets a wrong move show itself. */
     settle: () => new Promise((resume) => setTimeout(resume, 700)),

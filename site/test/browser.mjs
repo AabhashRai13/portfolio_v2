@@ -418,6 +418,7 @@ test('YouTube is asked for nothing until the video is played', async (t) => {
   assert.equal(requests.filter(({ url }) => url.includes('youtube')).length, 0);
   await page.run(`document.querySelector('[data-video]').click()`);
   await page.until(`document.querySelector('.video iframe')`);
+  for (let waits = 0; waits < 20 && !requests.some(({ url }) => url.includes('youtube')); waits++) await wait(100);
   assert.ok(requests.some(({ url }) => url.includes('youtube')));
 });
 
