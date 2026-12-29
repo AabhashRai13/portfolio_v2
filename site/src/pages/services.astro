@@ -17,10 +17,9 @@ const data = [
     url: addressOf('/services'),
     name: title,
     description,
-    provider: author,
     itemListElement: services.map(({ id, data: { name, description: about } }) => ({
       '@type': 'Offer',
-      itemOffered: { '@type': 'Service', name, description: about, url: addressOf(serviceRoute(id)) },
+      itemOffered: { '@type': 'Service', name, description: about, url: addressOf(serviceRoute(id)), provider: author },
     })),
   },
 ];
