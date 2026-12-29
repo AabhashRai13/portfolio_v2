@@ -37,6 +37,9 @@ class _PhoneAppState extends State<PhoneApp> with TickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncMotion();
+    // Tab goes on to the page after the last tile, instead of round again.
+    FocusScope.of(context).traversalEdgeBehavior =
+        TraversalEdgeBehavior.leaveFlutterView;
   }
 
   @override
@@ -77,18 +80,21 @@ class _PhoneAppState extends State<PhoneApp> with TickerProviderStateMixin {
       title: null,
       theme: setting.isDark ? kDarkTheme : kLightTheme,
       themeAnimationDuration: Duration.zero,
-      home: TickerMode(
-        enabled: setting.isInView,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fromRect(
-                rect: setting.corner & (LandingPhone.size * setting.scale),
-                child: FittedBox(child: phone),
-              ),
-            ],
+      // Not a `home`: a first route takes the keyboard's focus from the page.
+      builder: (context, _) => Overlay.wrap(
+        child: TickerMode(
+          enabled: setting.isInView,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fromRect(
+                  rect: setting.corner & (LandingPhone.size * setting.scale),
+                  child: FittedBox(child: phone),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -39,6 +39,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
     position: relative;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-height: 100svh;
     padding: 10px;
     overflow: clip;
@@ -103,7 +104,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
   h1 {
     margin: 14px 0 0;
-    font: 900 min(88px, 21.5vw) / 0.92 Display, 'Arial Narrow', sans-serif;
+    font: 900 min(88px, (100vw - 52px) / 5) / 0.92 Display, 'Arial Narrow', sans-serif;
     letter-spacing: -0.01em;
     text-transform: uppercase;
     white-space: nowrap;

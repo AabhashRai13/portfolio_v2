@@ -96,11 +96,29 @@ void main() {
     expect(links.map((link) => link.uri!.path), ['/work', '/about', '/blog']);
   });
 
+  testWidgets('each tile is read out once, by what it opens', (tester) async {
+    await showPhone(tester);
+    for (final section in SiteSection.values) {
+      expect(find.bySemanticsLabel('Open ${section.label}'), findsOne);
+    }
+  });
+
+  testWidgets('the phone leaves the keyboard focus with the page', (
+    tester,
+  ) async {
+    await showPhone(tester);
+    expect(
+      FocusManager.instance.primaryFocus,
+      isIn([null, FocusManager.instance.rootScope]),
+    );
+  });
+
   testWidgets('Enter on a tile opens its page through the page', (
     tester,
   ) async {
     final host = await showPhone(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    final tile = find.byKey(LandingWidgetGrid.keyFor(SiteSection.work));
+    FocusScope.of(tester.element(tile)).nextFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump(LandingGridViewModel.keyPressHold);

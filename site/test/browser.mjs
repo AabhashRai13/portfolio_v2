@@ -272,6 +272,15 @@ test('a narrow window has no phone, and a wide one gets it back', async (t) => {
   await page.until(`told.removed === 7 && ${isDrawingShown}`);
 });
 
+for (const width of [360, 390, 768]) {
+  test(`everything on the first screen fits a window of ${width} px`, async (t) => {
+    const page = await open(t, `${live}/`, { width, height: 844 });
+    await page.until('document.fonts.status === "loaded"');
+    const right = await page.run(`Math.max(...[...document.querySelectorAll('.glass, .glass :is(h1, p, a, button)')].map((part) => { const range = document.createRange(); range.selectNodeContents(part); return Math.max(part.getBoundingClientRect().right, range.getBoundingClientRect().right); }))`);
+    assert.ok(right <= width, `something reaches ${right}`);
+  });
+}
+
 test('without Flutter the drawing stays, and its tiles are links', async (t) => {
   const page = await open(t, `${live}/`);
   assert.ok(requests.some(({ url }) => url.endsWith('/flutter_bootstrap.js')));

@@ -55,33 +55,33 @@ class LandingTile extends StatelessWidget {
                 onFocusChange: onFocusChange,
                 hoverColor: Colors.transparent,
                 focusColor: Colors.transparent,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ExcludeSemantics(
-                      child: LandingTilePreview(
+                child: ExcludeSemantics(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      LandingTilePreview(
                         section: section,
                         foreground: foreground,
                       ),
-                    ),
-                    Positioned(
-                      left: 12,
-                      top: 10,
-                      child: Text(
-                        section.label.toUpperCase(),
-                        style: SiteText.label(foreground, size: 11),
-                      ),
-                    ),
-                    if (active)
                       Positioned(
-                        right: 10,
-                        bottom: 8,
+                        left: 12,
+                        top: 10,
                         child: Text(
-                          'OPEN →',
-                          style: SiteText.label(foreground, size: 10),
+                          section.label.toUpperCase(),
+                          style: SiteText.label(foreground, size: 11),
                         ),
                       ),
-                  ],
+                      if (active)
+                        Positioned(
+                          right: 10,
+                          bottom: 8,
+                          child: Text(
+                            'OPEN →',
+                            style: SiteText.label(foreground, size: 10),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -28,10 +28,16 @@ a reader sees.
 
 ## Pages are HTML, and Flutter is for what moves
 
-Work, About, Contact, Newsletter, Services and the case studies are HTML pages in `site/`,
-for the same reason as the blog. Flutter still draws the landing with its phone, and the
-games. Everything the app links to beyond those is a page of its own, so opening one
-leaves the app.
+Every page is HTML from `site/`, for the same reason as the blog. Flutter draws two
+things: the phone on the home page and the games. They are separate builds from the same
+code, `lib/main_phone.dart` and `lib/main.dart`, so the phone brings no game and no
+Firebase with it.
+
+The home page arrives with a phone drawn in CSS, whose tiles are ordinary links. On a
+window at least 1000 px wide, `site/src/scripts/phone.ts` loads Flutter and swaps the real
+phone in. If that fails the drawing stays, and a narrower window never downloads Flutter.
+The page owns the address, the theme, analytics and the contact service; the phone tells
+it what happened through `lib/phone/phone_host.dart`.
 
 ## Project data lives in the code
 
@@ -76,9 +82,10 @@ live site.
 Search engines are verified with a DNS record. A verification file ending in `.html`
 would be redirected away from its address.
 
-## Each build of the app has its own folder
+## Each build of an app has its own folder
 
-The app is served from `/app/<hash>/`, named after its contents, while its pages keep
+The apps are served from `/phone-app/<hash>/` and `/game-app/<hash>/`, named after their
+contents, while pages keep
 their addresses. Browsers can then keep every file for a year, and an update can never
 mix old files with new. The previous build stays for one more deploy, for pages someone
 already has open. The audio package does not know about this folder, so the game gives it
