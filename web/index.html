@@ -14,6 +14,53 @@
     <title>Aabhash Rai | Mobile App Developer for iOS &amp; Android</title>
     <meta name="description"
         content="Aabhash Rai is a Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities, healthcare, government and NGOs. Available for freelance projects and full-time roles.">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": "https://aabhashrai.com/#website",
+                "url": "https://aabhashrai.com/",
+                "name": "Aabhash Rai",
+                "description": "Portfolio of Aabhash Rai, a Sydney-based mobile app developer for iOS and Android.",
+                "inLanguage": "en",
+                "publisher": { "@id": "https://aabhashrai.com/#person" }
+            },
+            {
+                "@type": "ProfilePage",
+                "@id": "https://aabhashrai.com/#profile",
+                "url": "https://aabhashrai.com/",
+                "name": "Aabhash Rai | Mobile App Developer for iOS & Android",
+                "isPartOf": { "@id": "https://aabhashrai.com/#website" },
+                "mainEntity": { "@id": "https://aabhashrai.com/#person" }
+            },
+            {
+                "@type": "Person",
+                "@id": "https://aabhashrai.com/#person",
+                "name": "Aabhash Rai",
+                "url": "https://aabhashrai.com/",
+                "jobTitle": "Mobile App Developer",
+                "description": "Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities, healthcare, government and NGOs. Available for freelance projects and full-time roles.",
+                "email": "mailto:raiaabhash3@gmail.com",
+                "address": {
+                    "@type": "PostalAddress",
+                    "addressLocality": "Sydney",
+                    "addressCountry": "AU"
+                },
+                "knowsAbout": [
+                    "iOS", "Android", "Kotlin", "Jetpack Compose", "Flutter", "Firebase",
+                    "Stripe", "Apple Pay", "Google Pay", "Node.js", "Software testing", "CI/CD"
+                ],
+                "sameAs": [
+                    "https://github.com/AabhashRai13/",
+                    "https://linkedin.com/in/aabhashrai/",
+                    "https://www.instagram.com/_aabhash13/"
+                ]
+            }
+        ]
+    }
+    </script>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
@@ -77,13 +124,37 @@
             50% { opacity: 0.55; }
         }
 
+        #static-profile {
+            max-width: 640px;
+            margin: 0 auto;
+            padding: 48px 24px;
+            color: #5C4033;
+            font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+            line-height: 1.5;
+        }
+
+        #static-profile a {
+            color: inherit;
+        }
+
         @media (prefers-color-scheme: dark) {
             body, #loader {
                 background: #1C1512;
                 color: #F3E3D3;
             }
+
+            #static-profile {
+                color: #F3E3D3;
+            }
         }
     </style>
+    <noscript>
+        <style>
+            #loader {
+                display: none;
+            }
+        </style>
+    </noscript>
     <script>
         // One-time cleanup for visitors who registered a service worker from an earlier
         // deploy. Unregister it and purge its caches so they stop being served stale
@@ -106,6 +177,29 @@
         <h1>Aabhash Rai</h1>
         <p>Mobile app developer · iOS &amp; Android</p>
     </div>
+    <!-- The app needs JavaScript; this is the page for readers and agents without it. -->
+    <noscript>
+        <main id="static-profile">
+            <h1>Aabhash Rai</h1>
+            <p>Sydney-based mobile app developer with 6+ years building iOS and Android apps for charities,
+                healthcare, government and NGOs. Open to freelance projects and full-time roles.</p>
+            <nav aria-label="Site">
+                <ul>
+                    <li><a href="/about">About</a></li>
+                    <li><a href="/work">Work</a></li>
+                    <li><a href="/blog">Blog</a></li>
+                    <li><a href="/contact">Contact</a></li>
+                    <li><a href="/resume.pdf">Resume (PDF)</a></li>
+                    <li><a href="/index.md">Full profile as plain text</a></li>
+                </ul>
+            </nav>
+            <p>Email: <a href="mailto:raiaabhash3@gmail.com">raiaabhash3@gmail.com</a></p>
+            <p>
+                <a href="https://linkedin.com/in/aabhashrai/" rel="me">LinkedIn</a> ·
+                <a href="https://github.com/AabhashRai13/" rel="me">GitHub</a>
+            </p>
+        </main>
+    </noscript>
     <script>
         window.addEventListener('flutter-first-frame', function () {
             var loader = document.getElementById('loader');
