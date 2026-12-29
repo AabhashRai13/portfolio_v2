@@ -141,6 +141,14 @@ test('a phone held by a tile follows the pointer out of its outline, and springs
   assert.equal(await page.run('location.pathname'), '/');
 });
 
+test('a click without a mouse, as a screen reader makes, still counts after a pull', async () => {
+  const page = await openHome();
+  await page.drag(await page.centreOf(tile('/blog')), 200);
+  await page.settle();
+  await page.run(`document.querySelector('.box [flt-tappable][role=button]').click()`);
+  await page.until(`document.querySelector('.box textarea')`);
+});
+
 test('a press on the edge of the phone gives no tile the focus', async () => {
   const page = await openHome();
   const { x, y } = await page.centreOf(phone);

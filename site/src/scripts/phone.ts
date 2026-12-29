@@ -69,7 +69,9 @@ function handPressesOver(box: Element): void {
   addEventListener(
     'click',
     (event) => {
-      if (press?.pointerType !== 'mouse' || !box.contains(event.target as Node)) return;
+      // A screen reader's click belongs to no pointer.
+      const endsPress = (event as PointerEvent).pointerId === press?.pointerId;
+      if (!press || !endsPress || press.pointerType !== 'mouse' || !box.contains(event.target as Node)) return;
       const pulled = Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY);
       if (pulled <= mouseSlop) return;
       event.preventDefault();
