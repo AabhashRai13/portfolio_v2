@@ -7,20 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/release/release_manifest.dart';
 import '../helpers/sample_release.dart';
-
-/// Keeps assets in a folder per tag, as the real one keeps them on GitHub.
-const _standIn = r'''
-#!/usr/bin/env bash
-echo "$*" >> "$SHELF/calls"
-shift; action=$1; tag=$2; shift 2
-case "$action" in
-  view) [ -d "$SHELF/$tag" ] || exit 1; ls "$SHELF/$tag" ;;
-  create) mkdir "$SHELF/$tag" ;;
-  upload) cp "$1" "$SHELF/$tag/" ;;
-  download) cp "$SHELF/$tag/$2" "$4/" ;;
-  delete-asset) rm "$SHELF/$tag/$1" ;;
-esac
-''';
+import '../helpers/stand_in_tools.dart';
 
 void main() {
   late Directory home;
@@ -33,11 +20,8 @@ void main() {
     build = Directory('${home.path}/build');
     putSampleBuild(build);
     shelf = Directory('${home.path}/shelf')..createSync();
-    final tools = Directory('${home.path}/tools')..createSync();
-    File('${tools.path}/gh').writeAsStringSync(_standIn.trimLeft());
-    Process.runSync('chmod', ['+x', '${tools.path}/gh']);
     environment = {
-      'PATH': '${tools.path}:${Platform.environment['PATH']}',
+      'PATH': pathWith({'gh': githubStandIn}, within: home),
       'SHELF': shelf.path,
     };
   });
@@ -95,9 +79,30 @@ void main() {
     const unknown = '20200101T000000Z-0000000';
     final back = Directory('${home.path}/back');
     final result = store(['fetch', unknown, back.path]);
-    expect(result.exitCode, 1);
+    expect(result.exitCode, 3);
     expect(result.stderr, contains('no stored release $unknown'));
     expect(back.existsSync(), isFalse);
+  });
+
+  test('before anything is stored, a release is refused the same way', () {
+    const id = '20200101T000000Z-0000000';
+    expect(store(['fetch', id, '${home.path}/back']).exitCode, 3);
+  });
+
+  test('an outage at GitHub is never taken for an empty store', () {
+    final saved = saveOneFrom(1);
+    environment['OUTAGE'] = 'HTTP 502: Bad Gateway';
+    for (final command in [
+      ['list'],
+      ['fetch', saved.id, '${home.path}/back'],
+      ['save', '${home.path}/release-1'],
+      ['prune'],
+    ]) {
+      final result = store(command);
+      expect(result.exitCode, 1, reason: command.first);
+      expect(result.stderr, contains('HTTP 502: Bad Gateway'));
+      expect(result.stderr, isNot(contains('no stored release')));
+    }
   });
 
   test('anything that is not a release id never reaches GitHub', () {
