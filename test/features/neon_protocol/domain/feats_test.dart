@@ -167,3 +167,12 @@ void main() {
     });
   });
 }
+      bool hasFoughtBack = false,
+      hasFoughtBack: hasFoughtBack,
+
+    test('calls nobody a ghost who was caught or hit somebody', () {
+      expect(card(caught: 1).nickname, 'the Chancer');
+      expect(card(caught: 1, feats: 7).nickname, 'the Chancer');
+      expect(card(hasFoughtBack: true).nickname, 'the Scrapper');
+      expect(card(hasFoughtBack: true, feats: 7).nickname, 'the Scrapper');
+    });

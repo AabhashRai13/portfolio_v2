@@ -166,10 +166,11 @@ class ReportCard {
     required bool hasFoughtBack,
   }) {
     if (timesCaught >= 2) return 'the Regular';
-    if (chases == 0) return feats >= _featsOfAFox ? 'the Fox' : 'the Ghost';
     if (hasFoughtBack) return 'the Scrapper';
     if (chases >= _chasesOfAnEel) return 'the Eel';
-    return feats >= _featsOfAFox ? 'the Fox' : 'the Chancer';
+    if (timesCaught > 0) return 'the Chancer';
+    if (feats >= _featsOfAFox) return 'the Fox';
+    return chases == 0 ? 'the Ghost' : 'the Chancer';
   }
 
   static Grade _markForTime(double seconds, double parSeconds) {
