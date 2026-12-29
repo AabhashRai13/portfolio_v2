@@ -1,0 +1,148 @@
+{
+  "home": {
+    "light": {
+      "heroGradient": [
+        "#FFF1E6",
+        "#F5DCC6",
+        "#D7B49E",
+        "#B08968"
+      ],
+      "sectionBackground": "#FFF1E6",
+      "surfaceCard": "#FFFFFF",
+      "surfaceMuted": "#F7F8FA",
+      "glassFill": "#FFFFFF26",
+      "glassBorder": "#FFFFFF40",
+      "glassHighlightStrong": "#FFFFFF33",
+      "glassHighlightSoft": "#FFFFFF0D",
+      "textStrong": "#5C4033",
+      "textSecondary": "#6B4F3A",
+      "onAccent": "#FFFFFF",
+      "primaryAccent": "#BFA181",
+      "secondaryAccent": "#E6A4A4",
+      "accentGradient": [
+        "#BFA181",
+        "#E6A4A4"
+      ],
+      "nameGradient": [
+        "#5C4033",
+        "#E6A4A4"
+      ],
+      "shadowColor": "#000000",
+      "taglineText": "#A67B5B",
+      "linkActive": "#9E4F52",
+      "mediaForeground": "#FFFFFF",
+      "stageGlow": [
+        "#F9D5BF",
+        "#DCCFE8"
+      ]
+    },
+    "dark": {
+      "heroGradient": [
+        "#1A1410",
+        "#231A12",
+        "#2E2118",
+        "#3A2A1C"
+      ],
+      "sectionBackground": "#1A1410",
+      "surfaceCard": "#241C16",
+      "surfaceMuted": "#2C231C",
+      "glassFill": "#FFFFFF14",
+      "glassBorder": "#FFFFFF1F",
+      "glassHighlightStrong": "#FFFFFF0F",
+      "glassHighlightSoft": "#FFFFFF05",
+      "textStrong": "#F2E4D1",
+      "textSecondary": "#B8A896",
+      "onAccent": "#FFFFFF",
+      "primaryAccent": "#D4B896",
+      "secondaryAccent": "#E6A4A4",
+      "accentGradient": [
+        "#D4B896",
+        "#E6A4A4"
+      ],
+      "nameGradient": [
+        "#F2E4D1",
+        "#E6A4A4"
+      ],
+      "shadowColor": "#000000",
+      "taglineText": "#D4B896",
+      "linkActive": "#E6A4A4",
+      "mediaForeground": "#FFFFFF",
+      "stageGlow": [
+        "#3D2A20",
+        "#2E2838"
+      ]
+    }
+  },
+  "blog": {
+    "light": {
+      "pageGradient": [
+        "#FFFBF7",
+        "#FFF4EA",
+        "#FFFFFF"
+      ],
+      "surfaceElevated": "#FFFFFF",
+      "surfaceSubtle": "#FFF8F1",
+      "borderSoft": "#F1E2D3",
+      "dividerSoft": "#F0E5DA",
+      "textStrong": "#2D241E",
+      "textSecondary": "#7A6757",
+      "textMuted": "#9A8C80",
+      "metaAccent": "#BFA181",
+      "tagChipBackground": "#F4EEEA",
+      "tagChipForeground": "#8B7D72",
+      "tagChipBorder": "#BFA18129",
+      "headerGradient": [
+        "#FFFCF8",
+        "#FFF5EB"
+      ],
+      "engagementGradient": [
+        "#FFFFFF",
+        "#FFFAF4"
+      ],
+      "codeBlockGradient": [
+        "#FFFCF8",
+        "#F8EEE4"
+      ],
+      "codeBlockBorder": "#DEC7B2",
+      "codeInlineColor": "#7A4D3A",
+      "serifBodyColor": "#2D241E",
+      "serifMutedColor": "#7A6757",
+      "shadowColor": "#00000014"
+    },
+    "dark": {
+      "pageGradient": [
+        "#1A1410",
+        "#221A14",
+        "#160F0B"
+      ],
+      "surfaceElevated": "#241C16",
+      "surfaceSubtle": "#2C231C",
+      "borderSoft": "#3D2F24",
+      "dividerSoft": "#3A2E24",
+      "textStrong": "#F2E4D1",
+      "textSecondary": "#C4B3A0",
+      "textMuted": "#8A7868",
+      "metaAccent": "#D4B896",
+      "tagChipBackground": "#332820",
+      "tagChipForeground": "#C4B3A0",
+      "tagChipBorder": "#D4B8963D",
+      "headerGradient": [
+        "#2A2118",
+        "#1F1811"
+      ],
+      "engagementGradient": [
+        "#2A2118",
+        "#1F1811"
+      ],
+      "codeBlockGradient": [
+        "#1F1811",
+        "#160F0B"
+      ],
+      "codeBlockBorder": "#4A3A2C",
+      "codeInlineColor": "#E6B894",
+      "serifBodyColor": "#E8DAC5",
+      "serifMutedColor": "#B8A896",
+      "shadowColor": "#00000066"
+    }
+  }
+}
