@@ -1,3 +1,18 @@
+/* The app's own cuts of Archivo, from assets/fonts. */
+@font-face {
+  font-family: Display;
+  src: url('../fonts/archivo-extra-condensed-black.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Tagline;
+  src: url('../fonts/archivo-condensed-extrabold.woff2') format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+
 *,
 ::before,
 ::after {
@@ -78,9 +93,7 @@ svg {
 
 .top-bar .name {
   margin-right: auto;
-  font: 900 28px/0.92 'Archivo Variable', sans-serif;
-  /* font-stretch would be folded into the shorthand above, which rejects it. */
-  font-variation-settings: 'wdth' 62;
+  font: 900 28px/0.92 Display, 'Arial Narrow', sans-serif;
   letter-spacing: -0.01em;
   text-transform: uppercase;
   text-decoration: none;
