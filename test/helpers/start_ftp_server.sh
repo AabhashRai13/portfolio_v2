@@ -16,9 +16,17 @@ echo "site:$(openssl passwd -6 rehearsal):$(id -u):$(id -g)::$home/site:/bin/fal
 chmod 600 "$home/users" "$home/key.pem"
 modules=$(dirname "$(find /usr/lib -name mod_tls.so | head -1)")
 
+# Some builds hold these parts already, others keep them in files.
+load_modules() {
+  local name
+  for name in ls xfer tls; do
+    [ ! -f "$modules/mod_$name.so" ] || echo "LoadModule mod_$name.c"
+  done
+}
+
 cat >"$home/proftpd.conf" <<CONF
 ModulePath $modules
-LoadModule mod_tls.c
+$(load_modules)
 ServerType standalone
 ServerName rehearsal
 DefaultServer on
@@ -29,7 +37,9 @@ Group $(id -gn)
 PidFile $home/proftpd.pid
 ScoreboardFile $home/scoreboard
 SystemLog $home/server.log
-DelayEngine off
+<IfModule mod_delay.c>
+  DelayEngine off
+</IfModule>
 AuthOrder mod_auth_file.c
 AuthUserFile $home/users
 RequireValidShell off
@@ -45,7 +55,11 @@ TLSRSACertificateKeyFile $home/key.pem
 TLSLog $home/tls.log
 CONF
 
-sudo proftpd -c "$home/proftpd.conf" || {
-  cat "$home/server.log" >&2
+# AppArmor would keep the server out of a folder that is not its usual one.
+unconfined=()
+! aa-enabled --quiet 2>/dev/null || unconfined=(aa-exec -p unconfined --)
+
+sudo "${unconfined[@]}" proftpd -c "$home/proftpd.conf" || {
+  [ ! -f "$home/server.log" ] || cat "$home/server.log" >&2
   exit 1
 }

@@ -61,6 +61,7 @@ ${_modules.map((name) => '<IfModule !${name}_module>\n'
           '<IfFile "$modules/mod_$name.so">\n'
           'LoadModule ${name}_module "$modules/mod_$name.so"\n'
           '</IfFile>\n</IfModule>').join('\n')}
+TypesConfig /dev/null
 AddType text/html .html
 DocumentRoot "${root.resolveSymbolicLinksSync()}"
 DirectoryIndex index.html
@@ -114,7 +115,7 @@ DirectoryIndex index.html
       action,
     ]);
     if (result.exitCode != 0) {
-      throw StateError('Apache would not $action: ${result.stderr}');
+      throw StateError('Apache would not $action: ${result.stderr}$_errors');
     }
   }
 
@@ -128,8 +129,12 @@ DirectoryIndex index.html
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
     }
-    final errors = File('${_home.path}/error.log').readAsStringSync();
-    throw StateError('Apache did not start: $errors');
+    throw StateError('Apache did not start: $_errors');
+  }
+
+  String get _errors {
+    final log = File('${_home.path}/error.log');
+    return log.existsSync() ? log.readAsStringSync() : '';
   }
 
   static Future<int> _freePort() async {

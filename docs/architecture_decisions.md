@@ -65,7 +65,8 @@ would be redirected away from its address.
 The app is served from `/app/<hash>/`, named after its contents, while its pages keep
 their addresses. Browsers can then keep every file for a year, and an update can never
 mix old files with new. The previous build stays for one more deploy, for pages someone
-already has open.
+already has open. The audio package does not know about this folder, so the game gives it
+the whole address of each sound.
 
 ## Deploys go one at a time, and new files go first
 
@@ -74,10 +75,12 @@ cut short. New files go up first, then the pages that use them, then the server 
 and old files are deleted last, so a stalled upload leaves the site working.
 `blog-media/`, where blog images are uploaded by hand, is never touched.
 
-After each deploy the live site is compared with what was sent, and the release is kept.
+Each release is stored before it is uploaded, so one that goes wrong half way can still
+be fetched. After the upload every file on the live site is compared with what was sent.
 To go back, run "Deploy the live site" from the Actions tab with `rollback_to` set to a
 release id. The ids are on the `site-releases` pre-release and in the live
-`deploy-manifest.json`. A rollback builds nothing. The next deploy of `main` replaces it.
+`deploy-manifest.json`. A stored release may have failed its check, so look at its run
+first. A rollback builds nothing. The next deploy of `main` replaces it.
 
 ## Copies of the site stay quiet
 

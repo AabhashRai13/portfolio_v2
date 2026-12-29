@@ -6,6 +6,8 @@ import 'package:flame_audio/flame_audio.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/game_sound.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/sound_address_stub.dart'
+    if (dart.library.js_interop) 'package:my_portfolio/features/neon_protocol/presentation/engine/audio/sound_address_web.dart';
 import 'package:vector_math/vector_math.dart';
 
 /// Every method may fail: browsers block sound for many reasons.
@@ -177,7 +179,7 @@ class FlameSoundPlayer implements SoundPlayer {
 
   @override
   Future<void> load(GameSound sound) async {
-    final files = [for (final file in sound.files) 'neon_protocol/$file'];
+    final files = sound.files.map(soundAddress).toList();
     await FlameAudio.audioCache.loadAll(files);
     _effects[sound] = _Effect(await _makePlayers(files));
   }

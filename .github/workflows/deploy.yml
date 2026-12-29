@@ -60,7 +60,10 @@ jobs:
               live=$(jq -re .id live-manifest.json)
               echo "Live now: $live"
               echo "LIVE=$live" >> "$GITHUB_ENV"
-              tool/release_store.sh fetch "$live" build/live || echo "::warning::$live is not stored, so pages already open may need a reload."
+              tool/release_store.sh fetch "$live" build/live || {
+                [ $? -eq 3 ] || exit 1
+                echo "::warning::$live is not stored, so pages already open may need a reload."
+              }
               ;;
             404)
               echo "The site has no manifest yet. Files this release does not have stay until the next deploy."
@@ -102,6 +105,12 @@ jobs:
           [ ! -d build/live ] || previous=(--previous build/live)
           dart run tool/assemble_site.dart --build build/web --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
 
+      # Before the upload, because a release that then goes wrong is live and
+      # the next deploy still needs it.
+      - name: Keep the release for rolling back
+        if: env.ROLLBACK_TO == ''
+        run: tool/release_store.sh save build/release
+
       - name: Upload
         timeout-minutes: 60
         env:
@@ -111,14 +120,13 @@ jobs:
         run: tool/upload_release.sh build/release domains/aabhashrai.com/public_html public_html .
 
       - name: Check the live site
+        timeout-minutes: 15
         run: |
           if ! dart run tool/verify_live.dart "$SITE" build/release; then
             echo "::error::The live site does not match this release. To go back, run this workflow with rollback_to: ${LIVE:-none stored yet}"
             exit 1
           fi
 
-      - name: Keep the release for rolling back
+      - name: Remove the oldest stored releases
         if: env.ROLLBACK_TO == ''
-        run: |
-          tool/release_store.sh save build/release
-          tool/release_store.sh prune
+        run: tool/release_store.sh prune

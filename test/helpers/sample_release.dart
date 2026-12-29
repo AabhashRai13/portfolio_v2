@@ -21,6 +21,7 @@ void putSampleBuild(Directory build) => putFiles(build, {
   '.htaccess': File('web/.htaccess').readAsStringSync(),
   'robots.txt': 'User-agent: *',
   'icons/favicon-32x32.png': 'icon',
+  'resume.pdf': 'resume',
   'main.dart.js': 'app',
   'main.dart.js_1.part.js': 'game',
   'assets/fonts.json': '{}',
