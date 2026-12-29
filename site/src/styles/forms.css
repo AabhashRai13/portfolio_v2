@@ -47,8 +47,7 @@ label {
   clip-path: inset(50%);
 }
 
-input,
-textarea {
+form :is(input, textarea) {
   width: 100%;
   padding: 14px 16px;
   border: 1px solid var(--blog-text-muted);
