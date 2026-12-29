@@ -642,6 +642,7 @@ class _Detection extends StatelessWidget {
       isListenedFor: hud.isListenedFor,
       breath: hud.breath,
       undoing: hud.undoing,
+      distraction: hud.distraction,
     ),
     builder: (seen) => switch (seen.awareness) {
       Awareness.chased => _DetectionPlate(
@@ -666,6 +667,9 @@ class _Detection extends StatelessWidget {
         color: GamePalette.pencil,
         eye: PixelArt.eyeOpen,
         pips: (lit: seen.suspicion, outOf: HudState.suspicionSteps),
+      ),
+      Awareness.unnoticed when seen.distraction != null => _distracted(
+        seen.distraction!,
       ),
       Awareness.unnoticed when seen.isCoastClear => const _DetectionPlate(
         'Coast is clear',
@@ -698,6 +702,27 @@ class _Detection extends StatelessWidget {
       },
     },
   );
+}
+
+_DetectionPlate _distracted(Distraction distraction) {
+  final name = distraction.of.fullName;
+  return switch (distraction.opening) {
+    Opening.clear => _DetectionPlate(
+      '$name’s busy. Go!',
+      color: GamePalette.exitGreen,
+      eye: PixelArt.eyeShut,
+    ),
+    Opening.notYet => const _DetectionPlate(
+      'Not yet. Keep low.',
+      color: GamePalette.pencil,
+      eye: PixelArt.eyeOpen,
+    ),
+    Opening.inTheWay => _DetectionPlate(
+      '$name’s in the way',
+      color: GamePalette.pencil,
+      eye: PixelArt.eyeOpen,
+    ),
+  };
 }
 
 class _DetectionPlate extends StatelessWidget {
@@ -779,12 +804,14 @@ class _Prompt extends StatelessWidget {
         hud.interaction != null ||
             hud.isWorthLeaning ||
             hud.isWorthShoving ||
-            hud.lesson != null
+            hud.lesson != null ||
+            hud.aim != null
         ? (
             interaction: hud.interaction,
             isHiding: hud.isHiding,
             isWorthShoving: hud.isWorthShoving,
             lesson: hud.lesson,
+            aim: hud.aim,
           )
         : null,
     builder: (offers) => HudArea(
@@ -793,7 +820,10 @@ class _Prompt extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          if (offers.isWorthShoving) ...[
+          if (offers.aim case final aim?) ...[
+            const PixelIcon(PixelArt.ball, scale: 2),
+            _words(aim),
+          ] else if (offers.isWorthShoving) ...[
             if (isTouched)
               const KeyCap.icon(TouchIcons.shove, label: 'Shove')
             else
@@ -842,7 +872,7 @@ class _Prompt extends StatelessWidget {
     Lesson.throwBall =>
       isTouched
           ? const KeyCap.icon(TouchIcons.throwBall, label: 'Throw')
-          : const KeyCap('Click'),
+          : const KeyCap('Hold click'),
     Lesson.spillMarbles =>
       isTouched
           ? const KeyCap.icon(TouchIcons.marbles, label: 'Marbles')
@@ -860,7 +890,7 @@ class _Prompt extends StatelessWidget {
   static String _teaching(Lesson lesson) => switch (lesson) {
     Lesson.keepLow => 'Keep low',
     Lesson.crawlUnder => 'Crawl under it',
-    Lesson.throwBall => 'Throw a ball to draw him off',
+    Lesson.throwBall => 'Aim a ball past him, and let go',
     Lesson.spillMarbles => 'Spill marbles behind you',
     Lesson.throwDuster => 'Chalk duster in his face',
     Lesson.run => 'Run',

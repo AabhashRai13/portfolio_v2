@@ -26,6 +26,7 @@ enum Giveaway {
   heardHisSteps('heard your footsteps'),
   heardADoor('heard the door'),
   heardABall('came to see about the ball'),
+  sawThroughIt('worked out where the ball came from'),
   heardMarbles('heard the marbles'),
   heardAFall('heard somebody go over'),
   heardTheAlarm('came to the fire alarm'),

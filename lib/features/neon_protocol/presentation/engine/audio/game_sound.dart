@@ -92,6 +92,7 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.checksHidingPlace ||
   GameEventType.gaveUp ||
   GameEventType.foundNothing ||
+  GameEventType.sawThroughIt ||
   GameEventType.cameRound ||
   GameEventType.toldOff ||
   GameEventType.sentPacking ||

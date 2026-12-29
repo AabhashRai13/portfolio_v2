@@ -26,6 +26,9 @@ enum GameEventType {
   checksHidingPlace,
   gaveUp,
   foundNothing,
+
+  /// One who has followed too many balls goes to see who throws them.
+  sawThroughIt,
   cameRound,
 
   /// A teacher has caught one of the rivals on the premises, who runs for it.

@@ -8,7 +8,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster
 import 'package:vector_math/vector_math.dart';
 
 /// Where a throw is meant to come down.
-typedef ThrowTarget = ({Vector2 position, double height});
+typedef ThrowTarget = ({Vector2 position, double height, bool isSomebody});
 
 /// The place the player is watched from: behind him, above him and off his
 /// right shoulder. Where walls leave it no room it comes in close and climbs,
@@ -49,6 +49,11 @@ class ShoulderEye {
 
   static const double _furthestThrow = 12;
   static const double _shortestThrow = 0.6;
+
+  /// How far a throw carries when he looks level, and how much further, as a
+  /// power of e, for each radian that he looks up.
+  static const double _levelThrow = 6;
+  static const double _furtherPerRadian = 2.4;
   static const double _chestHeight = 0.5;
 
   /// How far off a hunter the middle of the view may be and still count as
@@ -185,31 +190,44 @@ class ShoulderEye {
     );
   }
 
-  /// What the middle of the view rests on: a hunter near it, or else the
-  /// floor or the wall behind it.
+  /// A hunter near the middle of the view, or else the floor as far off as he
+  /// means to throw, or the wall in front of it.
   ThrowTarget targetOf(Player player, LevelGrid grid, List<Hunter> hunters) {
     final (aheadX, aheadY) = (math.cos(player.angle), math.sin(player.angle));
     final climb = math.tan(pitch);
-    var reach = _furthestThrow;
-    if (castRay(grid, x, y, aheadX, aheadY, _hit, maxDistance: reach)) {
-      reach = _hit.distance;
-    }
-    final hunter = _hunterInSight(player, grid, hunters, reach, climb);
-    if (hunter != null) {
-      return (position: hunter.position.clone(), height: _chestHeight);
-    }
-    if (climb < 0) reach = math.min(reach, height / -climb);
-    reach = math.max(reach, _back + _shortestThrow);
-    final isRoofed = grid.isRoofed(
-      (x + aheadX * reach).floor(),
-      (y + aheadY * reach).floor(),
+    final isWalled = castRay(
+      grid,
+      x,
+      y,
+      aheadX,
+      aheadY,
+      _hit,
+      maxDistance: _furthestThrow,
     );
+    final toWall = isWalled ? _hit.distance : _furthestThrow;
+    final hunter = _hunterInSight(player, grid, hunters, toWall, climb);
+    if (hunter != null) {
+      return (
+        position: hunter.position.clone(),
+        height: _chestHeight,
+        isSomebody: true,
+      );
+    }
+    final lob =
+        _back + _levelThrow * math.exp(_furtherPerRadian * player.pitch);
+    final hitsWall = isWalled && toWall <= lob;
+    final reach = math.max(math.min(lob, toWall), _back + _shortestThrow);
+    final (reachX, reachY) = (x + aheadX * reach, y + aheadY * reach);
+    final isRoofed = grid.isRoofed(reachX.floor(), reachY.floor());
     return (
-      position: Vector2(x + aheadX * reach, y + aheadY * reach),
-      height: (height + climb * reach).clamp(
-        _nextToNothing,
-        isRoofed ? _highestIndoors : _highestOutdoors,
-      ),
+      position: Vector2(reachX, reachY),
+      height: hitsWall
+          ? (height + climb * reach).clamp(
+              _nextToNothing,
+              isRoofed ? _highestIndoors : _highestOutdoors,
+            )
+          : 0,
+      isSomebody: false,
     );
   }
 

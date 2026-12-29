@@ -13,7 +13,13 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dar
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:vector_math/vector_math.dart';
 
-typedef Noise = ({Vector2 position, double loudness, NoiseKind kind});
+/// A ball is heard where it lands, which is not where it was thrown from.
+typedef Noise = ({
+  Vector2 position,
+  double loudness,
+  NoiseKind kind,
+  Vector2? thrownFrom,
+});
 
 /// Moves the hunters around the school and decides what they notice.
 class HunterBrain {
@@ -23,8 +29,8 @@ class HunterBrain {
 
   /// Suspicion at which a hunter comes over to look.
   static const double curiosity = 0.4;
-  static const double _secondsToRecogniseNearby = 0.7;
-  static const double _extraSecondsPerCell = 0.2;
+  static const double _secondsToRecogniseNearby = 0.9;
+  static const double _extraSecondsPerCell = 0.25;
   static const double _calmPerSecond = 0.2;
   static const double stunSeconds = 4;
 
@@ -32,6 +38,13 @@ class HunterBrain {
   /// while he is busy with somebody else.
   static const double _noticeWhileScolding = 0.35;
   static const double scoldSeconds = 3;
+
+  /// And how much one has who has a ball to look at. He looks no further to
+  /// either side of it than this, in radians.
+  static const double _noticeWhileDistracted = 0.5;
+  static const double _hearingWhileDistracted = 0.4;
+  static const double _looksAsideFromABall = 0.5;
+  static const double _looksAsideAt = 1.2;
   static const double _secondsBeforeHeDaresComeBack = 30;
 
   /// How long a rival who has been sent packing keeps out of the way, at
@@ -112,6 +125,11 @@ class HunterBrain {
       !hunter.isStunned &&
       _isInSightRange(hunter, place - hunter.position) &&
       hasLineOfSight(_grid, hunter.position, place);
+
+  /// Whether he looks towards [place] with nothing in between.
+  bool isFacing(Hunter hunter, Vector2 place) =>
+      couldSeePlace(hunter, place) &&
+      _isInSightCone(hunter, place - hunter.position);
 
   /// Whether he would see the player if he looked his way.
   bool couldSee(Hunter hunter, Player player) =>
@@ -198,6 +216,7 @@ class HunterBrain {
     ..placesChecked = 0
     ..placeToCheck = null
     ..watchedPlace = null
+    ..ballCameFrom = null
     ..helper = null
     ..scolded = null;
 
@@ -381,7 +400,12 @@ class HunterBrain {
 
   static double _noticeOf(Hunter hunter) =>
       hunter.profile.watchfulness *
-      (hunter.state == HunterState.scolding ? _noticeWhileScolding : 1);
+      switch (hunter.state) {
+        HunterState.scolding => _noticeWhileScolding,
+        _ when hunter.ballCameFrom != null && !hunter.hasMadeOutPlayer =>
+          _noticeWhileDistracted,
+        _ => 1,
+      };
 
   Giveaway _sightOf(Player player, {required Hunter by}) {
     if (player.isTuckedUnder) return Giveaway.sawHimUnderADesk;
@@ -445,9 +469,22 @@ class HunterBrain {
   void _listen(Hunter hunter, List<Noise> noises) {
     final latest = noises.where((noise) => _reaches(noise, hunter)).lastOrNull;
     if (latest == null) return;
-    hunter.drawnBy ??= Giveaway.heard(latest.kind);
+    if (hunter.hasMadeOutPlayer) {
+      hunter.drawnBy ??= Giveaway.heard(latest.kind);
+    } else {
+      _wonderAbout(latest, hunter);
+    }
     if (_onlyWatches(hunter, latest)) return _watch(hunter, latest.position);
     _search(hunter, latest.position);
+  }
+
+  /// The bounces of one ball are all one ball to him.
+  static void _wonderAbout(Noise noise, Hunter hunter) {
+    hunter.drawnBy = Giveaway.heard(noise.kind);
+    if (noise.thrownFrom != null && noise.thrownFrom != hunter.ballCameFrom) {
+      hunter.ballsFollowed++;
+    }
+    hunter.ballCameFrom = noise.thrownFrom;
   }
 
   static bool _onlyWatches(Hunter hunter, Noise noise) =>
@@ -466,9 +503,13 @@ class HunterBrain {
     }
   }
 
-  static bool _reaches(Noise noise, Hunter hunter) =>
-      hunter.position.distanceTo(noise.position) <=
-      noise.loudness * hunter.profile.hearing;
+  static bool _reaches(Noise noise, Hunter hunter) {
+    final isLostOnHim = hunter.isDistracted && noise.kind == NoiseKind.steps;
+    return hunter.position.distanceTo(noise.position) <=
+        noise.loudness *
+            hunter.profile.hearing *
+            (isLostOnHim ? _hearingWhileDistracted : 1);
+  }
 
   /// A hunter who is already running after the player keeps running.
   void _search(Hunter hunter, Vector2 position) {
@@ -500,7 +541,7 @@ class HunterBrain {
         _follow(hunter, hunter.profile.strollSpeed, dt, turns: false);
       case HunterState.searching:
         _follow(hunter, hunter.profile.searchSpeed, dt);
-        if (_hasReachedGoal(hunter)) hunter.enter(HunterState.lookingAround);
+        if (_hasReachedGoal(hunter)) _lookIntoIt(hunter);
       case HunterState.chasing when hunter.isTakingAim:
         _facePlayer(hunter, player, dt);
       case HunterState.chasing when hunter.seesPlayer:
@@ -529,10 +570,31 @@ class HunterBrain {
     }
   }
 
-  /// All round him where he lost the player, or towards a noise that he
-  /// only watches.
+  /// One who has been sent after too many balls goes to see who throws them.
+  void _lookIntoIt(Hunter hunter) {
+    final source = hunter.ballCameFrom;
+    final seesThroughIt =
+        source != null && hunter.ballsFollowed > hunter.profile.ballsBelieved;
+    if (!seesThroughIt) return hunter.enter(HunterState.lookingAround);
+    hunter
+      ..ballCameFrom = null
+      ..drawnBy = Giveaway.sawThroughIt
+      ..hasSeenThroughIt = true;
+    _headFor(hunter, source);
+  }
+
+  /// All round him where he lost the player, about the ball that he came to
+  /// see, or towards a noise that he only watches.
   void _lookAbout(Hunter hunter, double dt) {
     final watched = hunter.watchedPlace;
+    if (watched == null && hunter.isDistracted) {
+      hunter.facing +=
+          math.cos(hunter.stateTime * _looksAsideAt) *
+          _looksAsideFromABall *
+          _looksAsideAt *
+          dt;
+      return;
+    }
     if (watched == null) {
       hunter.facing += math.sin(hunter.stateTime * 1.6) * 1.9 * dt;
       return;

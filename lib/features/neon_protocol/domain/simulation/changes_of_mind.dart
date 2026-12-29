@@ -51,7 +51,13 @@ class ChangesOfMind {
   static bool _endsHisSearch(GameEventType change) =>
       change == GameEventType.gaveUp || change == GameEventType.foundNothing;
 
-  static GameEventType? _changeOf(Hunter hunter) => switch ((
+  static GameEventType? _changeOf(Hunter hunter) {
+    if (!hunter.hasSeenThroughIt) return _changeOfState(hunter);
+    hunter.hasSeenThroughIt = false;
+    return GameEventType.sawThroughIt;
+  }
+
+  static GameEventType? _changeOfState(Hunter hunter) => switch ((
     hunter.stateBefore,
     hunter.state,
   )) {

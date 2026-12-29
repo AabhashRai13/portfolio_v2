@@ -117,12 +117,30 @@ void main() {
     controller.world!.player.balls = 1;
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump();
-    final tap = await touch(tester, 'Throw');
+    final thumb = await touch(tester, 'Throw');
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.world!.aimedThrow, isNotNull);
+    expect(controller.world!.balls, isEmpty);
+    await thumb.up();
     await tester.pump(const Duration(milliseconds: 16));
     expect(controller.world!.balls, hasLength(1));
-    await tap.up();
     await tester.pump();
     expect(control('Throw'), findsNothing);
+  });
+
+  testWidgets('a thumb that slides off Throw thinks better of it', (
+    tester,
+  ) async {
+    await show(tester);
+    controller.world!.player.balls = 1;
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    final thumb = await touch(tester, 'Throw');
+    await thumb.moveBy(const Offset(0, -200));
+    await thumb.up();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.intent.aim, isFalse);
+    expect(controller.world!.balls, isEmpty);
   });
 
   testWidgets('Marbles and Duster show only while he has some', (tester) async {

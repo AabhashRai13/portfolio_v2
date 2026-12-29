@@ -770,7 +770,7 @@ void main() {
       for (final (lesson, key, words) in const [
         (Lesson.keepLow, 'Space', 'Keep low'),
         (Lesson.crawlUnder, 'X', 'Crawl under it'),
-        (Lesson.throwBall, 'Click', 'Throw a ball to draw him off'),
+        (Lesson.throwBall, 'Hold click', 'Aim a ball past him, and let go'),
         (Lesson.spillMarbles, 'R', 'Spill marbles behind you'),
         (Lesson.throwDuster, 'G', 'Chalk duster in his face'),
         (Lesson.run, 'Shift', 'Run'),

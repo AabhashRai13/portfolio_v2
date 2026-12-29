@@ -86,6 +86,7 @@ void main() {
         GameEventType.checksHidingPlace,
         GameEventType.gaveUp,
         GameEventType.foundNothing,
+        GameEventType.sawThroughIt,
         GameEventType.cameRound,
         GameEventType.toldOff,
         GameEventType.sentPacking,

@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/aimed_throw.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
@@ -35,6 +36,9 @@ class LevelSprites {
   static const double _itemSize = 0.34;
   static const double _ballSize = 0.2;
   static const double _dusterSize = 0.22;
+  static const double _aimDotSize = 0.07;
+  static const int _stepsBetweenDots = 3;
+  static const double _landingSize = 0.7;
   static const double _signSize = 0.52;
   static const double _signFoot = 0.52;
   static const double _thinnestTurn = 0.16;
@@ -111,6 +115,7 @@ class LevelSprites {
     for (final ball in world.balls) {
       _addThrownBall(ball);
     }
+    if (world.aimedThrow case final aimed?) _addAim(aimed);
     world.dusters.forEach(_addThrownDuster);
     world.marbles.forEach(_addSpiltMarbles);
     for (final stone in world.stones) {
@@ -407,6 +412,28 @@ class LevelSprites {
 
   void _addThrownBall(ThrownBall ball) =>
       _addBall(ball.position.x, ball.position.y, height: ball.height);
+
+  void _addAim(AimedThrow aimed) {
+    for (var dot = _stepsBetweenDots; dot < aimed.path.length;) {
+      final (:x, :y, :height) = aimed.path[dot];
+      _addStanding(
+        _items[ItemSprite.aimDot.index],
+        x,
+        y,
+        width: _aimDotSize,
+        height: _aimDotSize,
+        foot: height - _aimDotSize / 2,
+        isLit: true,
+      );
+      dot += _stepsBetweenDots;
+    }
+    _addLying(
+      ItemSprite.landing,
+      aimed.landing.x,
+      aimed.landing.y,
+      width: _landingSize,
+    );
+  }
 
   void _addThrownDuster(ThrownDuster duster) {
     final (x, y) = (duster.position.x, duster.position.y);

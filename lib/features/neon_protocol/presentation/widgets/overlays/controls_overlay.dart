@@ -23,7 +23,7 @@ class ControlsOverlay extends StatelessWidget {
     'Open doors and hide': [KeyCap('E')],
     'Set off alarms and extinguishers': [KeyCap('E')],
     'Drink, and read the duty rota': [KeyCap('E')],
-    'Throw a ball': [KeyCap('Left click')],
+    'Aim a ball, let go to throw': [KeyCap('Hold left click')],
     'Spill marbles, throw a chalk duster': [KeyCap('R'), KeyCap('G')],
     'Shove off whoever is upon you': [KeyCap('F')],
     'Show or hide map': [KeyCap('M')],
@@ -48,7 +48,9 @@ class ControlsOverlay extends StatelessWidget {
     'Drink, and read the duty rota': [
       KeyCap.icon(TouchIcons.use, label: 'Use'),
     ],
-    'Throw a ball': [KeyCap.icon(TouchIcons.throwBall, label: 'Throw')],
+    'Aim a ball, let go to throw': [
+      KeyCap.icon(TouchIcons.throwBall, label: 'Throw'),
+    ],
     'Spill marbles, throw a chalk duster': [
       KeyCap.icon(TouchIcons.marbles, label: 'Marbles'),
       KeyCap.icon(TouchIcons.duster, label: 'Duster'),

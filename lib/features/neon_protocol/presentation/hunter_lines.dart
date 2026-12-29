@@ -12,6 +12,7 @@ enum HunterMoment {
   foundNothing,
   cameRound,
   fellForIt,
+  sawThroughIt,
 
   /// What a teacher says to a rival, and what the rival says as he goes.
   toldOff,
@@ -27,6 +28,7 @@ enum HunterMoment {
     GameEventType.gaveUp => gaveUp,
     GameEventType.foundNothing => foundNothing,
     GameEventType.cameRound => cameRound,
+    GameEventType.sawThroughIt => sawThroughIt,
     GameEventType.toldOff => toldOff,
     GameEventType.sentPacking => sentPacking,
     GameEventType.wentForHelp => wentForHelp,
@@ -95,6 +97,11 @@ abstract final class HunterLines {
       'Who threw that?',
       'This will be confiscated.',
     ],
+    HunterMoment.sawThroughIt => const [
+      'Another one. From over there.',
+      'I was not born yesterday.',
+      'And who is throwing them?',
+    ],
     HunterMoment.toldOff => const [
       'You are not one of mine. Out.',
       'Off my premises, young man.',
@@ -148,6 +155,11 @@ abstract final class HunterLines {
       'Who’s playing silly beggars?',
       'No ball games indoors!',
     ],
+    HunterMoment.sawThroughIt => const [
+      'Hang on. That came from there.',
+      'Think I’m daft, lad?',
+      'Where’s he throwing from?',
+    ],
     HunterMoment.toldOff => const [
       'Oi! St Aldric’s! Hop it!',
       'You’re not one of ours! Out!',
@@ -194,6 +206,11 @@ abstract final class HunterLines {
     ],
     HunterMoment.cameRound => const ['Ow.', 'My head.'],
     HunterMoment.fellForIt => const ['Ball.', 'Ooh. Ball.', 'Mine now.'],
+    HunterMoment.sawThroughIt => const [
+      'More ball.',
+      'Again?',
+      'Hm.',
+    ],
     HunterMoment.sentPacking => const ['Teacher.', 'Going, sir.', 'Leg it.'],
     HunterMoment.wentForHelp => const ['Lads!', 'Wait there.', 'Oi! Lads!'],
     HunterMoment.toldOff => const [],
@@ -243,6 +260,11 @@ abstract final class HunterLines {
       'Now who dropped that?',
       'A ball. How careless.',
       'I’ll watch that corner.',
+    ],
+    HunterMoment.sawThroughIt => const [
+      'Oh, that old trick.',
+      'Nice arm. Now, where are you?',
+      'Wrong corner, Rice.',
     ],
     HunterMoment.sentPacking => const [
       'Just leaving, sir.',
@@ -301,6 +323,11 @@ abstract final class HunterLines {
       'Lads? Is that your ball?',
       'Who threw that? Not funny!',
       'A ball! Somebody’s here!',
+    ],
+    HunterMoment.sawThroughIt => const [
+      'Wait. Who keeps throwing these?',
+      'It’s him! He’s throwing them!',
+      'I’m not falling for that again!',
     ],
     HunterMoment.sentPacking => const [
       'Teacher! Run!',

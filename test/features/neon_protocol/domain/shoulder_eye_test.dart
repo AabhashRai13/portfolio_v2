@@ -155,11 +155,26 @@ void main() {
       grid: yard,
     );
 
-    test('the floor in front of the player when he looks level', () {
+    test('the floor well clear of the player when he looks level', () {
       final target = settledBehind(player).targetOf(player, yard, const []);
-      expect(target.position.x, inExclusiveRange(7, 10));
+      expect(target.position.x - player.position.x, inExclusiveRange(5, 7));
       expect(target.position.y, greaterThan(5.5));
       expect(target.height, lessThan(0.1));
+    });
+
+    test('nearer floor the further down he looks, and further floor the '
+        'further up', () {
+      double reachAt(double pitch) {
+        final looking = Player(position: Vector2(1.5, 5.5))..pitch = pitch;
+        return settledBehind(
+              looking,
+            ).targetOf(looking, yard, const []).position.x -
+            1.5;
+      }
+
+      expect(reachAt(-Player.maxPitch), inExclusiveRange(1, 2));
+      expect(reachAt(-0.3), inExclusiveRange(2, 4));
+      expect(reachAt(0.2), inExclusiveRange(8, 11));
     });
 
     test('the wall ahead when he looks up at it', () {

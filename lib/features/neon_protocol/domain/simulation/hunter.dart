@@ -117,6 +117,15 @@ class Hunter {
   /// Where a noise came from that he only turns to look at.
   Vector2? watchedPlace;
 
+  /// Where the ball that he went to look at was thrown from, and how many he
+  /// has gone to look at.
+  Vector2? ballCameFrom;
+  int ballsFollowed = 0;
+
+  /// Whether he has just worked out that somebody threw it, which has yet to
+  /// be told.
+  bool hasSeenThroughIt = false;
+
   /// Where he last knew the player to be.
   Vector2? lastSawPlayerAt;
 
@@ -148,6 +157,14 @@ class Hunter {
   double walkedBefore = 0;
 
   bool get isAlert => state.isAlert;
+
+  /// Gone to see about a ball, with no idea who threw it.
+  bool get isDistracted =>
+      isAlert &&
+      !isChasing &&
+      !seesPlayer &&
+      !hasMadeOutPlayer &&
+      (drawnBy?.isADecoy ?? false);
 
   bool get isChasing => state.isChase;
 

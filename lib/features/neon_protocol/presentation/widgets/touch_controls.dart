@@ -98,7 +98,9 @@ class TouchControls extends StatelessWidget {
         _TouchButton(
           label: 'Throw',
           face: const _Glyph(TouchIcons.throwBall),
-          onPress: (_) => input.throwBall(),
+          onPress: (_) => input.aim(),
+          onRelease: (_) => input.throwBall(),
+          onLeave: (_) => input.stopAiming(),
         ),
       if ((hud?.marbles ?? 0) > 0)
         _TouchButton(
@@ -172,6 +174,7 @@ class _TouchButton extends StatefulWidget {
     required this.face,
     required this.onPress,
     this.onRelease,
+    this.onLeave,
     this.size = TouchControls.buttonSize,
   });
 
@@ -180,6 +183,10 @@ class _TouchButton extends StatefulWidget {
   final double size;
   final ValueChanged<int> onPress;
   final ValueChanged<int>? onRelease;
+
+  /// For a finger that slides off it or is taken away, where that is not the
+  /// same as letting go.
+  final ValueChanged<int>? onLeave;
 
   @override
   State<_TouchButton> createState() => _TouchButtonState();
@@ -194,14 +201,19 @@ class _TouchButtonState extends State<_TouchButton> {
     widget.onPress(event.pointer);
   }
 
-  void _releaseOutside(PointerMoveEvent event) {
+  void _leaveIfOutside(PointerMoveEvent event) {
     final area = Offset.zero & Size.square(widget.size);
-    if (!area.contains(event.localPosition)) _release(event);
+    if (!area.contains(event.localPosition)) _leave(event);
   }
 
-  void _release(PointerEvent event) {
+  void _leave(PointerEvent event) =>
+      _letGo(event, tell: widget.onLeave ?? widget.onRelease);
+
+  void _release(PointerEvent event) => _letGo(event, tell: widget.onRelease);
+
+  void _letGo(PointerEvent event, {required ValueChanged<int>? tell}) {
     if (event.pointer != _pointer) return;
-    widget.onRelease?.call(event.pointer);
+    tell?.call(event.pointer);
     _pointer = null;
     // Pausing removes the buttons from under the fingers that hold them.
     if (mounted) setState(() {});
@@ -215,9 +227,9 @@ class _TouchButtonState extends State<_TouchButton> {
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: _press,
-        onPointerMove: _releaseOutside,
+        onPointerMove: _leaveIfOutside,
         onPointerUp: _release,
-        onPointerCancel: _release,
+        onPointerCancel: _leave,
         child: DecoratedBox(
           decoration: _plate(
             shape: BeveledRectangleBorder(

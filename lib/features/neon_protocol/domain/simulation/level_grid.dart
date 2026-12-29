@@ -163,6 +163,12 @@ class LevelGrid {
 
   late final bool hasLowTiles = _tiles.any((tile) => tile.isLow);
 
+  Iterable<({int x, int y})> cellsOf(TileType tile) sync* {
+    for (var cell = 0; cell < _tiles.length; cell++) {
+      if (_tiles[cell] == tile) yield (x: cell % width, y: cell ~/ width);
+    }
+  }
+
   TileType tileAt(int x, int y) =>
       _contains(x, y) ? _tiles[y * width + x] : TileType.brickWall;
 

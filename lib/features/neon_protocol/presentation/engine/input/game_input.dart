@@ -128,7 +128,7 @@ class GameInput {
     if (event.kind == PointerDeviceKind.mouse) {
       if (event.buttons & kPrimaryButton == 0) return;
       _mousePointer = event.pointer;
-      _throwOnce();
+      _aimOnce();
       lockMouse();
     }
     _lookPointer ??= event.pointer;
@@ -146,7 +146,7 @@ class GameInput {
   }
 
   void onPointerUp(PointerEvent event) {
-    if (event.pointer == _mousePointer) _releaseMouse();
+    if (event.pointer == _mousePointer) _letFly();
     if (event.pointer == _lookPointer) _lookPointer = null;
   }
 
@@ -170,8 +170,17 @@ class GameInput {
     _applyHeld();
   }
 
+  /// Shows where a throw would go until [throwBall] or [stopAiming].
+  void aim() {
+    if (_isPlaying) _intent.aim = true;
+  }
+
+  void stopAiming() => _intent.aim = false;
+
+  /// Throws what he has taken aim with.
   void throwBall() {
-    if (_isPlaying) _intent.throwBall = true;
+    if (_isPlaying && _intent.aim) _intent.throwBall = true;
+    stopAiming();
   }
 
   void spillMarbles() {
@@ -267,17 +276,18 @@ class GameInput {
     if (_isPlaying && pixels.distance <= _longestMovement) _look(pixels);
   }
 
-  void _onPress(bool isDown) => isDown ? _throwOnce() : _releaseMouse();
+  void _onPress(bool isDown) => isDown ? _aimOnce() : _letFly();
 
   /// Flutter and the browser both report the same press as the lock starts.
-  void _throwOnce() {
+  void _aimOnce() {
     if (_isMouseDown) return;
     _isMouseDown = true;
-    throwBall();
+    aim();
   }
 
   /// Either may also miss the release.
-  void _releaseMouse() {
+  void _letFly() {
+    if (_isMouseDown) throwBall();
     if (_lookPointer == _mousePointer) _lookPointer = null;
     _mousePointer = null;
     _isMouseDown = false;
