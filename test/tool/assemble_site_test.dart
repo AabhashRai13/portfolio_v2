@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/release/assemble.dart';
+import '../../tool/release/html_site.dart';
 import '../../tool/release/release_manifest.dart';
 import '../helpers/apache_site.dart';
 import '../helpers/sample_release.dart';
@@ -111,6 +112,93 @@ void main() {
     expect(
       rollback.files,
       contains('${replaced.appFolder}/main.dart.js'),
+    );
+  });
+
+  test('HTML pages get a folder of their own, their files a year', () async {
+    final release = assemble();
+    expect(read('pages/blog.html'), 'the list');
+    expect(read('pages/blog/a-post.html'), 'the post a-post');
+    expect(release.posts.single.slug, 'a-post');
+
+    final site = await ApacheSite.serve(output);
+    addTearDown(site.stop);
+    expect((await site.get('/blog/a-post')).body, 'the post a-post');
+    expect((await site.get('/blog/other')).status, 404);
+    expect(
+      (await site.get('/_astro/style.1.css')).headers['cache-control'],
+      contains('immutable'),
+    );
+  }, skip: skipWithoutApache);
+
+  test('a former address of a post leads to the one it has now', () async {
+    assembleSample(
+      build: build,
+      into: output,
+      html: sampleHtml(home, redirects: {'old-name': 'a-post'}),
+    );
+    final site = await ApacheSite.serve(output);
+    addTearDown(site.stop);
+    final answer = await site.get('/blog/old-name');
+    expect(answer.status, 301);
+    expect(answer.location, '${site.address.origin}/blog/a-post');
+  }, skip: skipWithoutApache);
+
+  test('an open page keeps its styles for one more release', () {
+    final first = Directory('${home.path}/first');
+    assembleSample(build: build, into: first);
+    final second = Directory('${home.path}/second');
+    final carrying = assembleSample(
+      build: build,
+      into: second,
+      previous: first,
+      html: sampleHtml(home, style: 'style.2.css'),
+    );
+    expect(carrying.carriedAssets, ['_astro/style.1.css']);
+    final third = assembleSample(
+      build: build,
+      into: output,
+      previous: second,
+      html: sampleHtml(home, style: 'style.3.css'),
+    );
+    expect(third.carriedAssets, ['_astro/style.2.css']);
+    expect(exists('_astro/style.1.css'), isFalse);
+  });
+
+  test('a rollback that changes which posts are up has to be accepted', () {
+    assembleSample(build: build, into: output, html: sampleHtml(home));
+    final live = Directory('${home.path}/live');
+    assembleSample(
+      build: build,
+      into: live,
+      html: sampleHtml(home, slugs: ['newer']),
+    );
+    ReleaseManifest rollBack({bool accept = false}) => prepareRollback(
+      release: output,
+      replaced: live,
+      acceptPostChanges: accept,
+    );
+    expect(rollBack, stopsWith('Back: a-post. Gone: newer.'));
+    expect(rollBack(accept: true).isRollback, isTrue);
+  });
+
+  test('an address both in the app and in HTML stops the release', () {
+    final rules = File('${build.path}/.htaccess');
+    rules.writeAsStringSync(
+      rules.readAsStringSync().replaceFirst('^(work', '^(blog|work'),
+    );
+    expect(assemble, stopsWith('/blog is both'));
+  });
+
+  test('a post without a page stops the release', () {
+    sampleHtml(home);
+    File('${home.path}/dist/blog/a-post.html').deleteSync();
+    expect(
+      () => HtmlSite.read(
+        build: Directory('${home.path}/dist'),
+        snapshot: File('${home.path}/snapshot.json'),
+      ),
+      stopsWith('a-post has no page'),
     );
   });
 

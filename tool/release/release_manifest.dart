@@ -13,6 +13,9 @@ class ReleaseException implements Exception {
   String toString() => message;
 }
 
+/// A published post, as far as the next deploy needs to know it.
+typedef LivePost = ({String id, String slug, List<String> formerSlugs});
+
 /// What a release holds. It is served beside the site, so the next deploy, the
 /// check after an upload and a rollback all know what is live.
 class ReleaseManifest {
@@ -23,6 +26,9 @@ class ReleaseManifest {
     required this.appFolder,
     required this.files,
     this.carriedFolders = const [],
+    this.carriedAssets = const [],
+    this.posts = const [],
+    this.postsHash = '',
     this.isRollback = false,
   });
 
@@ -33,6 +39,17 @@ class ReleaseManifest {
         builtAt: DateTime.parse(json['builtAt']! as String),
         appFolder: json['appFolder']! as String,
         carriedFolders: (json['carriedFolders']! as List).cast<String>(),
+        carriedAssets: (json['carriedAssets'] as List? ?? []).cast<String>(),
+        posts: [
+          for (final post
+              in (json['posts'] as List? ?? []).cast<Map<String, Object?>>())
+            (
+              id: post['id']! as String,
+              slug: post['slug']! as String,
+              formerSlugs: (post['formerSlugs']! as List).cast<String>(),
+            ),
+        ],
+        postsHash: json['postsHash'] as String? ?? '',
         isRollback: json['isRollback']! as bool,
         files: (json['files']! as Map).cast<String, String>(),
       );
@@ -63,10 +80,36 @@ class ReleaseManifest {
   /// App folders of the release before, kept so a page someone already has
   /// open can still load the rest of its app.
   final List<String> carriedFolders;
+
+  /// Files of the HTML pages of the release before, kept for the same reason.
+  final List<String> carriedAssets;
+
+  final List<LivePost> posts;
+
+  /// Changes only when a reader would see a difference in the posts.
+  final String postsHash;
   final bool isRollback;
 
   /// Every file but the manifest itself, with the SHA-256 of its contents.
   final Map<String, String> files;
+
+  ReleaseManifest copyWith({
+    Map<String, String>? files,
+    List<String>? carriedFolders,
+    List<String>? carriedAssets,
+    bool? isRollback,
+  }) => ReleaseManifest(
+    id: id,
+    commit: commit,
+    builtAt: builtAt,
+    appFolder: appFolder,
+    posts: posts,
+    postsHash: postsHash,
+    files: files ?? this.files,
+    carriedFolders: carriedFolders ?? this.carriedFolders,
+    carriedAssets: carriedAssets ?? this.carriedAssets,
+    isRollback: isRollback ?? this.isRollback,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -74,6 +117,12 @@ class ReleaseManifest {
     'builtAt': builtAt.toUtc().toIso8601String(),
     'appFolder': appFolder,
     'carriedFolders': carriedFolders,
+    'carriedAssets': carriedAssets,
+    'posts': [
+      for (final (:id, :slug, :formerSlugs) in posts)
+        {'id': id, 'slug': slug, 'formerSlugs': formerSlugs},
+    ],
+    'postsHash': postsHash,
     'isRollback': isRollback,
     'files': files,
   };

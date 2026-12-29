@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'html_site.dart';
 import 'release_manifest.dart';
 
 /// A release being put together. It refuses anything that would overwrite
@@ -58,6 +59,7 @@ ReleaseManifest assembleSite({
   required String commit,
   required DateTime builtAt,
   Directory? previous,
+  HtmlSite? html,
 }) {
   _startAfresh(output);
   final release = ReleaseFolder(output);
@@ -79,11 +81,14 @@ ReleaseManifest assembleSite({
     if (app.containsKey(path)) continue;
     if (path == _page) {
       release.addText(path, _pointedAt(appFolder, file.readAsStringSync()));
+    } else if (path == _serverRules && html != null) {
+      release.addText(path, html.rulesWithRedirects(file.readAsStringSync()));
     } else {
       release.add(file, path);
     }
   }
   release.add(File('tool/release/$_worker'), _worker);
+  html?.addTo(release, assetRules: _keepForAYear);
   _refuseServiceWorkers(output, flutterBuild);
 
   final id = '${_stamp(builtAt)}-${commit.substring(0, 7)}';
@@ -92,30 +97,45 @@ ReleaseManifest assembleSite({
     commit: commit,
     builtAt: builtAt,
     appFolder: appFolder,
+    posts: html?.posts ?? const [],
+    postsHash: html?.postsHash ?? '',
     files: const {},
   );
   return _finish(output, manifest, previous: previous);
 }
 
-/// Marks a stored release as a rollback and carries the app of the release it
-/// replaces, so pages already open keep working.
+/// Marks a stored release as a rollback and carries what pages already open
+/// still need from the release it replaces.
+///
+/// The posts go back too, so one that was unpublished since would return. That
+/// takes [acceptPostChanges].
 ReleaseManifest prepareRollback({
   required Directory release,
   Directory? replaced,
+  bool acceptPostChanges = false,
 }) {
   final stored = ReleaseManifest.readFrom(release);
+  if (replaced != null && !acceptPostChanges) {
+    _refusePostChanges(stored, ReleaseManifest.readFrom(replaced));
+  }
   return _finish(
     release,
-    ReleaseManifest(
-      id: stored.id,
-      commit: stored.commit,
-      builtAt: stored.builtAt,
-      appFolder: stored.appFolder,
-      carriedFolders: stored.carriedFolders,
-      files: const {},
-      isRollback: true,
-    ),
+    stored.copyWith(isRollback: true),
     previous: replaced,
+  );
+}
+
+void _refusePostChanges(ReleaseManifest stored, ReleaseManifest live) {
+  final before = {for (final post in stored.posts) post.slug};
+  final now = {for (final post in live.posts) post.slug};
+  final returning = before.difference(now);
+  final leaving = now.difference(before);
+  if (returning.isEmpty && leaving.isEmpty) return;
+  throw ReleaseException(
+    'This rollback changes which posts are up. '
+    'Back: ${returning.isEmpty ? 'none' : returning.join(', ')}. '
+    'Gone: ${leaving.isEmpty ? 'none' : leaving.join(', ')}. '
+    'If that is right, run it again and accept the post changes.',
   );
 }
 
@@ -124,29 +144,33 @@ ReleaseManifest _finish(
   ReleaseManifest draft, {
   Directory? previous,
 }) {
-  final carried = {...draft.carriedFolders};
+  final carriedFolders = {...draft.carriedFolders};
+  final carriedAssets = {...draft.carriedAssets};
   if (previous != null) {
-    final folder = ReleaseManifest.readFrom(previous).appFolder;
-    if (folder != draft.appFolder && carried.add(folder)) {
-      final release = ReleaseFolder(output);
+    final before = ReleaseManifest.readFrom(previous);
+    final release = ReleaseFolder(output);
+    if (before.appFolder != draft.appFolder &&
+        carriedFolders.add(before.appFolder)) {
       filesIn(
-        Directory('${previous.path}/$folder'),
-      ).forEach((path, file) => release.add(file, '$folder/$path'));
+        Directory('${previous.path}/${before.appFolder}'),
+      ).forEach((path, file) => release.add(file, '${before.appFolder}/$path'));
+    }
+    for (final path in before.files.keys) {
+      final isOwnAsset =
+          HtmlSite.isAsset(path) && !before.carriedAssets.contains(path);
+      if (!isOwnAsset || File('${output.path}/$path').existsSync()) continue;
+      release.add(File('${previous.path}/$path'), path);
+      carriedAssets.add(path);
     }
   }
-  final manifest = ReleaseManifest(
-    id: draft.id,
-    commit: draft.commit,
-    builtAt: draft.builtAt,
-    appFolder: draft.appFolder,
-    carriedFolders: carried.toList(),
-    isRollback: draft.isRollback,
+  return draft.copyWith(
+    carriedFolders: carriedFolders.toList(),
+    carriedAssets: carriedAssets.toList(),
     files: {
       for (final MapEntry(key: path, value: file) in filesIn(output).entries)
         if (path != ReleaseManifest.fileName) path: hashOf(file),
     },
   )..writeTo(output);
-  return manifest;
 }
 
 void _startAfresh(Directory output) {

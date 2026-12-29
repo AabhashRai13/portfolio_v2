@@ -21,13 +21,17 @@ AddDefaultCharset UTF-8
   RewriteRule ^([^/].*?)/+$ /$1 [R=301,L]
 
   RewriteRule ^content$ / [R=301,L]
+  # Former blog addresses go here.
 
   RewriteCond %{HTTP_ACCEPT} text/markdown
   RewriteRule ^$ /index.md [L]
 
+  # HTML pages. A post that does not exist has no file, so it answers 404.
+  RewriteRule ^blog((?:/[a-z0-9-]+)?)$ /pages/blog$1.html [L]
+
   # Only the app's own routes load index.html, so every other missing address
   # answers 404. A route added to the app must be added here too.
-  RewriteRule ^(work(/all)?|about|contact|blog(/[^/]+)?|newsletter)$ /index.html [L]
+  RewriteRule ^(work(/all)?|about|contact|newsletter)$ /index.html [L]
   RewriteRule ^game(/bunk)?$ /index.html [L]
 </IfModule>
 
