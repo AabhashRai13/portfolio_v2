@@ -38,6 +38,18 @@ phone in. If that fails the drawing stays, and a narrower window never downloads
 The page owns the address, the theme, analytics and the contact service; the phone tells
 it what happened through `lib/phone/phone_host.dart`.
 
+Flutter's box covers the whole first screen, or its edge would cut off a dragged phone.
+The box lets every pointer through, and only the phone itself stops them: its semantics
+node is opaque, which is what the browser goes by. Around the phone the page scrolls,
+takes clicks and lets its words be selected as if Flutter were not there.
+`npm run test:phone` tries that with the real build.
+
+Only the Latin letters of Poppins ship with the apps. When someone types another script or
+an emoji in the phone's contact form, Flutter fetches a Noto font for it from Google. That
+is accepted: hosting the hundreds of files Flutter may ask for is not worth it, and without
+them such a message would show as empty boxes. Nothing but CanvasKit comes from Google
+otherwise.
+
 ## Project data lives in the code
 
 Projects change a few times a year, and every merge already deploys. Case studies are
@@ -62,10 +74,11 @@ Only a post that is missing or malformed may stop a deploy. How one is written m
 the page checks are strict about what the code makes and only note what a writer should
 look at, such as a dead link. `npm run test:odd-posts` keeps it that way.
 
-The snapshot also looks at every picture. Ours are made smaller by the build, and their
-address holds a hash of their contents, so one replaced under the same name reaches readers
-who have the old one. Another site's picture stays where it is. One that cannot be read is
-shown without a size, with a warning in the run.
+The snapshot also downloads every picture, so the build itself needs no network. It tries
+our own site for about a minute before it gives up and stops the deploy. Ours are made
+smaller by the build, and their address holds a hash of their contents, so one replaced
+under the same name reaches readers who have the old one. Another site's picture stays
+where it is. One that cannot be read is shown without a size, with a warning in the run.
 
 What the app and the HTML pages share, such as colours and contact details, is in
 `shared/`. A test fails when the app differs from it.
@@ -94,7 +107,9 @@ the whole address of each sound.
 
 Merging into `main` runs `.github/workflows/deploy.yml`. Deploys queue and are never
 cut short. New files go up first, then the pages that use them, then the server rules,
-and old files are deleted last, so a stalled upload leaves the site working.
+then the home page, and old files are deleted last, so a stalled upload leaves the site
+working. The home page waits for the rules because older ones answer every address of the
+app with it.
 `blog-media/`, where blog images are uploaded by hand, is never touched.
 
 Each release is stored before it is uploaded, so one that goes wrong half way can still
