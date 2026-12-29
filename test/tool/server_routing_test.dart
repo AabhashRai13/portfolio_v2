@@ -26,6 +26,12 @@ const _answers = <String, (int, String)>{
   '/blog/a-post': (200, 'the post'),
   '/blog/no-such-post': (404, _missing),
   '/pages/blog/a-post': (404, _missing),
+  '/services': (200, 'the services'),
+  '/services/': (301, '/services'),
+  '/services/flutter-development': (200, 'a service'),
+  '/services/nope': (404, _missing),
+  '/work/sadaqa': (200, 'a case study'),
+  '/work/sadaqa/': (301, '/work/sadaqa'),
   '/blog/a-post/?utm=x&b=1': (301, '/blog/a-post?utm=x&b=1'),
   '/blog/a-post.html': (301, '/blog/a-post'),
   '/blog/a/b': (404, _missing),
@@ -60,6 +66,9 @@ void main() {
       write('icons/favicon-32x32.png', 'icon');
       write('blog-media/cover.png', 'picture');
       write('pages/blog.html', 'the list');
+      write('pages/services.html', 'the services');
+      write('pages/services/flutter-development.html', 'a service');
+      write('pages/work/sadaqa.html', 'a case study');
       write('pages/blog/a-post.html', 'the post');
       write('app/0123456789ab/assets/player.html', 'video player');
       site = await ApacheSite.serve(root);

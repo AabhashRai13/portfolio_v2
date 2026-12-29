@@ -184,7 +184,8 @@ void main() {
     await tester.ensureVisible(store);
     await tester.pumpAndSettle();
     await tester.tap(store);
-    expect(launch.opened, [first.links.single]);
+    await tester.tap(find.text('READ THE CASE STUDY →'));
+    expect(launch.opened, [first.links.single, first.caseStudy]);
 
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();

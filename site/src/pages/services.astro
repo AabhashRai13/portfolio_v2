@@ -1,0 +1,112 @@
+---
+import '../styles/pages.css';
+import ContactCall from '../components/ContactCall.astro';
+import HowIWork from '../components/HowIWork.astro';
+import Page from '../layouts/Page.astro';
+import { caseStudies, caseStudyRoute, serviceRoute, services } from '../lib/catalogue';
+import { author } from '../lib/people';
+import { addressOf, site } from '../lib/site';
+
+const title = 'Mobile app development services';
+const description =
+  'Independent mobile engineer based in Australia. I build Flutter and native Android apps, take over existing ones, and stay on after the release.';
+const data = [
+  {
+    '@type': 'OfferCatalog',
+    '@id': `${addressOf('/services')}#services`,
+    url: addressOf('/services'),
+    name: title,
+    description,
+    itemListElement: services.map(({ id, data: { name, description: about } }) => ({
+      '@type': 'Offer',
+      itemOffered: { '@type': 'Service', name, description: about, url: addressOf(serviceRoute(id)), provider: author },
+    })),
+  },
+];
+---
+
+<Page route="/services" title={`${title} | ${site.name}`} description={description} data={data}>
+  <div class="page">
+    <h1>What I can do for you</h1>
+    <p class="lead">
+      I am an independent mobile engineer with more than six years behind me. You work directly with the person building
+      your app, from the first conversation to the update after launch.
+    </p>
+
+    <div class="offers">
+      {services.map(({ id, data: { name, lead } }) => (
+        <section>
+          <h2><a href={serviceRoute(id)}>{name}</a></h2>
+          <p>{lead}</p>
+        </section>
+      ))}
+      <section id="app-rescue">
+        <h2>Taking over an app</h2>
+        <p>
+          If your app already exists and needs someone new to look after it, I can take it from there: fix what is
+          unstable, put its code in order, and keep it shipping.
+        </p>
+        <p>
+          At Prixa Technology I took over three older apps and restructured their code, which reduced crashes and made them
+          easier to change. At PegoTec I led the move to clean architecture, after which large components could be
+          replaced in two or three days instead of weeks.
+        </p>
+      </section>
+    </div>
+
+    <section class="work">
+      <h2>Apps I built end to end</h2>
+      <ul>
+        {caseStudies.map(({ id, data: { name, description: about } }) => (
+          <li><a href={caseStudyRoute(id)}>{name}</a><p>{about}</p></li>
+        ))}
+      </ul>
+    </section>
+
+    <HowIWork />
+    <ContactCall title="Have an app in mind?" />
+  </div>
+</Page>
+
+<style>
+  .offers {
+    display: grid;
+    gap: 56px;
+    margin-top: 72px;
+  }
+
+  .offers p {
+    max-width: 720px;
+    margin: 12px 0 0;
+    font-size: 18px;
+  }
+
+  .offers a:hover,
+  .work a:hover {
+    color: var(--home-link-active);
+  }
+
+  .work {
+    margin-top: 96px;
+    padding: 40px 32px;
+    border-radius: 32px;
+    background: linear-gradient(120deg, var(--home-stage-glow-1), var(--home-stage-glow-2));
+  }
+
+  .work ul {
+    display: grid;
+    gap: 28px;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .work a {
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .work p {
+    margin: 4px 0 0;
+  }
+</style>

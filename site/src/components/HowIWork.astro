@@ -1,0 +1,56 @@
+---
+import { steps } from '../../../shared/how_i_work.json';
+---
+
+<section>
+  <h2>How I work</h2>
+  <ol>
+    {steps.map(({ title, body }) => (
+      <li>
+        <h3>{title}</h3>
+        <p>{body}</p>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  section {
+    margin-top: 80px;
+  }
+
+  ol {
+    display: grid;
+    gap: 32px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  li {
+    counter-increment: step;
+  }
+
+  h3 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    line-height: 1.3;
+  }
+
+  h3::before {
+    content: counter(step) '. ';
+    color: var(--home-link-active);
+  }
+
+  p {
+    margin: 0;
+    color: var(--home-text-secondary);
+  }
+
+  @media (width >= 760px) {
+    ol {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

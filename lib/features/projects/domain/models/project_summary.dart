@@ -34,6 +34,7 @@ class FeaturedProject extends ProjectSummary {
     required this.result,
     required this.stack,
     required this.banner,
+    required this.caseStudy,
   });
 
   /// E.g. "Solo developer · design to release".
@@ -50,4 +51,7 @@ class FeaturedProject extends ProjectSummary {
 
   /// Poster drawn at the carousel's 0.78 width / height.
   final String banner;
+
+  /// The HTML page that tells the whole story, e.g. "/work/sadaqa".
+  final String caseStudy;
 }

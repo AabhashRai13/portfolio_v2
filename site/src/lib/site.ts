@@ -15,6 +15,7 @@ export function addressOf(route: string): string {
 
 export const sections = [
   { label: 'Work', route: '/work' },
+  { label: 'Services', route: '/services' },
   { label: 'About', route: '/about' },
   { label: 'Writing', route: '/blog' },
   { label: 'Contact', route: '/contact' },

@@ -17,6 +17,7 @@ const featuredProjects = <FeaturedProject>[
         'fail the build below 100% logic coverage.',
     stack: 'Kotlin · Jetpack Compose · Hilt · Room · Supabase',
     banner: 'assets/projects/babe_get_this_poster.jpg',
+    caseStudy: '/work/babe-get-this',
     icon: 'assets/projects/babe_get_this_icon.png',
     links: [
       'https://play.google.com/store/apps/details?id=com.babegetthis.android',
@@ -37,6 +38,7 @@ const featuredProjects = <FeaturedProject>[
         'target with 13K⁠–⁠14K sold.',
     stack: 'Flutter · BLoC · Stripe · Firebase',
     banner: 'assets/projects/sadaqa_poster.jpg',
+    caseStudy: '/work/sadaqa',
     icon: 'assets/projects/sadaqa_icon.png',
     links: [
       'https://apps.apple.com/us/app/sadaqa/id6474403245',
@@ -58,6 +60,7 @@ const featuredProjects = <FeaturedProject>[
         'clean architecture with BLoC.',
     stack: 'Flutter · BLoC · Clean Architecture',
     banner: 'assets/projects/idpoor_poster.jpg',
+    caseStudy: '/work/idpoor',
     icon: 'assets/projects/public_idpoor_icon.png',
     links: [],
   ),
