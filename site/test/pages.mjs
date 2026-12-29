@@ -27,6 +27,9 @@ const namesIn = (folder) => fs.readdirSync(new URL(`../src/content/${folder}/`, 
 
 test('there is a page for every post, case study and service', () => {
   const expected = [
+    '/about',
+    '/work',
+    '/work/all',
     '/blog',
     ...posts.map(({ slug }) => `/blog/${slug}`),
     ...namesIn('work').map((name) => `/work/${name}`),

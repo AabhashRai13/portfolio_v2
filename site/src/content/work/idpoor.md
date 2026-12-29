@@ -3,7 +3,7 @@ name: Public IDPoor
 title: Public IDPoor, a social support app in Cambodia
 description: How I built a Flutter app on my own for Cambodia's Ministry of Planning, so households can ask for an IDPoor interview and check their Equity Card.
 lead: Cambodian households had to visit a local office to ask for an IDPoor interview or check their Equity Card. I built the app that lets them do it from a phone.
-poster: ../../../../assets/projects/idpoor_poster.jpg
+poster: ../../images/projects/idpoor_poster.jpg
 posterAlt: Two phones showing the interview request and Equity Card screens in Public IDPoor
 role: Solo mobile developer, built from scratch
 platforms: Mobile app in Flutter

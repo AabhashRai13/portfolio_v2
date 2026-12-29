@@ -1,0 +1,100 @@
+---
+import { Image } from 'astro:assets';
+
+import '../../styles/pages.css';
+import Page from '../../layouts/Page.astro';
+import { ownApps, teamApps } from '../../data/apps';
+import { breadcrumbs } from '../../lib/people';
+import { addressOf, site } from '../../lib/site';
+
+const title = 'All projects: apps designed, built and shipped';
+const description = `Every app ${site.name} has helped design, build and ship, for charities, healthcare, government and NGOs, on the App Store and Google Play.`;
+const groups = [
+  { heading: 'Built end to end', apps: ownApps },
+  { heading: 'Built with a team', apps: teamApps },
+];
+const absolute = (address: string) => (address.startsWith('/') ? addressOf(address) : address);
+const data = [
+  {
+    '@type': 'ItemList',
+    '@id': `${addressOf('/work/all')}#apps`,
+    name: title,
+    itemListElement: [...ownApps, ...teamApps].map(({ name, address }, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name,
+      url: absolute(address),
+    })),
+  },
+  breadcrumbs({ name: 'Work', route: '/work' }, { name: 'All projects', route: '/work/all' }),
+];
+---
+
+<Page route="/work/all" title={`${title} | ${site.name}`} description={description} data={data}>
+  <div class="page">
+    <h1>All projects</h1>
+    <p class="lead">Every app I've helped design, build and ship.</p>
+    {groups.map(({ heading, apps }) => (
+      <section>
+        <h2>{heading}</h2>
+        <ul>
+          {apps.map(({ name, about, icon, address }) => (
+            <li>
+              <a href={address}>
+                <Image src={icon} alt="" width={56} height={56} />
+                <strong>{name}</strong>
+                <span>{about}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</Page>
+
+<style>
+  section {
+    margin-top: 56px;
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+    gap: 16px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: grid;
+    align-content: start;
+    height: 100%;
+    padding: 20px;
+    border: 1px solid var(--home-glass-border);
+    border-radius: 24px;
+    background: var(--home-surface-card);
+    text-decoration: none;
+  }
+
+  a:hover {
+    border-color: var(--home-link-active);
+  }
+
+  img {
+    border-radius: 14px;
+  }
+
+  strong {
+    margin-top: 16px;
+    font: 900 24px/1 Display, 'Arial Narrow', sans-serif;
+    text-transform: uppercase;
+  }
+
+  span {
+    margin-top: 6px;
+    color: var(--home-text-secondary);
+    font-size: 14px;
+  }
+</style>

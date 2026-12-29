@@ -1,0 +1,280 @@
+---
+import { Image } from 'astro:assets';
+
+import '../styles/pages.css';
+import Page from '../layouts/Page.astro';
+import { ownApps } from '../data/apps';
+import { caseStudies, caseStudyRoute } from '../lib/catalogue';
+import { author } from '../lib/people';
+import { addressOf, site } from '../lib/site';
+
+const title = 'Selected work: Flutter and Android apps';
+const description = `Apps ${site.name} built end to end, from first screen to release: a donation app in Flutter, a government service, and an offline-first Android app.`;
+const projects = caseStudies.map((study) => ({
+  ...study.data,
+  route: caseStudyRoute(study.id),
+  about: ownApps.find(({ name }) => name === study.data.name)!.about,
+}));
+const data = [
+  {
+    '@type': 'CollectionPage',
+    '@id': `${addressOf('/work')}#work`,
+    url: addressOf('/work'),
+    name: title,
+    description,
+    author,
+    hasPart: projects.map(({ name, route }) => ({ '@type': 'CreativeWork', name, url: addressOf(route) })),
+  },
+];
+---
+
+<Page route="/work" title={`${title} | ${site.name}`} description={description} data={data}>
+  <div class="work">
+    <h1>Selected work</h1>
+    <p class="intro">Apps I built end to end, from first screen to release.</p>
+
+    <section class="stage" aria-roledescription="carousel" aria-label="Selected work">
+      <ul>
+        {projects.map(({ name, about, poster, posterAlt, route }) => (
+          <li>
+            <a href={route}>
+              <Image src={poster} alt={posterAlt} widths={[320, 640, 960]} sizes="(width >= 720px) 320px, 72vw" loading="eager" draggable="false" />
+              <strong>{name}</strong>
+              <span>{about}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <button class="previous" type="button" aria-label="Previous project" hidden>‹</button>
+      <button class="next" type="button" aria-label="Next project" hidden>›</button>
+    </section>
+    <div class="pills" hidden>
+      {projects.map(({ name }) => <button type="button" aria-label={`Show ${name}`} />)}
+    </div>
+
+    <p class="all"><a href="/work/all">Explore all projects <span aria-hidden="true">→</span></a></p>
+  </div>
+</Page>
+
+<script>
+  import { startCarousel } from '../scripts/carousel';
+
+  startCarousel(document.querySelector('.work')!);
+</script>
+
+<style>
+  .work {
+    overflow: clip;
+    padding: 32px 24px 72px;
+    text-align: center;
+  }
+
+  h1 {
+    margin: 0;
+    font: 900 clamp(44px, 7vw, 56px) / 0.95 Display, 'Arial Narrow', sans-serif;
+    text-transform: uppercase;
+  }
+
+  .intro {
+    margin: 10px 0 32px;
+    color: var(--home-text-secondary);
+    font-size: 17px;
+  }
+
+  .stage {
+    position: relative;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 32px 20px;
+    border: 1px solid var(--home-glass-border);
+    border-radius: 36px;
+    background: var(--home-glass-fill);
+  }
+
+  .stage::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -120px -160px;
+    background:
+      radial-gradient(closest-side, var(--home-stage-glow-1), transparent) 0% 80% / 62% 90% no-repeat,
+      radial-gradient(closest-side, var(--home-stage-glow-2), transparent) 100% 20% / 62% 90% no-repeat;
+  }
+
+  ul {
+    display: grid;
+    gap: 32px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li a {
+    display: grid;
+    justify-items: center;
+    text-decoration: none;
+  }
+
+  img {
+    width: min(100%, 320px);
+    border-radius: 28px;
+    box-shadow: 0 24px 48px #0000004d;
+  }
+
+  strong {
+    margin-top: 20px;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  li span {
+    color: var(--home-text-secondary);
+    font-size: 15px;
+  }
+
+  .previous,
+  .next {
+    position: absolute;
+    top: 45%;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--home-surface-card);
+    box-shadow: 0 3px 10px #00000040;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .previous {
+    left: -24px;
+  }
+
+  .next {
+    right: -24px;
+  }
+
+  .pills {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  .pills button {
+    padding: 14px 5px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .pills button::before {
+    content: '';
+    display: block;
+    width: 26px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--home-text-secondary);
+    opacity: 0.4;
+    transition: width 0.3s;
+  }
+
+  .pills button[aria-current]::before {
+    width: 44px;
+    background: var(--home-text-strong);
+    opacity: 1;
+  }
+
+  .all {
+    margin: 28px 0 0;
+  }
+
+  .all a {
+    display: inline-block;
+    padding: 14px 28px;
+    border: 1px solid var(--home-primary-accent);
+    border-radius: 999px;
+    text-decoration: none;
+  }
+
+  .all a:hover {
+    color: var(--home-link-active);
+    border-color: currentColor;
+  }
+
+  /* Posters stand side by side until the script gathers them round the middle. */
+  @media (width >= 720px) {
+    .stage:not(.turning) ul {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .turning ul {
+    grid-template-columns: 1fr;
+    touch-action: pan-y;
+  }
+
+  .turning li {
+    grid-area: 1 / 1;
+    transition:
+      transform 0.55s cubic-bezier(0.33, 1, 0.68, 1),
+      opacity 0.55s,
+      filter 0.55s;
+  }
+
+  .turning li:not([data-place='middle']) {
+    transform: translateX(calc(var(--side) * 88%)) scale(0.75);
+    opacity: 0.85;
+    filter: saturate(0.6);
+  }
+
+  .turning li[data-place='left'] {
+    --side: -1;
+  }
+
+  .turning li[data-place='right'] {
+    --side: 1;
+  }
+
+  .turning li[data-place='middle'] {
+    z-index: 1;
+  }
+
+  .turning li :is(strong, span) {
+    transition: opacity 0.3s;
+  }
+
+  .turning li:not([data-place='middle']) :is(strong, span) {
+    opacity: 0;
+  }
+
+  .turning li {
+    justify-self: center;
+    width: min(320px, 72vw);
+  }
+
+  @media (width < 720px) {
+    .previous,
+    .next {
+      display: none;
+    }
+
+    .stage {
+      overflow: clip;
+      padding: 32px 10px;
+    }
+
+    .stage::before {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .turning li,
+    .turning li :is(strong, span),
+    .pills button::before {
+      transition: none;
+    }
+  }
+</style>
