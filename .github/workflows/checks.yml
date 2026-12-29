@@ -42,6 +42,10 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
+      - name: Test what only a browser can show
+        timeout-minutes: 10
+        run: flutter test --platform chrome test/features/neon_protocol/presentation/engine/sound_address_test.dart
+
       - name: Rehearse the upload over encrypted FTP
         run: |
           test/helpers/start_ftp_server.sh "$RUNNER_TEMP/ftp" 2121

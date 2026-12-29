@@ -65,7 +65,8 @@ would be redirected away from its address.
 The app is served from `/app/<hash>/`, named after its contents, while its pages keep
 their addresses. Browsers can then keep every file for a year, and an update can never
 mix old files with new. The previous build stays for one more deploy, for pages someone
-already has open.
+already has open. The audio package does not know about this folder, so the game gives it
+the whole address of each sound.
 
 ## Deploys go one at a time, and new files go first
 
