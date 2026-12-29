@@ -79,6 +79,7 @@ Government social-support app in Cambodia. Solo mobile developer, built from scr
 ## More on the site
 
 - [Work](https://aabhashrai.com/work)
+- [All projects](https://aabhashrai.com/work/all)
 - [Services](https://aabhashrai.com/services)
 - [Flutter development](https://aabhashrai.com/services/flutter-development)
 - [Native Android development](https://aabhashrai.com/services/android-development)
