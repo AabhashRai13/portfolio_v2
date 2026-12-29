@@ -7,29 +7,25 @@ const { post = '', slug = '' } = find<HTMLElement>('.reading').dataset;
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 const copyNotice = 'Switched off on this copy of the site.';
 
-function showProgress(): void {
+/** Keeps the progress bar and the contents list in step with the scroll. */
+function followReader(): void {
   const page = document.documentElement;
+  const bar = find<HTMLElement>('.progress');
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.contents.wide a')];
+  const headings = [...document.querySelectorAll('.prose :is(h2, h3)')];
   const update = () => {
     const distance = page.scrollHeight - innerHeight;
-    find<HTMLElement>('.progress').style.setProperty('--read', String(distance > 0 ? Math.min(1, scrollY / distance) : 0));
+    bar.style.setProperty('--read', String(distance > 0 ? Math.min(1, scrollY / distance) : 0));
+    const passed = headings.filter((heading) => heading.getBoundingClientRect().top < innerHeight * 0.35);
+    const current = `#${passed.at(-1)?.id}`;
+    for (const link of links) {
+      if (link.hash === current) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
   };
   addEventListener('scroll', update, { passive: true });
   addEventListener('resize', update);
   update();
-}
-
-function markCurrentHeading(): void {
-  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.contents.wide a')].map((link) => [link.hash.slice(1), link]));
-  const headings = [...document.querySelectorAll('.prose :is(h2, h3)')];
-  const watcher = new IntersectionObserver(
-    () => {
-      const passed = headings.filter((heading) => heading.getBoundingClientRect().top < innerHeight * 0.35);
-      const current = passed.at(-1)?.id;
-      links.forEach((link, id) => (id === current ? link.setAttribute('aria-current', 'true') : link.removeAttribute('aria-current')));
-    },
-    { rootMargin: '0px 0px -65% 0px', threshold: [0, 1] },
-  );
-  headings.forEach((heading) => watcher.observe(heading));
 }
 
 function commentCard({ name, message, at }: Comment): HTMLElement {
@@ -181,8 +177,7 @@ async function welcomeReaders(): Promise<void> {
   }
 }
 
-showProgress();
-markCurrentHeading();
+followReader();
 offerNewsletter();
 const whenQuiet = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
 whenQuiet(() => void welcomeReaders());

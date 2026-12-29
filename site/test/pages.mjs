@@ -51,7 +51,10 @@ for (const { route, html } of pages) {
   });
 
   test(`${route} describes its pictures and skips no heading level`, () => {
-    for (const [picture] of html.matchAll(/<img[^>]*>/g)) assert.match(picture, / alt[= >]/, picture);
+    for (const [picture] of html.matchAll(/<img[^>]*>/g)) {
+      assert.match(picture, / alt[= >]/, picture);
+      for (const size of [/ width="?\d/, / height="?\d/]) assert.match(picture, size, 'the page would jump as this loads');
+    }
     const levels = [...html.matchAll(/<h([1-6])[ >]/g)].map(([, level]) => Number(level));
     levels.forEach((level, index) => assert.ok(!index || level <= levels[index - 1] + 1, `h${level} after h${levels[index - 1]}`));
   });

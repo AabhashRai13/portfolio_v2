@@ -1,5 +1,11 @@
 import { Marked, type Tokens } from 'marked';
 
+export interface Picture {
+  src: string;
+  width: number;
+  height: number;
+}
+
 export interface Heading {
   id: string;
   text: string;
@@ -29,9 +35,14 @@ const slugOf = (text: string) =>
 /**
  * An article as HTML, with its h2 and h3 headings for the table of contents.
  * Posts open with their title, which the page already shows, so that goes.
+ * `prepare` finds each picture's size, so the text does not jump as it loads.
  */
-export function renderArticle(markdown: string): { html: string; headings: Heading[] } {
+export async function renderArticle(
+  markdown: string,
+  prepare: (address: string) => Promise<Picture>,
+): Promise<{ html: string; headings: Heading[] }> {
   const headings: Heading[] = [];
+  const pictures = new Map<string, Picture>();
   const uses = new Map<string, number>();
   const idFor = (text: string) => {
     const slug = slugOf(text) || 'section';
@@ -42,6 +53,10 @@ export function renderArticle(markdown: string): { html: string; headings: Headi
 
   const marked = new Marked({
     gfm: true,
+    async: true,
+    async walkTokens(token) {
+      if (token.type === 'image') pictures.set(token.href, await prepare(token.href));
+    },
     renderer: {
       html: ({ text }: Tokens.HTML | Tokens.Tag) => escape(text),
       heading({ tokens, depth }: Tokens.Heading) {
@@ -52,8 +67,10 @@ export function renderArticle(markdown: string): { html: string; headings: Headi
         if (level <= 3) headings.push({ id, text, level });
         return `<h${level} id="${id}">${html}</h${level}>\n`;
       },
-      image: ({ href, text }: Tokens.Image) =>
-        `<img src="${escape(href)}" alt="${escape(text)}" loading="lazy" decoding="async">`,
+      image({ href, text }: Tokens.Image) {
+        const { src, width, height } = pictures.get(href)!;
+        return `<img src="${escape(src)}" alt="${escape(text)}" width="${width}" height="${height}" loading="lazy" decoding="async">`;
+      },
       link({ href, tokens }: Tokens.Link) {
         const text = this.parser.parseInline(tokens);
         return /^(https?:|mailto:|\/|#)/i.test(href) ? `<a href="${escape(href)}">${text}</a>` : text;
@@ -67,5 +84,5 @@ export function renderArticle(markdown: string): { html: string; headings: Headi
   });
 
   const body = markdown.replace(/^\s*#\s+[^\n]*\n+(?:---\s*\n)?/, '');
-  return { html: marked.parse(body, { async: false }), headings };
+  return { html: await marked.parse(body), headings };
 }

@@ -3,12 +3,12 @@ import '@fontsource-variable/lora/wght.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../../styles/blog.css';
 import '../../styles/article.css';
-import { Image } from 'astro:assets';
+import { getImage, Image, inferRemoteSize } from 'astro:assets';
 
 import Comments from '../../components/Comments.astro';
 import Newsletter from '../../components/Newsletter.astro';
 import Page from '../../layouts/Page.astro';
-import { renderArticle } from '../../lib/markdown';
+import { renderArticle, type Picture } from '../../lib/markdown';
 import { dateOf, posts, readTimeOf, routeOf, type Post } from '../../lib/posts';
 import { addressOf, site } from '../../lib/site';
 
@@ -19,7 +19,20 @@ interface Props {
 }
 
 const { post } = Astro.props;
-const { html, headings } = renderArticle(post.markdown);
+
+/** Twice the width of the text, for sharp screens. */
+const widestPicture = 1344;
+
+async function prepare(address: string): Promise<Picture> {
+  const original = await inferRemoteSize(address);
+  const width = Math.min(original.width, widestPicture);
+  const height = Math.round((original.height * width) / original.width);
+  const isOurs = new URL(address).host === new URL(site.url).host;
+  const src = isOurs ? (await getImage({ src: address, width, height })).src : address;
+  return { src, width, height };
+}
+
+const { html, headings } = await renderArticle(post.markdown, prepare);
 const address = addressOf(routeOf(post));
 const author = { '@type': 'Person', '@id': `${site.url}/#person`, name: site.name, url: addressOf('/'), jobTitle: site.jobTitle };
 const data = [

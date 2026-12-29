@@ -47,8 +47,6 @@ lib/
 └── features/
     ├── landing/
     ├── about/
-    ├── blog_list/
-    ├── blog_detail/
     ├── projects/
     ├── contact/
     ├── newsletter/
