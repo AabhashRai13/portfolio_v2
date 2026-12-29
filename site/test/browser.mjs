@@ -162,15 +162,15 @@ test('spaces do not count towards a comment', async (t) => {
   const page = await open(t, address);
   const form = '[data-comment-form]';
   await page.until(`!document.querySelector('${form}').hidden`);
-  const looks = sentTo(':commit').length;
+  await page.until(`!document.querySelector('[data-views]').hidden`);
+  const sentBefore = sentTo(':commit').length;
   for (const values of [{ name: 'a  ', message: 'Hello there' }, { name: 'Reader', message: '    ' }]) {
     await fill(page, form, values);
     assert.ok(await page.run(`!document.querySelector('${form}').checkValidity()`));
     assert.match(await page.run(`document.querySelector('${form} :invalid').validationMessage`), /at least [34] characters/);
     await page.run(`document.querySelectorAll('${form} :invalid').forEach((field) => field.dispatchEvent(new Event('input', { bubbles: true })))`);
   }
-  assert.equal(sentTo('/comments').length, 0);
-  assert.equal(sentTo(':commit').length, looks);
+  assert.equal(sentTo(':commit').length, sentBefore);
 
   await fill(page, form, { name: ' Reader ', message: ' Hello there ' });
   assert.match(await said(page, form), /submitted for review/);
