@@ -1,0 +1,61 @@
+---
+// The same three steps as the About page.
+const steps = [
+  { title: 'Discuss', body: 'We talk through the business problem and agree on the best way to solve it. Already have a plan? I pick it up from there.' },
+  { title: 'Build', body: 'I keep you posted as I build, and we talk through decisions as they come up. You always know where things stand.' },
+  { title: 'Release & support', body: 'I ship to both stores, then stay on for support and updates.' },
+];
+---
+
+<section>
+  <h2>How I work</h2>
+  <ol>
+    {steps.map(({ title, body }) => (
+      <li>
+        <h3>{title}</h3>
+        <p>{body}</p>
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  section {
+    margin-top: 80px;
+  }
+
+  ol {
+    display: grid;
+    gap: 32px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  li {
+    counter-increment: step;
+  }
+
+  h3 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    line-height: 1.3;
+  }
+
+  h3::before {
+    content: counter(step) '. ';
+    color: var(--home-link-active);
+  }
+
+  p {
+    margin: 0;
+    color: var(--home-text-secondary);
+  }
+
+  @media (width >= 760px) {
+    ol {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

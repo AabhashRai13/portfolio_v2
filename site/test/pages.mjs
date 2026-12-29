@@ -23,8 +23,22 @@ const one = (html, pattern) => {
 };
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
 
-test('there is a page for the list and for each post', () => {
-  assert.deepEqual(pages.map(({ route }) => route).sort(), ['/blog', ...posts.map(({ slug }) => `/blog/${slug}`)].sort());
+const namesIn = (folder) => fs.readdirSync(new URL(`../src/content/${folder}/`, import.meta.url)).map((file) => path.basename(file, '.md'));
+
+test('there is a page for every post, case study and service', () => {
+  const expected = [
+    '/blog',
+    ...posts.map(({ slug }) => `/blog/${slug}`),
+    ...namesIn('work').map((name) => `/work/${name}`),
+    '/services',
+    ...namesIn('services').map((name) => `/services/${name}`),
+  ];
+  assert.deepEqual(pages.map(({ route }) => route).sort(), expected.sort());
+});
+
+test('the server has a rule for every page', () => {
+  const pageRules = [...rules.matchAll(/RewriteRule (\S+) \/pages\/\$1\.html \[L\]/g)].map(([, pattern]) => new RegExp(pattern));
+  for (const { route } of pages) assert.ok(pageRules.some((pattern) => pattern.test(route.slice(1))), route);
 });
 
 for (const { route, html } of pages) {
