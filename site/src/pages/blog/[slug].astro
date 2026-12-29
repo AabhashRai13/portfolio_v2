@@ -11,7 +11,7 @@ import CoverPicture from '../../components/CoverPicture.astro';
 import Newsletter from '../../components/Newsletter.astro';
 import Page from '../../layouts/Page.astro';
 import { renderArticle, type Picture } from '../../lib/markdown';
-import { dateOf, pictures, posts, readTimeOf, routeOf, type Post } from '../../lib/posts';
+import { dateOf, originalOf, pictures, posts, readTimeOf, routeOf, type Post } from '../../lib/posts';
 import { addressOf, site } from '../../lib/site';
 
 export const getStaticPaths = () => posts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
@@ -26,11 +26,12 @@ const { post } = Astro.props;
 const widestPicture = 1344;
 
 async function prepare(address: string): Promise<Picture> {
-  const { canResize, ...original } = pictures[address];
-  if (!canResize) return original;
-  const width = Math.min(original.width!, widestPicture);
-  const height = Math.round((original.height! * width) / original.width!);
-  const { src } = await getImage({ src: original.src, width, height, format: 'webp' });
+  const picture = pictures[address];
+  const original = originalOf(picture);
+  if (!original) return picture;
+  const width = Math.min(picture.width!, widestPicture);
+  const height = Math.round((picture.height! * width) / picture.width!);
+  const { src } = await getImage({ src: original, width, height, format: 'webp' });
   return { src, width, height };
 }
 

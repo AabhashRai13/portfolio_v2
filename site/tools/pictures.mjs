@@ -1,35 +1,48 @@
 import { createHash } from 'node:crypto';
-import { setTimeout as pauseFor } from 'node:timers/promises';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import sharp from 'sharp';
 
 import site from '../../shared/site.json' with { type: 'json' };
 import { pictureAddresses } from '../src/lib/markdown.ts';
+import { patiently, Refused } from './patience.mjs';
 import { PublishingError } from './posts.mjs';
 
-const attempts = 3;
 const resizable = new Set(['jpeg', 'png', 'webp', 'gif', 'tiff']);
 
 /**
  * Looks at every picture the posts show, by the address a post gives it. One
- * that cannot be read is shown without a size and named in `warnings`.
+ * that cannot be read is shown without a size and named in `warnings`. Our own
+ * come along in `files`, so the build has them without asking the site again.
  */
 export async function readPictures(posts, { download = fetch, pause = 2000 } = {}) {
   const pictures = {};
+  const files = {};
   const warnings = [];
   for (const { id, cover, markdown } of posts) {
     for (const written of [cover, ...pictureAddresses(markdown)].filter(Boolean)) {
       if (pictures[written]) continue;
       try {
-        pictures[written] = await look(written, { download, pause });
+        const { bytes, ...picture } = await look(written, { download, pause });
+        pictures[written] = picture;
+        if (picture.file) files[picture.file] = bytes;
       } catch (error) {
         if (error instanceof PublishingError) throw error;
-        pictures[written] = { src: URL.parse(written, site.url)?.href ?? written, canResize: false };
+        pictures[written] = { src: URL.parse(written, site.url)?.href ?? written };
         warnings.push(`The post "${id}" has a picture that cannot be read: ${written} (${error.message})`);
       }
     }
   }
-  return { pictures, warnings };
+  return { pictures, files, warnings };
+}
+
+/** Puts the files where src/lib/posts.ts finds them, in place of any before. */
+export function savePictures(files) {
+  const folder = new URL('../snapshot-pictures/', import.meta.url).pathname;
+  fs.rmSync(folder, { recursive: true, force: true });
+  fs.mkdirSync(folder);
+  for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), bytes);
 }
 
 async function look(written, { download, pause }) {
@@ -39,34 +52,32 @@ async function look(written, { download, pause }) {
 
   const bytes = await read(address.href, { download, pause, isOurs });
   const { format, autoOrient } = await sharp(bytes).metadata();
+  const size = { width: autoOrient.width, height: autoOrient.height };
+  if (!isOurs) return { src: address.href, ...size };
+
   // A picture replaced under the same name gets a new address, so no browser
   // keeps the old one.
-  if (isOurs) address.searchParams.set('v', createHash('sha256').update(bytes).digest('hex').slice(0, 12));
-  return {
-    src: address.href,
-    width: autoOrient.width,
-    height: autoOrient.height,
-    canResize: isOurs && resizable.has(format),
-  };
+  const version = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+  address.searchParams.set('v', version);
+  const picture = { src: address.href, ...size };
+  const name = path.parse(address.pathname).name.replace(/[^\w-]+/g, '-');
+  return resizable.has(format) ? { ...picture, file: `${name}-${version}.${format}`, bytes } : picture;
 }
 
 /** Our own site being down is no fault of a post, so it stops the build. */
 async function read(address, { download, pause, isOurs }) {
-  let problem;
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    try {
-      const response = await download(address, { signal: AbortSignal.timeout(30_000) });
-      if (response.ok) return Buffer.from(await response.arrayBuffer());
-      problem = new Error(`answered ${response.status}`);
-      if (response.status < 500 && response.status !== 429) throw new Refused(problem.message);
-    } catch (error) {
-      if (error instanceof Refused) throw error;
-      problem = error;
+  const attempt = async () => {
+    const response = await download(address, { signal: AbortSignal.timeout(30_000) });
+    if (response.ok) return Buffer.from(await response.arrayBuffer());
+    const isPassing = response.status >= 500 || response.status === 429;
+    throw new (isPassing ? Error : Refused)(`answered ${response.status}`);
+  };
+  try {
+    return await patiently(attempt, { attempts: isOurs ? 6 : 3, pause });
+  } catch (error) {
+    if (isOurs && !(error instanceof Refused)) {
+      throw new PublishingError(`${address} could not be read: ${error.message}`);
     }
-    if (attempt < attempts) await pauseFor(pause * attempt);
+    throw error;
   }
-  if (isOurs) throw new PublishingError(`${address} could not be read: ${problem.message}`);
-  throw problem;
 }
-
-class Refused extends Error {}

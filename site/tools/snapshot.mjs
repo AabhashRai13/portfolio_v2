@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 
-import { readPictures } from './pictures.mjs';
+import { patiently } from './patience.mjs';
+import { readPictures, savePictures } from './pictures.mjs';
 import { publicationHash, PublishingError, readPublishedPosts, reconcile } from './posts.mjs';
 
 const { values: options } = parseArgs({
@@ -22,12 +23,14 @@ const { projectId, apiKey } = site.firebase;
 
 async function askFirestore(method, body) {
   const address = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:${method}?key=${apiKey}`;
-  const response = await fetch(address, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
-  });
+  const ask = () =>
+    fetch(address, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
+  const response = await patiently(ask, { attempts: 6, pause: 2000 });
   const reply = await response.json();
   if (!response.ok) {
     const error = Array.isArray(reply) ? reply[0]?.error : reply.error;
@@ -46,9 +49,10 @@ function livePosts() {
 try {
   const removed = options.removed.split(',').map((slug) => slug.trim()).filter(Boolean);
   const { posts, redirects } = reconcile(await readPublishedPosts(askFirestore), livePosts(), removed);
-  const { pictures, warnings } = await readPictures(posts);
+  const { pictures, files, warnings } = await readPictures(posts);
   for (const warning of warnings) console.warn(`::warning::${warning}`);
   const snapshot = { hash: publicationHash(posts, pictures), posts, redirects, pictures };
+  savePictures(files);
   fs.writeFileSync(options.output, `${JSON.stringify(snapshot, null, 2)}\n`);
   console.log(`${posts.length} posts, ${redirects.length} redirects.`);
 } catch (error) {

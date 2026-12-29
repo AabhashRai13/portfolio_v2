@@ -7,7 +7,7 @@ import fs from 'node:fs';
 
 import sharp from 'sharp';
 
-import { readPictures } from '../tools/pictures.mjs';
+import { readPictures, savePictures } from '../tools/pictures.mjs';
 import { publicationHash, readPublishedPosts, reconcile } from '../tools/posts.mjs';
 import { document, firestore } from './stand_ins.mjs';
 
@@ -63,7 +63,7 @@ const draw = (width, height) =>
   sharp({ create: { width, height, channels: 3, background: '#bfa181' } }).png().toBuffer();
 const elsewhere = { '/tall.png': await draw(300, 900), '/wide.png': await draw(1600, 400) };
 
-/** Our own pictures are real ones, because the build downloads them again. */
+/** Our own pictures are the real ones. */
 async function download(address, options) {
   const { host, pathname } = new URL(address);
   if (host !== 'elsewhere.test') return fetch(address, options);
@@ -71,6 +71,7 @@ async function download(address, options) {
 }
 
 const { posts, redirects } = reconcile(await readPublishedPosts(firestore(odd).ask), []);
-const { pictures, warnings } = await readPictures(posts, { download });
+const { pictures, files, warnings } = await readPictures(posts, { download });
+savePictures(files);
 fs.writeFileSync('snapshot.json', JSON.stringify({ hash: publicationHash(posts, pictures), posts, redirects, pictures }, null, 2));
 console.log(`${posts.length} odd posts.\n${warnings.join('\n')}`);
