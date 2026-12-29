@@ -24,7 +24,6 @@ interface FlutterLoader {
 }
 
 const hasRoom = matchMedia('(width >= 1000px)');
-const patience = 20_000;
 const widthOfPhone = 300;
 
 function addScript(src: string): Promise<void> {
@@ -147,7 +146,7 @@ export function offerPhone(hero: HTMLElement): void {
     isInView = isIntersecting;
     update();
   }).observe(hero);
-  handPressesOver(box);
   hasRoom.addEventListener('change', makeRoom);
+  handPressesOver(box);
   void makeRoom();
 }
