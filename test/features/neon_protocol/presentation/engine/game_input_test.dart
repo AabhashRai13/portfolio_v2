@@ -220,7 +220,7 @@ void main() {
       expect(intent().turn, closeTo(0.06, 1e-9));
     });
 
-    testWidgets('a stall turns no further than the longest step', (
+    testWidgets('a stall turns no further than the longest frame', (
       tester,
     ) async {
       double turnedIn(double seconds) {
@@ -231,7 +231,7 @@ void main() {
 
       controller.startNewGame();
       hold(LogicalKeyboardKey.arrowRight);
-      expect(turnedIn(1), turnedIn(0.05));
+      expect(turnedIn(1), turnedIn(NeonProtocolController.longestFrame));
     });
 
     testWidgets('the use key acts once per press', (tester) async {

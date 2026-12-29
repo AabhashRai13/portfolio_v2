@@ -194,14 +194,14 @@ void main() {
       'coming late', (tester) async {
     Future<Uint8List> viewAfterLateFrames(
       GraphicsQuality quality, {
-      int frames = 100,
+      int frames = 50,
     }) async {
       final game = await openGame(tester);
       game.controller
         ..updateSettings(GameSettings(quality: quality))
         ..startNewGame();
       for (var i = 0; i < frames; i++) {
-        game.update(1 / 20);
+        game.update(1 / 30);
       }
       return view(tester, game);
     }
@@ -216,8 +216,8 @@ void main() {
       isNot(await viewAfterLateFrames(GraphicsQuality.medium)),
     );
     expect(
-      await viewAfterLateFrames(GraphicsQuality.auto, frames: 200),
-      await viewAfterLateFrames(GraphicsQuality.medium, frames: 200),
+      await viewAfterLateFrames(GraphicsQuality.auto, frames: 100),
+      await viewAfterLateFrames(GraphicsQuality.medium, frames: 100),
     );
   });
 

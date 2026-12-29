@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/view_finish.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/view_look.dart';
 
@@ -39,7 +41,7 @@ void main() {
       (canvas) => touches.render(
         canvas,
         _size,
-        glows: glows,
+        detail: glows ? RenderDetail.finest : RenderDetail.high,
         time: time,
         paintWorld: paintWorld,
       ),
@@ -158,6 +160,55 @@ void main() {
       expect(soonAfter, greaterThan(cool));
       expect(soonAfter, lessThan(warm));
       expect(warm, warmthOf(await greyIn(tester, _warm)));
+    });
+  });
+
+  group('a view drawn with few pixels', () {
+    Future<RenderedPixels> coarse(WidgetTester tester) {
+      final finish = ViewFinish()..settleOn(ViewLook.plain);
+      addTearDown(finish.dispose);
+      return drawn(
+        tester,
+        _size,
+        (canvas) => finish.render(
+          canvas,
+          _size,
+          detail: RenderDetail.low,
+          time: 0,
+          pixelsPerPoint: 3,
+          paintWorld: _darkRoomWithALamp(),
+        ),
+      );
+    }
+
+    testWidgets('is blown up to fill the whole of it, all in its place', (
+      tester,
+    ) async {
+      final pixels = await coarse(tester);
+      expect(pixels.redAt(200, 200), greaterThan(0xF0));
+      expect(pixels.redAt(170, 200), lessThan(0x10));
+      expect(pixels.redAt(230, 200), lessThan(0x10));
+      expect(pixels.redAt(200, 230), lessThan(0x10));
+    });
+
+    test('has the same number of them on every screen', () {
+      double drawnOn(Size size, double pixelsPerPoint) {
+        final share = RenderDetail.low.shareOf(
+          size,
+          pixelsPerPoint: pixelsPerPoint,
+        );
+        return size.width * size.height * math.pow(pixelsPerPoint * share, 2);
+      }
+
+      final onALaptop = drawnOn(const Size(1280, 720), 1);
+      expect(drawnOn(const Size(1280, 720), 2), closeTo(onALaptop, 1));
+      expect(drawnOn(const Size(2560, 1440), 1), closeTo(onALaptop, 1));
+    });
+
+    test('is never drawn with more than the screen has', () {
+      const phone = Size(200, 100);
+      expect(RenderDetail.low.shareOf(phone, pixelsPerPoint: 1), 1);
+      expect(RenderDetail.finest.shareOf(phone, pixelsPerPoint: 3), 1);
     });
   });
 

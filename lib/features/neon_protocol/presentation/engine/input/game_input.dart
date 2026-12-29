@@ -208,7 +208,7 @@ class GameInput {
 
   void beforeStep(double dt) {
     final direction = _axis(HeldAction.turnRight, HeldAction.turnLeft);
-    final time = math.min(dt, GameWorld.longestStep);
+    final time = math.min(dt, NeonProtocolController.longestFrame);
     _intent.turn += direction * _keyTurnPerSecond * time;
   }
 

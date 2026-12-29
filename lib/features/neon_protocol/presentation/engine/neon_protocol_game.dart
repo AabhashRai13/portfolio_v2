@@ -5,7 +5,7 @@ import 'package:flame/events.dart';
 import 'package:flame/game.dart' hide Matrix4;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show KeyEventResult;
+import 'package:flutter/widgets.dart' show KeyEventResult, MediaQuery;
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/level_definition.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_event.dart';
@@ -159,6 +159,11 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
 
   bool get _isInterrupted => controller.screen != GameScreen.playing;
 
+  double get _pixelsPerPoint {
+    final context = buildContext;
+    return context == null ? 1 : MediaQuery.devicePixelRatioOf(context);
+  }
+
   bool get _adaptsDetail => controller.settings.quality == GraphicsQuality.auto;
 
   RenderDetail get _detail => switch (controller.settings.quality) {
@@ -204,7 +209,8 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
     _finish.render(
       canvas,
       size,
-      glows: detail.glows,
+      detail: detail,
+      pixelsPerPoint: _pixelsPerPoint,
       time: controller.reducedMotion ? 0 : _time,
       paintWorld: (canvas) {
         scene.render(

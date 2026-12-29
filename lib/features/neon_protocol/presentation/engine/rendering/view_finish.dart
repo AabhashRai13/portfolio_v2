@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/render_detail.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/view_look.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
@@ -61,29 +62,41 @@ class ViewFinish {
     _warmth += (look.warmth - _warmth) * share;
   }
 
-  /// Draws what [paintWorld] does, finished. A glow takes drawing the world
-  /// a second time, so a device that falls behind goes without.
+  /// Draws what [paintWorld] does, finished as far as the [detail] goes.
   void render(
     Canvas canvas,
     Size size, {
-    required bool glows,
+    required RenderDetail detail,
     required double time,
     required void Function(Canvas canvas) paintWorld,
+    double pixelsPerPoint = 1,
   }) {
-    final frame = Offset.zero & size;
+    final share = detail.shareOf(size, pixelsPerPoint: pixelsPerPoint);
     canvas
       ..save()
-      ..clipRect(frame)
-      ..saveLayer(frame, _gradePaint..colorFilter = _grade);
-    if (glows) {
+      ..clipRect(Offset.zero & size)
+      ..saveLayer(Offset.zero & size * share, _gradeBlownUpFrom(share))
+      ..scale(share);
+    if (detail.glows) {
       _paintGlowing(canvas, size, paintWorld);
     } else {
       paintWorld(canvas);
     }
     canvas.restore();
-    _drawGrain(canvas, size, time);
+    if (detail.hasGrain) _drawGrain(canvas, size, time);
     canvas.restore();
   }
+
+  /// The layer keeps the size it is drawn at until it is laid down, so a
+  /// device without much of a GPU has only that many pixels to fill.
+  Paint _gradeBlownUpFrom(double share) => _gradePaint
+    ..colorFilter = _grade
+    ..imageFilter = share == 1
+        ? null
+        : ImageFilter.matrix(
+            Matrix4.diagonal3Values(1 / share, 1 / share, 1).storage,
+            filterQuality: FilterQuality.none,
+          );
 
   void dispose() {
     _grainShader.dispose();
