@@ -135,6 +135,7 @@ test('a phone held by a tile follows the pointer out of its outline, and springs
   await page.settle();
   const home = await page.centreOf(phone);
   assert.ok(Math.abs(home.x - start.x) < 10, `it stopped ${home.x - start.x} px from its place`);
+  assert.equal(await page.run('document.activeElement === document.body'), true, 'a tile has the focus');
   await page.press(' ');
   await page.hasScrolled();
   assert.equal(await page.run('location.pathname'), '/');
