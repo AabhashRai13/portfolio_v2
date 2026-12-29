@@ -34,6 +34,8 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
   .hero {
     /* One pixel of the design, which shrinks to fit a short window. */
     --u: 1px;
+    /* The same for the words in the phone, which must stay readable. */
+    --word: max(var(--u), 0.8px);
     /* Flutter's Curves.elasticOut. */
     --elastic: linear(0, 0.223, 0.5, 0.772, 1, 1.161, 1.25, 1.275, 1.25, 1.194, 1.125, 1.057, 1, 0.96, 0.938, 0.931, 0.938, 0.951, 0.969, 0.986, 1, 1.01, 1.016, 1.017, 1.016, 1.012, 1.008, 1.004, 1, 0.997, 0.996, 0.996, 0.996, 0.997, 0.998, 0.999, 1, 1.001, 1.001, 1.001, 1);
 
@@ -133,9 +135,9 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
   .hint {
     order: 2;
     margin-top: 20px;
+    color: var(--blog-text-strong);
     font-size: 10px;
   }
-    color: var(--blog-text-strong);
 
   .box {
     display: none;
@@ -161,9 +163,12 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
   @media (width >= 1000px) {
     .hero {
-      --u: min(1px, (100svh - 72px) / 896);
+      --tall: max(100svh, 480px);
+      /* What the phone and its margins can have: 85.3% of the height is left by
+         the name and the tagline, which follow it, less 109 px that never shrink. */
+      --u: min(1px, (0.853 * var(--tall) - 109px) / 726);
 
-      height: max(100svh, 480px);
+      height: var(--tall);
       min-height: 0;
       padding: 24px;
     }
@@ -228,15 +233,15 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       inset: 0;
       display: block;
       overflow: hidden;
+      /* It covers the first screen so that nothing cuts off a flung phone. Only
+         the phone in it takes pointers; see landing_phone.dart. */
+      pointer-events: none;
       /* Flutter would take the centring for its own layout. */
       text-align: start;
     }
 
     .phone {
       --rim-dark: color-mix(in srgb, var(--home-primary-accent) 40%, var(--home-shadow-color));
-      /* It covers the first screen so that nothing cuts off a flung phone. Only
-         the phone in it takes pointers; see landing_phone.dart. */
-      pointer-events: none;
       --rim-middle: color-mix(in srgb, var(--home-primary-accent) 58%, var(--home-shadow-color));
       --rim-light: color-mix(in srgb, var(--home-media-foreground) 16%, var(--home-primary-accent));
 

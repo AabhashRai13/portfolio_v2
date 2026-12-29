@@ -38,11 +38,15 @@ class ContactTilePreview extends StatelessWidget {
               bottomLeft: Radius.circular(3),
             ),
           ),
-          child: Text(
-            visible < message.length
-                ? message.substring(0, visible)
-                : '$message${'.' * dotCount}',
-            style: SiteText.body(color, size: 11).copyWith(height: 1.3),
+          // Any larger and "building" breaks in two.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: Text(
+              visible < message.length
+                  ? message.substring(0, visible)
+                  : '$message${'.' * dotCount}',
+              style: SiteText.body(color, size: 11).copyWith(height: 1.3),
+            ),
           ),
         ),
       ),

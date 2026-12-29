@@ -20,8 +20,8 @@ const { label, route } = Astro.props;
     border-radius: calc(18 * var(--u));
     background: var(--tile);
     color: var(--ink);
-    font: 500 calc(11 * var(--u)) / 1.3 'IBM Plex Mono', monospace;
-    letter-spacing: 0.18em;
+    font: 500 calc(11 * var(--word)) / 1.3 'IBM Plex Mono', monospace;
+    letter-spacing: calc(2 * var(--u));
     text-decoration: none;
     text-transform: uppercase;
     transition: scale 0.2s cubic-bezier(0.33, 1, 0.68, 1);
@@ -47,7 +47,7 @@ const { label, route } = Astro.props;
     position: absolute;
     right: calc(13 * var(--u));
     bottom: calc(11 * var(--u));
-    font-size: calc(10 * var(--u));
+    font-size: calc(10 * var(--word));
     opacity: 0;
   }
 

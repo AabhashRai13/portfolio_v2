@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/dark_theme.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
@@ -91,7 +93,12 @@ class _PhoneAppState extends State<PhoneApp> with TickerProviderStateMixin {
               children: [
                 Positioned.fromRect(
                   rect: setting.corner & (LandingPhone.size * setting.scale),
-                  child: FittedBox(child: phone),
+                  child: FittedBox(
+                    child: _ReadableWords(
+                      scale: setting.scale,
+                      child: phone!,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -100,4 +107,28 @@ class _PhoneAppState extends State<PhoneApp> with TickerProviderStateMixin {
       ),
     ),
   );
+}
+
+/// Lets the words shrink less than the phone around them in a short window, as
+/// `--word` does for the drawn phone.
+class _ReadableWords extends StatelessWidget {
+  const _ReadableWords({required this.scale, required this.child});
+
+  static const double _smallestScale = 0.8;
+
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final enlarged = scale > 0 ? math.max(1, _smallestScale / scale) : 1;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(
+          MediaQuery.textScalerOf(context).scale(1) * enlarged,
+        ),
+      ),
+      child: child,
+    );
+  }
 }
