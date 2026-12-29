@@ -13,9 +13,6 @@ import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
-import 'package:my_portfolio/features/projects/data/repositories/static_projects_repository.dart';
-import 'package:my_portfolio/features/projects/domain/repositories/projects_repository.dart';
-import 'package:my_portfolio/features/projects/presentation/controllers/work_controller.dart';
 
 class FakeLaunchService implements AppLaunchService {
   final List<String> opened = <String>[];
@@ -53,17 +50,10 @@ Future<FakeLaunchService> registerSiteFakes() async {
     ..registerSingleton<AppThemeController>(
       AppThemeController(store: MemoryThemeStore()),
     )
-    ..registerSingleton<ProjectsRepository>(StaticProjectsRepository())
     ..registerFactory<ContactController>(
       () => ContactController(
         contactRepository: _NoopContactRepository(),
         launchService: launch,
-      ),
-    )
-    ..registerFactory<WorkController>(
-      () => WorkController(
-        launchService: launch,
-        projectsRepository: getIt<ProjectsRepository>(),
       ),
     )
     ..registerSingleton<GameSettingsRepository>(
@@ -81,7 +71,7 @@ void setViewSize(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-/// Pumps [home] at `/` with stub pages for every other site route.
+/// Pumps [home] at `/`, the only route.
 Future<void> pumpRouted(
   WidgetTester tester,
   Widget home, {
@@ -90,16 +80,6 @@ Future<void> pumpRouted(
   final router = GoRouter(
     routes: <RouteBase>[
       GoRoute(path: '/', builder: (_, _) => home),
-      for (final path in const [
-        '/work',
-        '/work/all',
-        '/about',
-        '/contact',
-      ])
-        GoRoute(
-          path: path,
-          builder: (_, _) => Scaffold(body: Text('page $path')),
-        ),
     ],
   );
   addTearDown(router.dispose);

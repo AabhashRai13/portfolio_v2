@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_portfolio/core/services/app_launch_service.dart';
 import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/core/services/app_launch_service.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
-import 'package:my_portfolio/features/landing/presentation/views/contact_landing_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/landing_page.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
@@ -468,11 +467,12 @@ void main() {
 
     await tester.tap(find.byKey(LandingWidgetGrid.keyFor(SiteSection.work)));
     await tester.pump(LandingGridViewModel.openDelay ~/ 2);
-    expect(find.text('page ${SiteSection.work.route}'), findsNothing);
+    final launch = getIt<AppLaunchService>() as FakeLaunchService;
+    expect(launch.opened, isEmpty);
 
     await tester.pump(LandingGridViewModel.openDelay);
     await tester.pumpAndSettle();
-    expect(find.text('page ${SiteSection.work.route}'), findsOneWidget);
+    _expectOpened(SiteSection.work);
   });
 
   testWidgets('with reduced motion a tile opens straight away', (
@@ -490,12 +490,10 @@ void main() {
     await tester.tap(find.byKey(LandingWidgetGrid.keyFor(SiteSection.work)));
     await tester.pump();
     await tester.pump();
-    expect(find.text('page ${SiteSection.work.route}'), findsOneWidget);
+    _expectOpened(SiteSection.work);
   });
 
-  for (final section in SiteSection.values.where(
-    (section) => section != SiteSection.contact,
-  )) {
+  for (final section in SiteSection.values) {
     testWidgets('${section.label} widget opens ${section.route}', (
       tester,
     ) async {
@@ -511,21 +509,6 @@ void main() {
       _expectOpened(section);
     });
   }
-
-  testWidgets('contact link opens the panel', (tester) async {
-    setViewSize(tester, const Size(390, 844));
-    await pumpRouted(tester, const LandingPage(), settle: false);
-    await tester.pump(const Duration(seconds: 2));
-
-    final tile = find.byKey(
-      LandingWidgetGrid.keyFor(SiteSection.contact),
-    );
-    await tester.ensureVisible(tile);
-    await tester.pump();
-    await tester.tap(tile);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Send message'), findsOneWidget);
-  });
 
   testWidgets('reduced motion renders every preview at rest', (tester) async {
     setViewSize(tester, const Size(1440, 900));
@@ -545,27 +528,9 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets('contact route adapter opens the panel on load', (tester) async {
-    setViewSize(tester, const Size(1440, 900));
-    await pumpRouted(
-      tester,
-      const ContactLandingPage(),
-      settle: false,
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(find.text('Send message'), findsOneWidget);
-    expect(find.bySemanticsLabel(tagline), findsOneWidget);
-  });
 }
 
-/// A page of the app shows up here; an HTML page is left to the browser.
 void _expectOpened(SiteSection section) {
-  if (section.isHtmlPage) {
-    final launch = getIt<AppLaunchService>() as FakeLaunchService;
-    expect(launch.opened, [section.route]);
-  } else {
-    expect(find.text('page ${section.route}'), findsOneWidget);
-  }
+  final launch = getIt<AppLaunchService>() as FakeLaunchService;
+  expect(launch.opened, [section.route]);
 }

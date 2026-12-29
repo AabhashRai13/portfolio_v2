@@ -1,3 +1,4 @@
+import { copyNotice, offerForm, offerNewsletter, text } from './forms';
 import { browserId, hasLiked, hasViewed, rememberLike, rememberView, sessionId } from './memory';
 import { isLive, record } from './page';
 import type { Comment } from './readers';
@@ -5,7 +6,6 @@ import type { Comment } from './readers';
 const find = <T extends Element>(selector: string) => document.querySelector<T>(selector)!;
 const { post = '', slug = '' } = find<HTMLElement>('.reading').dataset;
 const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
-const copyNotice = 'Switched off on this copy of the site.';
 
 /** Keeps the progress bar and the contents list in step with the scroll. */
 function followReader(): void {
@@ -124,55 +124,6 @@ async function offerLikes(readers: Readers): Promise<void> {
   find<HTMLElement>('[data-love]').hidden = false;
 }
 
-type Field = HTMLInputElement | HTMLTextAreaElement;
-
-const isTooShort = ({ value, minLength }: Field) => value.length < minLength;
-
-/** Browsers count spaces as an answer, and Firestore does not. */
-function isFilledIn(form: HTMLFormElement): boolean {
-  for (const field of form.querySelectorAll<Field>('input, textarea')) {
-    field.value = field.value.trim();
-    if (isTooShort(field)) field.setCustomValidity(`Please write at least ${field.minLength} characters.`);
-  }
-  return form.reportValidity();
-}
-
-/** Shows a form and runs `send` on it, telling the reader how it went. */
-function offerForm(
-  form: HTMLFormElement,
-  busyLabel: string,
-  explain: (error: unknown) => string | Promise<string>,
-  send: (values: FormData) => Promise<string>,
-): void {
-  const button = form.querySelector<HTMLButtonElement>('button')!;
-  const feedback = form.querySelector('.feedback')!;
-  const label = button.textContent;
-  form.hidden = false;
-  form.addEventListener('input', ({ target }) => (target as Field).setCustomValidity(''));
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!isFilledIn(form)) return;
-    if (!isLive) {
-      feedback.textContent = copyNotice;
-      return;
-    }
-    button.disabled = true;
-    button.textContent = busyLabel;
-    feedback.textContent = '';
-    try {
-      feedback.textContent = await send(new FormData(form));
-      form.reset();
-    } catch (error) {
-      feedback.textContent = await explain(error);
-    } finally {
-      button.disabled = false;
-      button.textContent = label;
-    }
-  });
-}
-
-const text = (values: FormData, name: string) => String(values.get(name) ?? '');
-
 function offerComments(readers: Readers): void {
   offerForm(
     find('[data-comment-form]'),
@@ -183,17 +134,6 @@ function offerComments(readers: Readers): void {
       record('blog_comment_submitted', { slug });
       return 'Comment submitted for review. It will appear once approved.';
     },
-  );
-}
-
-function offerNewsletter(): void {
-  const unreachable = 'The newsletter service is unreachable right now. Please try again later.';
-  const load = () => import('./newsletter');
-  offerForm(
-    find('[data-newsletter]'),
-    'Subscribing...',
-    async (error) => (await load().catch(() => null))?.reasonOf(error) ?? unreachable,
-    async (values) => (await load()).subscribe(text(values, 'email')),
   );
 }
 
@@ -210,6 +150,6 @@ async function welcomeReaders(): Promise<void> {
 }
 
 followReader();
-offerNewsletter();
+offerNewsletter(find('[data-newsletter]'));
 const whenQuiet = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
 whenQuiet(() => void welcomeReaders());

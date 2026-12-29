@@ -12,15 +12,15 @@ const _answers = <String, (int, String)>{
   '/': (200, _app),
   '/index.html': (301, '/'),
   '/index': (404, _missing),
-  '/work': (200, _app),
+  '/work': (200, 'an HTML page'),
   '/work/': (301, '/work'),
-  '/work/all': (200, _app),
+  '/work/all': (200, 'an HTML page'),
   '/work/all//': (301, '/work/all'),
   '/work/nope': (404, _missing),
   '/work.html': (301, '/work'),
-  '/about': (200, _app),
-  '/contact': (200, _app),
-  '/newsletter': (200, _app),
+  '/about': (200, 'an HTML page'),
+  '/contact': (200, 'an HTML page'),
+  '/newsletter': (200, 'an HTML page'),
   '/blog': (200, 'the list'),
   '/blog/': (301, '/blog'),
   '/blog/a-post': (200, 'the post'),
@@ -66,6 +66,15 @@ void main() {
       write('icons/favicon-32x32.png', 'icon');
       write('blog-media/cover.png', 'picture');
       write('pages/blog.html', 'the list');
+      for (final page in [
+        'work',
+        'work/all',
+        'about',
+        'contact',
+        'newsletter',
+      ]) {
+        write('pages/$page.html', 'an HTML page');
+      }
       write('pages/services.html', 'the services');
       write('pages/services/flutter-development.html', 'a service');
       write('pages/work/sadaqa.html', 'a case study');

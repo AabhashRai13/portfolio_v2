@@ -216,7 +216,7 @@ void main() {
   test('an address both in the app and in HTML stops the release', () {
     final rules = File('${build.path}/.htaccess');
     rules.writeAsStringSync(
-      rules.readAsStringSync().replaceFirst('^(work(', '^(blog|work('),
+      rules.readAsStringSync().replaceFirst('^game', '^(?:blog|game)'),
     );
     expect(assemble, stopsWith('/blog is both'));
   });

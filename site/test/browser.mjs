@@ -177,3 +177,54 @@ test('spaces do not count towards a comment', async (t) => {
   const { fields } = JSON.parse(sentTo(':commit').at(-1).body).writes[0].update;
   assert.deepEqual([fields.authorName.stringValue, fields.message.stringValue], ['Reader', 'Hello there']);
 });
+
+const note = { name: 'Ada', email: 'ada@example.com', message: 'An app for my shop' };
+
+test('a contact message is sent with its topic, and the visitor told when to expect a reply', async (t) => {
+  services['api.emailjs.com'] = () => ({ status: 200, type: 'text/plain', body: 'OK' });
+  const page = await open(t, `${live}/contact`);
+  await fill(page, '.contact form', { ...note, topic: 'New app' });
+  assert.equal(await said(page, '.contact form'), "Got it. I'll reply to ada@example.com within one business day.");
+  const [sent] = sentTo('api.emailjs.com').map(({ postData }) => JSON.parse(postData));
+  assert.deepEqual(sent.template_params, { ...note, message: 'Topic: New app\n\nAn app for my shop' });
+  assert.ok(!('accessToken' in sent), 'only the public key belongs in a page');
+});
+
+test('a contact message that does not go through leaves an address to write to, and the words', async (t) => {
+  services['api.emailjs.com'] = () => ({ status: 503, type: 'text/plain', body: 'no' });
+  const page = await open(t, `${live}/contact`);
+  await fill(page, '.contact form', note);
+  assert.match(await said(page, '.contact form'), /write to .+@.+ instead/);
+  assert.equal(await page.run(`document.querySelector('.contact form').elements.message.value`), note.message);
+});
+
+test('the newsletter page signs a reader up', async (t) => {
+  const page = await open(t, `${live}/newsletter`);
+  await fill(page, '[data-newsletter]', { email: 'ada@example.com' });
+  assert.match(await said(page, '[data-newsletter]'), /on the list/);
+  assert.equal(sentTo('subscribeToNewsletter').length, 1);
+});
+
+test('the carousel turns by arrow, pill, key and side poster, and opens the middle one', async (t) => {
+  const page = await open(t, `${live}/work`);
+  const middle = () => page.run(`document.querySelector('[data-place=middle] strong').textContent`);
+  const click = (selector) => page.run(`document.querySelector('${selector}').click()`);
+  assert.equal(await middle(), 'Babe, Get This');
+  await click('.next');
+  assert.equal(await middle(), 'Sadaqa');
+  await click('.pills button:nth-child(3)');
+  assert.equal(await middle(), 'Public IDPoor');
+  await page.run(`document.querySelector('.stage').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`);
+  assert.equal(await middle(), 'Babe, Get This');
+  await click('[data-place=left] a');
+  assert.equal(await middle(), 'Public IDPoor');
+  await click('[data-place=middle] a');
+  assert.ok(await page.until(`location.pathname === '/work/idpoor'`));
+});
+
+test('YouTube is asked for nothing until the video is played', async (t) => {
+  const page = await open(t, `${live}/about`);
+  assert.equal(requests.filter(({ url }) => url.includes('youtube')).length, 0);
+  await page.run(`document.querySelector('.video').click()`);
+  assert.match(await page.until(`document.querySelector('.video iframe')?.src`), /youtube-nocookie\.com\/embed\/jRT0dsBE3Tg/);
+});

@@ -18,6 +18,8 @@ export const publicPages: { route: string; changed?: string }[] = [
   { route: '/about' },
   { route: '/work' },
   { route: '/work/all' },
+  { route: '/contact' },
+  { route: '/newsletter' },
   { route: '/services' },
   ...services.map(({ id }) => ({ route: serviceRoute(id) })),
   ...caseStudies.map(({ id }) => ({ route: caseStudyRoute(id) })),

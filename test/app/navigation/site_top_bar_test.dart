@@ -22,8 +22,7 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
     await tester.tap(find.text('About'));
-    await tester.pumpAndSettle();
-    expect(find.text('page /about'), findsOneWidget);
+    expect(launch.opened, ['/about']);
   });
 
   testWidgets('marks only the current section as selected', (tester) async {
@@ -64,13 +63,12 @@ void main() {
     expect(launch.opened, ['/services', '/services']);
   });
 
-  testWidgets('contact opens the panel, not a route', (tester) async {
+  testWidgets('contact opens its HTML page', (tester) async {
     setViewSize(tester, const Size(1440, 900));
     await pumpRouted(tester, bar);
 
     await tester.tap(find.text('Contact'));
-    await tester.pumpAndSettle();
-    expect(find.text('Send message'), findsOneWidget);
+    expect(launch.opened, ['/contact']);
   });
 
   testWidgets('mobile moves links into a menu sheet', (tester) async {
@@ -82,6 +80,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();
-    expect(find.text('page /work'), findsOneWidget);
+    expect(launch.opened, ['/work']);
   });
 }

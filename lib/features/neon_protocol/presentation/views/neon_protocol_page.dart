@@ -44,7 +44,7 @@ class _NeonProtocolPageState extends State<NeonProtocolPage> {
   void _toggleExpanded() => setState(() => _isExpanded = !_isExpanded);
 
   void _goBack() =>
-      context.canPop() ? context.pop() : context.go(AppRoutes.work);
+      context.canPop() ? context.pop() : openHtmlPage(AppRoutes.work);
 
   /// Both modes build the same widgets around the game, because a new parent
   /// would restart it.

@@ -2,15 +2,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/app/navigation/site_top_bar.dart';
 import 'package:my_portfolio/app/router/app_router.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
+import 'package:my_portfolio/core/services/app_launch_service.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/neon_protocol_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/game_title.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_game_view.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/game_corner_button.dart';
-import 'package:my_portfolio/features/projects/presentation/views/work_page.dart';
 
 import '../../../helpers/site_test_harness.dart';
 import '../helpers/fake_game.dart';
@@ -134,7 +135,7 @@ void main() {
     ) async {
       await show(tester, _desktop);
       await press(tester, back);
-      expect(find.text('page /work'), findsOneWidget);
+      _expectOpenedWork();
     });
 
     testWidgets('leads to the work page from a deep link', (tester) async {
@@ -150,8 +151,7 @@ void main() {
       await tester.tap(back);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byType(WorkPage), findsOneWidget);
-      expect(find.byType(NeonProtocolPage), findsNothing);
+      _expectOpenedWork();
     });
 
     testWidgets('leads to the page that opened the game', (tester) async {
@@ -246,7 +246,7 @@ void main() {
       controller.pause();
       await tester.pump();
       await clickBack(tester);
-      expect(find.byType(NeonProtocolPage), findsNothing);
+      _expectOpenedWork();
     });
   });
 
@@ -284,4 +284,9 @@ void main() {
       expect(lock.requests, 1);
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+}
+
+void _expectOpenedWork() {
+  final launch = getIt<AppLaunchService>() as FakeLaunchService;
+  expect(launch.opened, ['/work']);
 }

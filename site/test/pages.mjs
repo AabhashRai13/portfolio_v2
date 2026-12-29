@@ -36,6 +36,8 @@ const namesIn = (folder) => fs.readdirSync(new URL(`../src/content/${folder}/`, 
 test('there is a page for every post, case study and service', () => {
   const expected = [
     '/about',
+    '/contact',
+    '/newsletter',
     '/work',
     '/work/all',
     '/blog',

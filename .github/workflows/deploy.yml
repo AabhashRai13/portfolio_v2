@@ -130,6 +130,9 @@ jobs:
         working-directory: site
         env:
           PUBLIC_APP_CHECK_SITE_KEY: ${{ secrets.FIREBASE_APP_CHECK_WEB_SITE_KEY }}
+          PUBLIC_EMAILJS_SERVICE_ID: ${{ secrets.EMAILJS_SERVICE_ID }}
+          PUBLIC_EMAILJS_TEMPLATE_ID: ${{ secrets.EMAILJS_TEMPLATE_ID }}
+          PUBLIC_EMAILJS_PUBLIC_KEY: ${{ secrets.EMAILJS_PUBLIC_KEY }}
         run: |
           npm run build
           npm run test:pages

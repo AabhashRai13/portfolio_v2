@@ -28,11 +28,10 @@ AddDefaultCharset UTF-8
 
   # HTML pages. One that does not exist has no file, so it answers 404.
   RewriteRule ^((?:blog|services)(?:/[a-z0-9-]+)?)$ /pages/$1.html [L]
-  RewriteRule ^(about|work(?:/(?:all|babe-get-this|idpoor|sadaqa))?)$ /pages/$1.html [L]
+  RewriteRule ^(about|contact|newsletter|work(?:/(?:all|babe-get-this|idpoor|sadaqa))?)$ /pages/$1.html [L]
 
   # Only the app's own routes load index.html, so every other missing address
   # answers 404. A route added to the app must be added here too.
-  RewriteRule ^(contact|newsletter)$ /index.html [L]
   RewriteRule ^game(/bunk)?$ /index.html [L]
 </IfModule>
 

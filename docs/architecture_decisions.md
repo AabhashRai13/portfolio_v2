@@ -26,22 +26,21 @@ Firestore and newsletter calls return `Either<Failure, T>`. Exceptions are mappe
 typed failures in the data layer, and one function turns a failure into the message
 a reader sees.
 
-## A landing hub with one route per page
+## Pages are HTML, and Flutter is for what moves
 
-The first version was a single long page that stacked a video, blur effects and a
-game on one scroll surface, and it stuttered. Each heavy piece now lives on its own
-route and exists only while that page is open.
+Work, About, Contact, Newsletter, Services and the case studies are HTML pages in `site/`,
+for the same reason as the blog. Flutter still draws the landing with its phone, and the
+games. Everything the app links to beyond those is a page of its own, so opening one
+leaves the app.
 
 ## Project data lives in the code
 
-Projects change a few times a year, and every merge already deploys. Firestore would
-add loading and error states for no benefit. `ProjectsRepository` keeps a later move
-cheap.
+Projects change a few times a year, and every merge already deploys. Case studies are
+Markdown in `site/src/content/work/`, and the list of all apps is `site/src/data/apps.ts`.
 
 ## The newsletter key stays on the server
 
-Sign-ups go through a Cloud Function, so the Buttondown key never ships in the web
-bundle. The function only accepts calls that pass App Check.
+Sign-ups go through a Cloud Function, so the Buttondown key never reaches a browser. The function only accepts calls that pass App Check.
 
 ## The blog is HTML, written before anyone asks for it
 

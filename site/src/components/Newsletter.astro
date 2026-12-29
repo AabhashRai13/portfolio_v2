@@ -1,6 +1,18 @@
+---
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Enjoyed this one?',
+  description = 'Get a short email when I publish a new post. No spam, unsubscribe any time.',
+} = Astro.props;
+---
+
 <form class="card newsletter" data-newsletter hidden>
-  <h2>Enjoyed this one?</h2>
-  <p>Get a short email when I publish a new post. No spam, unsubscribe any time.</p>
+  <h2>{title}</h2>
+  <p>{description}</p>
   <div>
     <label class="visually-hidden" for="newsletter-email">Your email</label>
     <input id="newsletter-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254" />
