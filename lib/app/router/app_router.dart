@@ -12,6 +12,12 @@ import 'package:my_portfolio/features/blog_list/presentation/controllers/blog_li
 import 'package:my_portfolio/features/blog_list/presentation/views/blog_list_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/contact_landing_page.dart';
 import 'package:my_portfolio/features/landing/presentation/views/landing_page.dart';
+import 'package:my_portfolio/features/marriage/data/guest_store.dart';
+import 'package:my_portfolio/features/marriage/domain/repositories/marriage_table_repository.dart';
+import 'package:my_portfolio/features/marriage/presentation/controllers/marriage_table_controller.dart';
+import 'package:my_portfolio/features/marriage/presentation/views/games_page.dart';
+import 'package:my_portfolio/features/marriage/presentation/views/marriage_lobby_page.dart';
+import 'package:my_portfolio/features/marriage/presentation/views/marriage_table_page.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
 import 'package:my_portfolio/features/newsletter/presentation/controllers/newsletter_controller.dart';
 import 'package:my_portfolio/features/newsletter/presentation/views/newsletter_page.dart';
@@ -67,7 +73,37 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.game,
-          redirect: (context, state) => AppRoutes.bunk,
+          pageBuilder: (context, state) => _sitePage(
+            state,
+            const AppThemeScope(child: GamesPage()),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.marriage,
+          pageBuilder: (context, state) => _sitePage(
+            state,
+            AppThemeScope(
+              child: MarriageLobbyPage(
+                repository: getIt.get<MarriageTableRepository>(),
+                guest: getIt.get<GuestStore>(),
+              ),
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: AppRoutes.marriageTableSegment,
+              pageBuilder: (context, state) => _sitePage(
+                state,
+                AppThemeScope(
+                  child: MarriageTablePage(
+                    tableId: state.pathParameters['tableId']!,
+                    controllerFor: (tableId) =>
+                        getIt.get<MarriageTableController>(param1: tableId),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         GoRoute(
           path: AppRoutes.bunk,

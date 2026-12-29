@@ -74,3 +74,4 @@ export const subscribeToNewsletter = onCall(
     );
   },
 );
+export { marriage } from "./marriage/callable";
