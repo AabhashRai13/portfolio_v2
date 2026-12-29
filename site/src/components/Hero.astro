@@ -165,8 +165,8 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     .hero {
       --tall: max(100svh, 480px);
       /* What the phone and its margins can have: 85.3% of the height is left by
-         the name and the tagline, which follow it, less 109 px that never shrink. */
-      --u: min(1px, (0.853 * var(--tall) - 109px) / 726);
+         the name and the tagline, which follow it, less 121 px that never shrink. */
+      --u: min(1px, (0.853 * var(--tall) - 121px) / 714);
 
       height: var(--tall);
       min-height: 0;
@@ -174,7 +174,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     }
 
     .glass {
-      padding: 0 32px;
+      padding: 0 32px 12px;
     }
 
     .hero :global(.theme) {
@@ -204,7 +204,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     }
 
     .hint {
-      margin-top: calc(24 * var(--u));
+      margin-top: calc(12 * var(--u));
     }
 
     h1,

@@ -500,7 +500,7 @@ for (const [width, height] of [[1440, 900], [1366, 641], [1000, 625], [1093, 513
       panel: document.querySelector('.glass').getBoundingClientRect().bottom,
       hint: document.querySelector('.hint').getBoundingClientRect().bottom,
     })`);
-    assert.ok(Math.abs(height - 24 - panel) < 1 && hint <= panel, `the panel ends at ${panel}, its last line at ${hint}`);
+    assert.ok(Math.abs(height - 24 - panel) < 1 && hint <= panel - 10, `the panel ends at ${panel}, its last line at ${hint}`);
     const label = await page.run(`parseFloat(getComputedStyle(document.querySelector('.tiles .label')).fontSize)`);
     assert.ok(label >= 8.8, `the tiles have words of ${label} px`);
   });
