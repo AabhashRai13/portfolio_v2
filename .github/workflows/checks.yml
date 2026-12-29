@@ -1,0 +1,59 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [development, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      - name: Install lftp, Apache and an FTP server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lftp apache2 proftpd-core proftpd-mod-crypto
+
+      # The real keys stay out of pull requests; nothing here sends or signs in.
+      - name: Create keys.dart
+        run: |
+          cat > lib/keys.dart <<EOF
+          const String emailJsServiceId = '';
+          const String emailJsTemplateId = '';
+          const String emailJsPublicKey = '';
+          const String firebaseAppCheckWebSiteKey = '';
+          EOF
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+      - name: Test what only a browser can show
+        timeout-minutes: 10
+        run: flutter test --platform chrome test/features/neon_protocol/presentation/engine/sound_address_test.dart
+
+      - name: Rehearse the upload over encrypted FTP
+        run: |
+          test/helpers/start_ftp_server.sh "$RUNNER_TEMP/ftp" 2121
+          UPLOAD_TEST_SERVER=ftp://127.0.0.1:2121 UPLOAD_TEST_ROOT="$RUNNER_TEMP/ftp/site" \
+            FTP_USERNAME=site FTP_PASSWORD=rehearsal \
+            flutter test test/tool/upload_release_test.dart
+
+      - name: Build and assemble a release
+        run: |
+          flutter build web --release
+          dart run tool/assemble_site.dart --build build/web --output build/release --commit "$(git rev-parse HEAD)"

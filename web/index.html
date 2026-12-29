@@ -156,9 +156,8 @@
         </style>
     </noscript>
     <script>
-        // One-time cleanup for visitors who registered a service worker from an earlier
-        // deploy. Unregister it and purge its caches so they stop being served stale
-        // assets. Safe to remove after a few weeks once returning visitors are cleaned up.
+        // Early versions of this site installed a service worker, which would go on
+        // serving old files to anyone who has not been back since. This stays.
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(function (regs) {
                 regs.forEach(function (r) { r.unregister(); });
