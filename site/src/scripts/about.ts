@@ -3,12 +3,13 @@ export function offerVideo(link: HTMLAnchorElement): void {
   link.addEventListener('click', (click) => {
     if (click.metaKey || click.ctrlKey || click.shiftKey) return;
     click.preventDefault();
+    // Playing it here is not leaving for YouTube, which page.ts would record.
+    click.stopPropagation();
     const player = document.createElement('iframe');
     player.src = `https://www.youtube-nocookie.com/embed/${link.dataset.video}?autoplay=1&rel=0`;
     player.title = 'Intro video';
     player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    link.replaceWith(Object.assign(document.createElement('div'), { className: link.className }));
-    document.querySelector('.video')!.append(player);
+    link.replaceWith(player);
     player.focus();
   });
 }

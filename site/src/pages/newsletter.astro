@@ -5,7 +5,6 @@ import '../styles/blog.css';
 import '../styles/forms.css';
 import Newsletter from '../components/Newsletter.astro';
 import Page from '../layouts/Page.astro';
-import { breadcrumbs } from '../lib/people';
 import { addressOf, site } from '../lib/site';
 
 const title = 'The newsletter: software and AI, from the inside';
@@ -17,7 +16,6 @@ const promises = [
 ];
 const data = [
   { '@type': 'WebPage', '@id': `${addressOf('/newsletter')}#newsletter`, url: addressOf('/newsletter'), name: title, description },
-  breadcrumbs({ name: 'Newsletter', route: '/newsletter' }),
 ];
 ---
 

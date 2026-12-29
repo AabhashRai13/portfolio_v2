@@ -71,7 +71,7 @@ export async function openChrome(answer) {
       await command('Page.navigate', { url });
       await until(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`);
     }
-    return { open, run, until, resize, close: () => send('Target.closeTarget', { targetId }) };
+    return { command, open, run, until, resize, close: () => send('Target.closeTarget', { targetId }) };
   }
 
   async function close() {
