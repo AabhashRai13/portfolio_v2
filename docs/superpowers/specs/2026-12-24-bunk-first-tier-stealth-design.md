@@ -184,14 +184,15 @@ Not done, and why: teaching in the assembly hall, the direction Rice faces at th
 
 ## After the second play-test
 
-Changes made on 2026-12-29. They supersede the text above where the two disagree.
+Changes made on 2026-12-29, and after their review on 2026-12-30. They supersede the text above where the two disagree.
 
-- **Throwing.** Holding the button takes aim and letting go throws. A level throw carries six cells (it came down two cells away before). The arc, the landing and who would go and look are shown, with a warning when that would bring him past the player.
-- **Distraction.** Whoever goes to see about a ball keeps his eyes on it, notices half as quickly and misses quiet steps. `HunterProfile.ballsBelieved` is how many he falls for before he goes to where the last was thrown from: the Head and Slink one, Mr Stroud and Stub two, Moose all of them.
+- **Throwing.** Holding the button takes aim and letting go throws. A level throw carries six cells (it came down two cells away before). The arc and the landing are shown, and what each of them would do about it (`BallAnswer`): go and look, only turn to it, come for the thrower, or keep his eyes on the player. It warns when somebody would come past the player, end up in his way or come for him, and when a teacher would be hit. `Z` puts the ball away again. On touch the thumb that holds Throw also turns the view, and the other thumb has a button that puts the ball away.
+- **Distraction.** Whoever goes to see about a ball keeps his eyes on it, notices half as quickly and misses quiet steps. `HunterProfile.ballsBelieved` is how many he falls for before he goes to where the last was thrown from: the Head and Slink one, Mr Stroud and Stub two, Moose all of them. Each throw counts, also from the same spot, and its bounces count once.
 - **What Rice says.** `GameWorld.distraction` tells whether the way is clear, not yet, or blocked by the one who was drawn. Rice and the HUD both read it, so neither says to go too soon.
-- **Being walked into.** Whoever bumps into the player is startled for 0.9 seconds before he can lay hands on him.
-- **Feats.** `Feats` names and counts the ways of outsmarting somebody unseen. The report shows the total, the longest row and a nickname.
-- **The five.** `SmallTalk` has them mutter, chat and pass the word. `LevelDefinition.keepers` says who misses what is taken.
-- **The eye.** It comes no nearer than 1.25 cells. A wall that it is then behind is cut away (`castRayPastCut`), and furniture in front of the player fades.
+- **Being walked into.** Whoever bumps into the player is startled for 0.9 seconds before he can lay hands on him or begin to strike.
+- **Feats.** `Feats` names and counts the ways of outsmarting somebody unseen. Being spotted or caught ends a row, and nothing counts during a chase. Fooling somebody takes four cells more between the two, and nobody is outdone twice in 25 seconds. The report shows the total, the longest row and a nickname; the Ghost and the Fox were never caught and hit nobody.
+- **The five.** `SmallTalk` has them mutter, chat and pass the word. `LevelDefinition.keepers` says who misses what is taken, once he looks at the place and no sooner than five seconds after.
+- **The eye.** It comes no nearer than 1.25 cells. A wall that it is then behind is cut away (`castRayPastCut`) with the player's own floor in its place, and furniture and props in front of him fade.
+- **The HUD.** `HudLayout` places the plates by the size that they have, so that the forecast, the feats and the prompt keep clear of the message, the map and what is below it.
 - **Slow devices.** A long frame is played in several steps, up to a quarter of a second. Low and medium have a budget of pixels (`RenderDetail.mostPixels`).
 - **The play-test in the tests.** `test/features/neon_protocol/playtest/` has a player who reads the map and keeps out of sight. Change Stub's `firstStops` or what a ball does, and it says whether the opening is still fair.
