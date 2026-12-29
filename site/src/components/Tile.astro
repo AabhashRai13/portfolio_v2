@@ -32,6 +32,11 @@ const { label, route } = Astro.props;
     inset: 0;
   }
 
+  .label,
+  .open {
+    color: var(--label, var(--ink));
+  }
+
   .label {
     position: absolute;
     top: calc(13 * var(--u));

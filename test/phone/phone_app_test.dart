@@ -52,6 +52,14 @@ PhoneSetting _setting({
   scale: scale,
 );
 
+double _contrast(Color one, Color other) {
+  final [darker, lighter] = [
+    one.computeLuminance(),
+    other.computeLuminance(),
+  ]..sort();
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 Future<FakeHost> showPhone(WidgetTester tester, {double scale = 1}) async {
   setViewSize(tester, const Size(1440, 900));
   final host = FakeHost()..setting.value = _setting(scale: scale);
@@ -101,6 +109,44 @@ void main() {
     for (final section in SiteSection.values) {
       expect(find.bySemanticsLabel('Open ${section.label}'), findsOne);
     }
+  });
+
+  testWidgets('the small words on every tile can be read, in both themes', (
+    tester,
+  ) async {
+    final host = await showPhone(tester);
+    for (final isDark in [false, true]) {
+      host.setting.value = _setting(isDark: isDark);
+      await tester.pumpAndSettle();
+      for (final section in [
+        SiteSection.work,
+        SiteSection.writing,
+        SiteSection.contact,
+      ]) {
+        final tile = find.byKey(LandingWidgetGrid.keyFor(section));
+        final words = tester.widget<Text>(
+          find.text(section.label.toUpperCase()),
+        );
+        final behind = tester.widget<Material>(
+          find.descendant(of: tile, matching: find.byType(Material)),
+        );
+        expect(
+          _contrast(words.style!.color!, behind.color!),
+          greaterThanOrEqualTo(4.5),
+          reason: '${section.label}, ${isDark ? 'dark' : 'light'}',
+        );
+      }
+    }
+  });
+
+  testWidgets('the words shrink less than the phone in a short window', (
+    tester,
+  ) async {
+    await showPhone(tester, scale: 0.5);
+    final word = tester.renderObject<RenderBox>(find.text('WORK'));
+    final heightOnScreen = word.size.height * 0.5;
+    await showPhone(tester, scale: 0.8);
+    expect(heightOnScreen, closeTo(word.size.height * 0.8, 1));
   });
 
   testWidgets('the phone leaves the keyboard focus with the page', (

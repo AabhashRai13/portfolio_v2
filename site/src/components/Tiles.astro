@@ -39,6 +39,8 @@ const greeting = ['Hi', 'Aabhash,', "we're", 'building…'];
   .tiles > :global(:nth-child(2)) {
     --tile: var(--home-text-strong);
     --ink: var(--home-media-foreground);
+    /* On the light part of the photo. */
+    --label: var(--home-shadow-color);
   }
 
   .tiles > :global(:nth-child(3)) {
@@ -48,10 +50,10 @@ const greeting = ['Hi', 'Aabhash,', "we're", 'building…'];
 
   .tiles > :global(:nth-child(4)) {
     --tile: var(--home-primary-accent);
-    --ink: var(--home-text-strong);
+    --ink: var(--home-shadow-color);
   }
 
-  :global([data-theme='dark']) .tiles > :global(:nth-child(4)) {
+  :global([data-theme='dark']) .tiles > :global(:is(:nth-child(1), :nth-child(4))) {
     --ink: var(--home-section-background);
   }
 

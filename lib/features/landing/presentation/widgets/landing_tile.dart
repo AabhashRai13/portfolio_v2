@@ -26,7 +26,7 @@ class LandingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = _colors(context, section);
+    final (background, foreground, words) = _colors(context);
 
     return RepaintBoundary(
       child: Semantics(
@@ -70,7 +70,7 @@ class LandingTile extends StatelessWidget {
                         top: 10,
                         child: Text(
                           section.label.toUpperCase(),
-                          style: SiteText.label(foreground, size: 11),
+                          style: SiteText.label(words, size: 11),
                         ),
                       ),
                       if (active)
@@ -79,7 +79,7 @@ class LandingTile extends StatelessWidget {
                           bottom: 8,
                           child: Text(
                             'OPEN →',
-                            style: SiteText.label(foreground, size: 10),
+                            style: SiteText.label(words, size: 10),
                           ),
                         ),
                     ],
@@ -93,18 +93,26 @@ class LandingTile extends StatelessWidget {
     );
   }
 
-  (Color, Color) _colors(BuildContext context, SiteSection section) {
+  /// The tile, what is drawn on it, and its small words.
+  (Color, Color, Color) _colors(BuildContext context) {
     final palette = Theme.of(context).homePalette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onPink = isDark ? palette.sectionBackground : palette.textStrong;
+    final onTan = isDark ? palette.sectionBackground : palette.shadowColor;
     return switch (section) {
-      SiteSection.work => (palette.secondaryAccent, palette.textStrong),
-      SiteSection.about => (palette.textStrong, palette.mediaForeground),
-      SiteSection.writing => (palette.textStrong, palette.sectionBackground),
-      SiteSection.contact => (
-        palette.primaryAccent,
-        Theme.of(context).brightness == Brightness.dark
-            ? palette.sectionBackground
-            : palette.textStrong,
+      SiteSection.work => (palette.secondaryAccent, onPink, onPink),
+      // The words lie on the light part of the photo.
+      SiteSection.about => (
+        palette.textStrong,
+        palette.mediaForeground,
+        palette.shadowColor,
       ),
+      SiteSection.writing => (
+        palette.textStrong,
+        palette.sectionBackground,
+        palette.sectionBackground,
+      ),
+      SiteSection.contact => (palette.primaryAccent, onTan, onTan),
     };
   }
 }
