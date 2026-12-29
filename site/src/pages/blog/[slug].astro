@@ -3,6 +3,8 @@ import '@fontsource-variable/lora/wght.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '../../styles/blog.css';
 import '../../styles/article.css';
+import { Image } from 'astro:assets';
+
 import Comments from '../../components/Comments.astro';
 import Newsletter from '../../components/Newsletter.astro';
 import Page from '../../layouts/Page.astro';
@@ -81,7 +83,20 @@ const data = [
         </div>
       </header>
 
-      {post.cover && <img class="hero" src={post.cover} alt={`Cover picture for “${post.title}”`} fetchpriority="high" />}
+      {
+        post.cover && (
+          <Image
+            class="hero"
+            src={post.cover}
+            alt={`Cover picture for “${post.title}”`}
+            inferSize
+            widths={[480, 800, 1440]}
+            sizes="(width >= 768px) 720px, 94vw"
+            loading="eager"
+            fetchpriority="high"
+          />
+        )
+      }
 
       {
         headings.length > 1 && (

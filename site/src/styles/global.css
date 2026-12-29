@@ -79,7 +79,8 @@ svg {
 .top-bar .name {
   margin-right: auto;
   font: 900 28px/0.92 'Archivo Variable', sans-serif;
-  font-stretch: 62%;
+  /* font-stretch would be folded into the shorthand above, which rejects it. */
+  font-variation-settings: 'wdth' 62;
   letter-spacing: -0.01em;
   text-transform: uppercase;
   text-decoration: none;

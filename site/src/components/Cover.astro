@@ -1,4 +1,6 @@
 ---
+import { Image } from 'astro:assets';
+
 import type { Post } from '../lib/posts';
 
 interface Props {
@@ -13,7 +15,15 @@ const label = post.tags[0] ?? 'Essay';
 <div class:list={['cover', `tone-${post.slug.length % 3}`]}>
   {
     post.cover ? (
-      <img src={post.cover} alt="" loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async" />
+      <Image
+        src={post.cover}
+        alt=""
+        inferSize
+        widths={[400, 800, 1200]}
+        sizes="(width >= 1180px) 540px, (width >= 880px) 45vw, 90vw"
+        loading={eager ? 'eager' : 'lazy'}
+        fetchpriority={eager ? 'high' : 'auto'}
+      />
     ) : (
       <strong>{post.title}</strong>
     )
@@ -44,10 +54,12 @@ const label = post.tags[0] ?? 'Essay';
     background: linear-gradient(135deg, #263133, #566564, #e4ece8);
   }
 
-  img {
+  .cover :global(img) {
+    position: absolute;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: 50% 40%;
   }
 
   strong {
