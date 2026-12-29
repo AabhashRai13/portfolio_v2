@@ -90,24 +90,47 @@ jobs:
 
     # 🚀 Deploy to Hostinger via FTP
     - name: Deploy to Hostinger
+      # A healthy upload takes under fifteen minutes.
+      timeout-minutes: 60
       env:
         FTP_SERVER: ${{ secrets.FTP_SERVER }}
         FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
         FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
       run: |
         set -eu
-        
+
+        # Left to itself lftp waits five minutes on a dead connection and tries
+        # a thousand times, which hung a deploy for hours without a word.
+        #
+        # Hostinger turns unencrypted FTP away from 6 January 2027. lftp
+        # encrypts whenever the server offers to; forcing it means the password
+        # and the files never go out in the clear if the server stops offering.
+        on_server() {
+          lftp -c "
+            set ssl:verify-certificate no;
+            set ftp:ssl-force yes;
+            set ftp:ssl-protect-data yes;
+            set ftp:ssl-protect-list yes;
+            set cmd:fail-exit yes;
+            set net:timeout 60;
+            set net:max-retries 3;
+            set net:reconnect-interval-base 10;
+            open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
+            $1
+          "
+        }
+
+        echo "Logging in to the FTP server..."
+        if ! on_server "cd ."; then
+          echo "CRITICAL: Could not log in to the FTP server; its answer is above."
+          exit 1
+        fi
+
         # Test common paths just in case, but rely heavily on . for Hostinger jailed FTP accounts.
         TARGET_DIR=""
         for DIR in "domains/aabhashrai.com/public_html" "public_html" "."; do
           echo "Testing if '$DIR' is accessible..."
-          if lftp -c "
-            set ssl:verify-certificate no;
-            set cmd:fail-exit yes;
-            open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
-            cd $DIR;
-            bye
-          " >/dev/null 2>&1; then
+          if on_server "cd $DIR"; then
             TARGET_DIR="$DIR"
             echo "✅ Successfully connected to: $DIR"
             break
@@ -121,18 +144,38 @@ jobs:
           exit 1
         fi
 
-        echo "Deploying files to resolved remote dir: ${TARGET_DIR}"
-        lftp -c "
-          set ssl:verify-certificate no;
-          set ftp:list-options -a;
-          set xfer:clobber on;
-          set cmd:fail-exit yes;
-          open -u $FTP_USERNAME,$FTP_PASSWORD $FTP_SERVER;
-          lcd ./build/web;
-          cd $TARGET_DIR;
-          pwd;
-          cls;
-          mirror -R --delete --verbose --exclude-glob blog-media --exclude-glob blog-media/** ./ ./;
-          cls;
-          bye
-        "
+        # --overwrite keeps the live copy of a file until its replacement has
+        # arrived; removing it first left the site without the files whose
+        # upload stalled.
+        #
+        # Hostinger refuses a file while the ".in." copy of a stalled upload of
+        # it lies around, and lftp leaves those copies alone unless the exclude
+        # rule is narrowed, so --delete-first clears them before a retry.
+        upload_build() {
+          on_server "
+            set ftp:list-options -a;
+            set xfer:clobber on;
+            set mirror:exclude-regex '(^|/)\\.nfs';
+            lcd ./build/web;
+            cd $TARGET_DIR;
+            pwd;
+            mirror -R --delete --delete-first --overwrite --verbose --exclude-glob blog-media --exclude-glob blog-media/** ./ ./;
+            cls;
+          "
+        }
+
+        # A pass uploads only what is missing or older on the server, so a
+        # second one costs little and picks up what the first one dropped.
+        UPLOAD_PASSES=3
+        for PASS in $(seq 1 "$UPLOAD_PASSES"); do
+          echo "Upload pass ${PASS} of ${UPLOAD_PASSES} to remote dir: ${TARGET_DIR}"
+          if upload_build; then
+            echo "✅ Every file is on the server."
+            exit 0
+          fi
+          echo "❌ Some files did not arrive."
+          sleep 30
+        done
+
+        echo "CRITICAL: Files are still missing after ${UPLOAD_PASSES} upload passes."
+        exit 1

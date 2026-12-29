@@ -8,6 +8,7 @@ import 'package:my_portfolio/core/commands/command.dart';
 import 'package:my_portfolio/core/resources/fa_icons.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
+import 'package:my_portfolio/core/utils/email_address.dart';
 import 'package:my_portfolio/features/contact/domain/models/contact_topic.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
 
@@ -158,7 +159,9 @@ class _ContactSectionState extends State<ContactSection> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Bubble(text: "Got it. I'll reply to $email soon."),
+        _Bubble(
+          text: "Got it. I'll reply to $email within one business day.",
+        ),
         const SizedBox(height: 12),
         SiteTextLink(
           label: 'Send another message',
@@ -170,11 +173,9 @@ class _ContactSectionState extends State<ContactSection> {
 
   static bool _isBlank(String? value) => value == null || value.trim().isEmpty;
 
-  static final _emailPattern = RegExp(r'^[\w-\.+]+@([\w-]+\.)+[\w-]{2,}$');
-
   static String? _validateEmail(String? value) {
     if (_isBlank(value)) return 'I need this to reply.';
-    if (!_emailPattern.hasMatch(value!.trim())) {
+    if (!isEmailAddress(value!.trim())) {
       return "That email doesn't look right.";
     }
     return null;

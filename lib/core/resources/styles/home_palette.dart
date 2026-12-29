@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Semantic colors for the home page surfaces (hero, skills, projects,
-/// contact, footer, and game overlays).
+/// Semantic colors for every page outside the blog.
 ///
 /// Mirrors `BlogPalette`: a [ThemeExtension] with `.light` / `.dark` variants
 /// registered on `kLightTheme` / `kDarkTheme`, consumed via
-/// `Theme.of(context).homePalette`. The `.light` values reproduce the colors
-/// the home page used before theming, so light mode is visually unchanged.
+/// `Theme.of(context).homePalette`.
 @immutable
 class HomePalette extends ThemeExtension<HomePalette> {
   const HomePalette({

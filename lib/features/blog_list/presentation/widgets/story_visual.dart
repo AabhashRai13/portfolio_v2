@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/features/blog_list/domain/entities/blog_post_summary_entity.dart';
-import 'package:my_portfolio/features/blog_list/presentation/widgets/fall_black_visual_content.dart';
+import 'package:my_portfolio/features/blog_list/presentation/widgets/fallback_visual_content.dart';
 
 class StoryVisual extends StatelessWidget {
   const StoryVisual({

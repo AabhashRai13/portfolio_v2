@@ -20,7 +20,7 @@ class BlogHero extends StatelessWidget {
     return Column(
       children: <Widget>[
         Text(
-          'This is where I will write',
+          'This is where I write',
           textAlign: TextAlign.center,
           style: theme.textTheme.headlineLarge?.copyWith(
             fontWeight: FontWeight.w800,

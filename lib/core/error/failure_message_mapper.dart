@@ -22,8 +22,7 @@ String mapFailureToMessage(
 
   if (failure is ServerFailure &&
       failure.context?['code'] == 'failed-precondition') {
-    return 'Comments are still being wired up on the backend. Please try '
-        'again in a minute.';
+    return fallbackMessage;
   }
 
   if ((failure.message ?? '').trim().isNotEmpty) {

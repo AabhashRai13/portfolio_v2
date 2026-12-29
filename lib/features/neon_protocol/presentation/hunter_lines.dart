@@ -95,7 +95,7 @@ abstract final class HunterLines {
     HunterMoment.checksHidingPlace => const [
       'Let us see what is in here.',
       'I do hope this is empty.',
-      'I can hear you breathing, boy.',
+      'You may as well come out, boy.',
     ],
     HunterMoment.gaveUp => const [
       'He will keep until morning.',
@@ -333,7 +333,7 @@ abstract final class HunterLines {
     HunterMoment.chaseBegan => const [
       'There you are.',
       'Hold still, Rice.',
-      'Run, then. I like it.',
+      'Run, then. You’ll tire first.',
     ],
     HunterMoment.lostSight => const [
       'Clever. Where are you?',
@@ -342,7 +342,7 @@ abstract final class HunterLines {
     ],
     HunterMoment.checksHidingPlace => const [
       'I know this trick.',
-      'Breathe out, Rice.',
+      'Come on out, Rice.',
       'Shall I look in here?',
     ],
     HunterMoment.gaveUp => const [

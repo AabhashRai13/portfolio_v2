@@ -5,7 +5,7 @@
 **My personal site, built in Flutter Web.**
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Dart](https://img.shields.io/badge/Dart-3.8-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Firebase](https://img.shields.io/badge/Firebase-backed-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
 [![Live](https://img.shields.io/badge/live-aabhashrai.com-1f6feb)](https://aabhashrai.com)
 
@@ -17,8 +17,8 @@
 
 ## What's inside
 
-A Flutter Web app with a home page, projects, skills, contact form, a Markdown-driven
-blog, a newsletter signup, and Bunk: a third-person stealth game, not linked from
+A Flutter Web app with a landing hub, work and about pages, a contact form, a
+Markdown-driven blog, a newsletter signup, and Bunk: a third-person stealth game, not linked from
 the site yet, in which you sneak out of school past three rivals and two teachers.
 None of it downloads until you open its page. Backend is Firebase
 (Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR
@@ -33,7 +33,8 @@ Flutter · Dart · `go_router` · `get_it` · `dartz` · Firebase · `flame` · 
 Feature-first Clean Architecture — each feature owns its own `data / domain /
 presentation` slice. Domain is pure Dart, repositories return `Either<Failure, T>`,
 and UI state is driven by a small custom `Command<T>` primitive over `ChangeNotifier`
-(no global state framework needed).
+(no global state framework needed). The reasons are in
+[Architecture decisions](docs/architecture_decisions.md).
 
 ## Folder structure
 
@@ -43,11 +44,11 @@ lib/
 ├── core/            # Shared primitives: Command<T>, errors, theme, services
 ├── constants/       # Colors, sizes, breakpoints
 └── features/
-    ├── home/
+    ├── landing/
+    ├── about/
     ├── blog_list/
     ├── blog_detail/
     ├── projects/
-    ├── skills/
     ├── contact/
     ├── newsletter/
     └── neon_protocol/
@@ -64,7 +65,7 @@ flutter run -d chrome
 ```
 
 The game's sounds are CC0 recordings, credited in
-`assets/audio/neon_protocol/CREDITS.md`. To download and cut them again (needs
+[CREDITS.md](assets/audio/neon_protocol/CREDITS.md). To download and cut them again (needs
 ffmpeg):
 
 ```bash
