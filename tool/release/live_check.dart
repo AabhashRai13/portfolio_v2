@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,14 +17,16 @@ typedef _Answer = ({
 
 /// Compares a site that is up with the release that was sent to it.
 class LiveCheck {
-  LiveCheck({required this.site, required this.release, HttpClient? client})
-    : _client = client ?? HttpClient() {
-    _client.connectionTimeout = const Duration(seconds: 20);
-  }
+  LiveCheck({
+    required this.site,
+    required this.release,
+    this.patience = const Duration(seconds: 30),
+    this.pause = const Duration(seconds: 3),
+    HttpClient? client,
+  }) : _client = client ?? HttpClient();
 
   static const int _atOnce = 6;
   static const int _attempts = 3;
-  static const _pages = ['.html', '.md', '.txt', '.xml'];
 
   /// Addresses that must lead somewhere else, and where.
   static const _redirects = {
@@ -36,6 +39,12 @@ class LiveCheck {
 
   final Uri site;
   final Directory release;
+
+  /// How long one answer may take.
+  final Duration patience;
+
+  /// How long to wait before asking again.
+  final Duration pause;
   final HttpClient _client;
 
   Future<LiveReport> run() async {
@@ -45,25 +54,14 @@ class LiveCheck {
 
     await _checkManifest(manifest, problems);
     await _forEach(
-      manifest.files.keys.where(_isPage),
-      (path) => _checkPage(path, manifest.files[path]!, problems),
-    );
-    await _forEach(
-      manifest.files.keys.where(
-        (path) =>
-            path.startsWith('${manifest.appFolder}/') &&
-            !path.endsWith('.htaccess'),
-      ),
-      (path) => _checkPresent(path, problems),
+      manifest.files.keys.where((path) => !path.endsWith('.htaccess')),
+      (path) => _checkFile(path, manifest.files[path]!, problems),
     );
     await _checkAddresses(problems);
     await _checkCaching(manifest, notes);
-    _client.close();
+    _client.close(force: true);
     return (problems: problems, notes: notes);
   }
-
-  bool _isPage(String path) =>
-      !path.startsWith('app/') && _pages.any(path.endsWith);
 
   Future<void> _checkManifest(
     ReleaseManifest manifest,
@@ -72,7 +70,7 @@ class LiveCheck {
     final answer = await _ask('/${ReleaseManifest.fileName}');
     try {
       final live = ReleaseManifest.fromJson(
-        jsonDecode(utf8.decode(answer.body)) as Map<String, Object?>,
+        jsonDecode(utf8.decode(answer!.body)) as Map<String, Object?>,
       );
       if (live.id != manifest.id) {
         problems.add('The site says it is ${live.id}, not ${manifest.id}.');
@@ -82,38 +80,37 @@ class LiveCheck {
     }
   }
 
-  Future<void> _checkPage(
+  Future<void> _checkFile(
     String path,
     String hash,
     List<String> problems,
   ) async {
-    final address = switch (path) {
-      'index.html' => '/',
-      '404.html' => _missingAddress,
-      _ when path.endsWith('.html') =>
-        '/${path.substring(0, path.length - '.html'.length)}',
-      _ => '/$path',
-    };
-    final expected = path == '404.html' ? 404 : 200;
+    final address = _addressOf(path);
+    final expected = address == _missingAddress ? 404 : 200;
     final answer = await _ask(address);
-    if (answer.status != expected) {
+    if (answer == null) {
+      problems.add('$address did not answer.');
+    } else if (answer.status != expected) {
       problems.add('$address answered ${answer.status}, not $expected.');
     } else if (sha256.convert(answer.body).toString() != hash) {
       problems.add('$address is not the $path that was sent.');
     }
   }
 
-  Future<void> _checkPresent(String path, List<String> problems) async {
-    final answer = await _ask('/$path', method: 'HEAD');
-    if (answer.status != 200) {
-      problems.add('/$path answered ${answer.status}.');
-    }
-  }
+  /// Pages are served without their ending, but the app's own files, which may
+  /// also end in `.html`, are not pages.
+  String _addressOf(String path) => switch (path) {
+    'index.html' => '/',
+    '404.html' => _missingAddress,
+    _ when path.endsWith('.html') && !path.startsWith('app/') =>
+      '/${path.substring(0, path.length - '.html'.length)}',
+    _ => '/$path',
+  };
 
   Future<void> _checkAddresses(List<String> problems) async {
     for (final MapEntry(key: from, value: to) in _redirects.entries) {
       final answer = await _ask(from);
-      if (answer.status != 301 || answer.location != '${site.origin}$to') {
+      if (answer?.status != 301 || answer?.location != '${site.origin}$to') {
         problems.add('$from does not redirect to $to.');
       }
     }
@@ -124,7 +121,7 @@ class LiveCheck {
     List<String> notes,
   ) async {
     final path = '/${manifest.appFolder}/main.dart.js';
-    final cache = (await _ask(path, method: 'HEAD')).cache;
+    final cache = (await _ask(path, method: 'HEAD'))?.cache;
     if (cache == null || !cache.contains('immutable')) {
       notes.add('$path is not kept for a year: ${cache ?? 'no rule'}.');
     }
@@ -145,29 +142,39 @@ class LiveCheck {
     ]);
   }
 
-  Future<_Answer> _ask(String path, {String method = 'GET'}) async {
+  /// Shared hosting refuses a request now and then, so an error of the server
+  /// counts only once it stays.
+  Future<_Answer?> _ask(String path, {String method = 'GET'}) async {
     for (var attempt = 1; ; attempt++) {
-      try {
-        final request =
-            await _client.openUrl(
-                method,
-                Uri.parse('${site.origin}$path'),
-              )
-              ..followRedirects = false;
-        final response = await request.close();
-        return (
-          status: response.statusCode,
-          location: response.headers.value(HttpHeaders.locationHeader),
-          cache: response.headers.value(HttpHeaders.cacheControlHeader),
-          body: [await for (final part in response) ...part],
-        );
-      } on IOException catch (error) {
-        if (attempt == _attempts) {
-          stderr.writeln('$path: $error');
-          return (status: 0, location: null, cache: null, body: const <int>[]);
-        }
-        await Future<void>.delayed(Duration(seconds: attempt * 2));
-      }
+      final answer = await _askOnce(path, method);
+      final isSettled = answer != null && answer.status < 500;
+      if (isSettled || attempt == _attempts) return answer;
+      await Future<void>.delayed(pause * attempt);
     }
+  }
+
+  Future<_Answer?> _askOnce(String path, String method) async {
+    try {
+      return await _request(path, method).timeout(patience);
+    } on Exception catch (error) {
+      stderr.writeln('$path: $error');
+      return null;
+    }
+  }
+
+  Future<_Answer> _request(String path, String method) async {
+    final request =
+        await _client.openUrl(
+            method,
+            Uri.parse('${site.origin}$path'),
+          )
+          ..followRedirects = false;
+    final response = await request.close();
+    return (
+      status: response.statusCode,
+      location: response.headers.value(HttpHeaders.locationHeader),
+      cache: response.headers.value(HttpHeaders.cacheControlHeader),
+      body: [await for (final part in response) ...part],
+    );
   }
 }
