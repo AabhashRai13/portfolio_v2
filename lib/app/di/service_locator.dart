@@ -12,18 +12,6 @@ import 'package:my_portfolio/core/services/firestore_request_handler.dart';
 import 'package:my_portfolio/core/services/live_site.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
 import 'package:my_portfolio/core/services/theme_preference_store.dart';
-import 'package:my_portfolio/features/blog_detail/data/datasources/blog_detail_remote_data_source.dart';
-import 'package:my_portfolio/features/blog_detail/data/repositories/firestore_blog_detail_repository.dart';
-import 'package:my_portfolio/features/blog_detail/data/services/blog_analytics_service.dart';
-import 'package:my_portfolio/features/blog_detail/data/services/blog_engagement_local_store.dart';
-import 'package:my_portfolio/features/blog_detail/domain/repositories/blog_detail_repository.dart';
-import 'package:my_portfolio/features/blog_detail/domain/usecases/get_blog_post_use_case.dart';
-import 'package:my_portfolio/features/blog_detail/presentation/controllers/blog_post_detail_controller.dart';
-import 'package:my_portfolio/features/blog_list/data/datasources/blog_list_remote_data_source.dart';
-import 'package:my_portfolio/features/blog_list/data/repositories/firestore_blog_list_repository.dart';
-import 'package:my_portfolio/features/blog_list/domain/repositories/blog_list_repository.dart';
-import 'package:my_portfolio/features/blog_list/domain/usecases/get_blog_posts_use_case.dart';
-import 'package:my_portfolio/features/blog_list/presentation/controllers/blog_list_controller.dart';
 import 'package:my_portfolio/features/contact/data/repositories/email_js_contact_repository.dart';
 import 'package:my_portfolio/features/contact/domain/repositories/contact_repository.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
@@ -100,25 +88,6 @@ void setupDependencies() {
         analytics: getIt.get<SiteAnalyticsService>(),
       ),
     )
-    ..registerLazySingleton<BlogListRemoteDataSource>(
-      () => BlogListRemoteDataSource(
-        firestore: getIt.get<FirebaseFirestore>,
-      ),
-    )
-    ..registerLazySingleton<BlogDetailRemoteDataSource>(
-      () => BlogDetailRemoteDataSource(
-        firestore: getIt.get<FirebaseFirestore>,
-        requireLiveSite: liveSite.requireLive,
-      ),
-    )
-    ..registerLazySingleton<BlogEngagementLocalStore>(
-      BlogEngagementLocalStore.new,
-    )
-    ..registerLazySingleton<BlogAnalyticsService>(
-      () => BlogAnalyticsService(
-        analytics: getIt.get<FirebaseAnalytics>,
-      ),
-    )
     ..registerLazySingleton<ContactRepository>(
       () => EmailJsContactRepository(
         analytics: getIt.get<SiteAnalyticsService>(),
@@ -134,25 +103,6 @@ void setupDependencies() {
     ..registerLazySingleton<NewsletterRepository>(
       () => ButtondownNewsletterRepository(
         remoteDataSource: getIt.get<NewsletterRemoteDataSource>(),
-      ),
-    )
-    ..registerLazySingleton<BlogListRepository>(
-      () => FirestoreBlogListRepositoryImpl(
-        remoteDataSource: getIt.get<BlogListRemoteDataSource>(),
-        requestHandler: getIt.get<FirestoreRequestHandler>(),
-      ),
-    )
-    ..registerLazySingleton<GetBlogPostsUseCase>(
-      () => GetBlogPostsUseCase(
-        repository: getIt.get<BlogListRepository>(),
-      ),
-    )
-    ..registerLazySingleton<BlogDetailRepository>(
-      () => FirestoreBlogDetailRepositoryImpl(
-        remoteDataSource: getIt.get<BlogDetailRemoteDataSource>(),
-        requestHandler: getIt.get<FirestoreRequestHandler>(),
-        analyticsService: getIt.get<BlogAnalyticsService>(),
-        engagementLocalStore: getIt.get<BlogEngagementLocalStore>(),
       ),
     )
     ..registerLazySingleton<ProjectsRepository>(
@@ -173,23 +123,6 @@ void setupDependencies() {
       () => WorkController(
         launchService: getIt.get<AppLaunchService>(),
         projectsRepository: getIt.get<ProjectsRepository>(),
-      ),
-    )
-    ..registerFactory(
-      () => BlogListController(
-        getBlogPosts: getIt.get<GetBlogPostsUseCase>(),
-      ),
-    )
-    ..registerLazySingleton<GetBlogPostUseCase>(
-      () => GetBlogPostUseCase(
-        repository: getIt.get<BlogDetailRepository>(),
-      ),
-    )
-    ..registerFactory(
-      () => BlogPostDetailController(
-        getBlogPost: getIt.get<GetBlogPostUseCase>(),
-        blogDetailRepository: getIt.get<BlogDetailRepository>(),
-        launchService: getIt.get<AppLaunchService>(),
       ),
     )
     ..registerLazySingleton<GameSettingsRepository>(

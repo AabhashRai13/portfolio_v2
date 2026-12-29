@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show LogicalKeyboardKey, MethodCall, SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/core/services/app_launch_service.dart';
+import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/app/navigation/site_navigation.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
 import 'package:my_portfolio/features/landing/presentation/views/contact_landing_page.dart';
@@ -105,7 +107,7 @@ void main() {
         expect(find.text('Send message'), findsOneWidget);
       } else {
         await tester.pumpAndSettle();
-        expect(find.text('page ${section.route}'), findsOneWidget);
+        _expectOpened(section);
       }
       await mouse.removePointer();
     });
@@ -506,7 +508,7 @@ void main() {
       await tester.pump();
       await tester.tap(tile);
       await tester.pumpAndSettle();
-      expect(find.text('page ${section.route}'), findsOneWidget);
+      _expectOpened(section);
     });
   }
 
@@ -556,4 +558,14 @@ void main() {
     expect(find.text('Send message'), findsOneWidget);
     expect(find.bySemanticsLabel(tagline), findsOneWidget);
   });
+}
+
+/// A page of the app shows up here; an HTML page is left to the browser.
+void _expectOpened(SiteSection section) {
+  if (section.isHtmlPage) {
+    final launch = getIt<AppLaunchService>() as FakeLaunchService;
+    expect(launch.opened, [section.route]);
+  } else {
+    expect(find.text('page ${section.route}'), findsOneWidget);
+  }
 }

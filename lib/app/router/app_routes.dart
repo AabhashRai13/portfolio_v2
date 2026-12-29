@@ -8,9 +8,5 @@ abstract final class AppRoutes {
   static const String about = '/about';
   static const String contact = '/contact';
   static const String blog = '/blog';
-  static const String blogDetailSegment = ':slug';
-  static const String blogDetail = '$blog/$blogDetailSegment';
   static const String newsletter = '/newsletter';
-
-  static String blogPost(String slug) => '$blog/$slug';
 }

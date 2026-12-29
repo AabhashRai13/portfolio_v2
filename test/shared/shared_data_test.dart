@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/app/app.dart';
 import 'package:my_portfolio/constants/sns_links.dart';
 import 'package:my_portfolio/core/resources/styles/blog_palette.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
@@ -12,14 +13,18 @@ Map<String, dynamic> _shared(String name) =>
     jsonDecode(File('shared/$name.json').readAsStringSync())
         as Map<String, dynamic>;
 
+Map<String, dynamic> _palette(String name) =>
+    _shared('palettes')[name] as Map<String, dynamic>;
+
 /// The HTML pages take these from `shared/`, and the app still has its own.
 void main() {
   test('the app and the HTML pages use the same colours', () {
-    final palettes = _shared('palettes');
-    expect(_css(_homeColours(HomePalette.light)), palettes['home']['light']);
-    expect(_css(_homeColours(HomePalette.dark)), palettes['home']['dark']);
-    expect(_css(_blogColours(BlogPalette.light)), palettes['blog']['light']);
-    expect(_css(_blogColours(BlogPalette.dark)), palettes['blog']['dark']);
+    final home = _palette('home');
+    final blog = _palette('blog');
+    expect(_css(_homeColours(HomePalette.light)), home['light']);
+    expect(_css(_homeColours(HomePalette.dark)), home['dark']);
+    expect(_css(_blogColours(BlogPalette.light)), blog['light']);
+    expect(_css(_blogColours(BlogPalette.dark)), blog['dark']);
   });
 
   test('the app and the HTML pages give the same contact details', () {
@@ -31,6 +36,20 @@ void main() {
       'linkedin': SnsLinks.linkedIn,
       'instagram': SnsLinks.instagram,
     });
+  });
+
+  test('the home page introduces itself as the HTML pages do', () {
+    final site = _shared('site');
+    final home = File('web/index.html').readAsStringSync();
+    final title = '${site['title']}';
+    expect(PortfolioApp.title, title);
+    expect(home, contains('<title>${title.replaceAll('&', '&amp;')}</title>'));
+    expect(home, contains('"jobTitle": "${site['jobTitle']}"'));
+    expect(
+      '${site['description']}'.allMatches(home),
+      hasLength(4),
+      reason: 'description, sharing card, structured data and plain text',
+    );
   });
 
   test('the app and the HTML pages use the same Firebase project', () {

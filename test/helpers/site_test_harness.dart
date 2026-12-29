@@ -22,6 +22,9 @@ class FakeLaunchService implements AppLaunchService {
 
   @override
   Future<void> openExternalUrl(String url) async => opened.add(url);
+
+  @override
+  Future<void> openPage(String route) async => opened.add(route);
 }
 
 /// Keeps theme mode in memory instead of browser localStorage.
@@ -91,7 +94,6 @@ Future<void> pumpRouted(
         '/work',
         '/work/all',
         '/about',
-        '/blog',
         '/contact',
       ])
         GoRoute(

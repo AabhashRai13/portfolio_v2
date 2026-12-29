@@ -23,6 +23,12 @@ jobs:
           channel: stable
           cache: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
       - name: Install lftp, Apache and an FTP server
         run: |
           sudo apt-get update
@@ -53,7 +59,19 @@ jobs:
             FTP_USERNAME=site FTP_PASSWORD=rehearsal \
             flutter test test/tool/upload_release_test.dart
 
+      - name: Write and check the HTML pages
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
+        run: |
+          npm ci
+          npm test
+          node tools/snapshot.mjs --nothing-live
+          npm run check
+          npm run build
+          npm run test:pages
+
       - name: Build and assemble a release
         run: |
           flutter build web --release
-          dart run tool/assemble_site.dart --build build/web --output build/release --commit "$(git rev-parse HEAD)"
+          dart run tool/assemble_site.dart --build build/web --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)"

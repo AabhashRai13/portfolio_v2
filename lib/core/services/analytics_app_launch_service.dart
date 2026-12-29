@@ -23,6 +23,9 @@ class AnalyticsAppLaunchService implements AppLaunchService {
     await _inner.openExternalUrl(url);
   }
 
+  @override
+  Future<void> openPage(String route) => _inner.openPage(route);
+
   Future<void> _log(String url) {
     if (url == SnsLinks.resume) {
       return _analytics.logCvOpened();
