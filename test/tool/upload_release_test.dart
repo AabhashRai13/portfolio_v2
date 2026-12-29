@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/release/release_manifest.dart';
 import '../helpers/sample_release.dart';
+import '../helpers/stand_in_tools.dart';
 
 const _script = 'tool/upload_release.sh';
 
@@ -17,7 +18,12 @@ script=$2
 case "$script" in
   *"mirror -R"* | *"; find"*) ;;
   *) folder=$(printf '%s' "$script" | sed -n 's#^ *cd ##p')
-    if [ "$folder" = "${MISSING:-}" ]; then echo "no $folder" >> "$CALLS"; exit 1; fi
+    if [ -n "${REFUSAL:-}" ]; then echo "$REFUSAL" >&2; exit 1; fi
+    if [ "$folder" = "${MISSING:-}" ]; then
+      echo "no $folder" >> "$CALLS"
+      echo "cd: Access failed: 550 /$folder: No such file or directory" >&2
+      exit 1
+    fi
     echo "yes $folder" >> "$CALLS"; exit 0 ;;
 esac
 case "$script" in
@@ -27,6 +33,17 @@ case "$script" in
 esac
 echo "$call" >> "$CALLS"
 [ "$call" != "${FAIL_ON:-}" ]
+''';
+
+/// Loses the server once the app and the files are sent, and is otherwise the
+/// real lftp.
+String _lftpThatLosesTheServer(String realLftp) =>
+    '''
+#!/usr/bin/env bash
+case "\$2" in
+  */pages\\;*) echo 'mirror: Fatal error: max-retries exceeded' >&2; exit 1 ;;
+esac
+exec $realLftp "\$@"
 ''';
 
 void main() {
@@ -47,9 +64,16 @@ void main() {
 
   tearDown(() => home.delete(recursive: true));
 
-  Future<ProcessResult> upload(Map<String, String> environment) => Process.run(
+  Future<ProcessResult> upload(
+    Map<String, String> environment, {
+    List<String>? folders,
+  }) => Process.run(
     'bash',
-    [_script, release.path, environment['REMOTE'] ?? '.'],
+    [
+      _script,
+      release.path,
+      ...folders ?? [environment['REMOTE'] ?? '.'],
+    ],
     environment: {'UPLOAD_PAUSE': '0', ...environment},
   );
 
@@ -59,11 +83,8 @@ void main() {
 
     setUp(() {
       calls = File('${home.path}/calls')..createSync();
-      final tools = Directory('${home.path}/tools')..createSync();
-      File('${tools.path}/lftp').writeAsStringSync(_standIn.trimLeft());
-      Process.runSync('chmod', ['+x', '${tools.path}/lftp']);
       environment = {
-        'PATH': '${tools.path}:${Platform.environment['PATH']}',
+        'PATH': pathWith({'lftp': _standIn}, within: home),
         'CALLS': calls.path,
         'FTP_SERVER': 'stand-in',
       };
@@ -95,16 +116,9 @@ void main() {
     });
 
     test('of several folders, the first on the server is used', () async {
-      final result = await Process.run(
-        'bash',
-        [
-          _script,
-          release.path,
-          'missing',
-          'public_html',
-          '.',
-        ],
-        environment: {...environment, 'MISSING': 'missing'},
+      final result = await upload(
+        {...environment, 'MISSING': 'missing'},
+        folders: ['missing', 'public_html', '.'],
       );
       expect(result.exitCode, 0, reason: '${result.stderr}');
       expect(
@@ -112,6 +126,31 @@ void main() {
         ['no missing', 'yes public_html', 'find'],
       );
     });
+
+    test('folders that are all missing are named', () async {
+      final result = await upload(
+        {...environment, 'MISSING': 'missing'},
+        folders: ['missing', 'missing'],
+      );
+      expect(result.exitCode, 1);
+      expect(result.stderr, contains('None of these folders is on the server'));
+    });
+
+    for (final refusal in [
+      'cd: Login failed: 530 Login incorrect.',
+      'cd: Fatal error: max-retries exceeded (Connection refused)',
+    ]) {
+      test('"$refusal" is not taken for a missing folder', () async {
+        final result = await upload(
+          {...environment, 'REFUSAL': refusal},
+          folders: ['public_html', '.'],
+        );
+        expect(result.exitCode, 1);
+        expect(result.stderr, contains(refusal));
+        expect(result.stderr, isNot(contains('None of these folders')));
+        expect(calls.readAsLinesSync(), isEmpty);
+      });
+    }
 
     test('files the release does not have can be left alone', () async {
       await upload({...environment, 'KEEP_UNLISTED': '1'});
@@ -178,28 +217,29 @@ void main() {
       await upload(environment);
       final before = onServer();
       putFiles(build, {'main.dart.js': 'newer app', '404.html': 'newer page'});
-      assembleSample(build: build, into: release);
-      // A folder in the way of a page makes that step fail each time.
-      File('${server.path}/404.html').deleteSync();
-      Directory(
-        '${server.path}/404.html/in-the-way',
-      ).createSync(recursive: true);
-      final result = await upload({...environment, 'UPLOAD_PASSES': '2'});
-      expect(result.exitCode, 1);
+      final newerApp = assembleSample(build: build, into: release).appFolder;
+      final result = await upload({
+        ...environment,
+        'UPLOAD_PASSES': '2',
+        'PATH': pathWith({
+          'lftp': _lftpThatLosesTheServer(_realLftp!),
+        }, within: home),
+      });
+      expect(result.exitCode, 1, reason: '${result.stdout}${result.stderr}');
       final after = onServer();
-      for (final path in before.keys) {
-        if (path != '404.html') expect(after, contains(path));
-      }
-      expect(after['.htaccess'], before['.htaccess']);
-      expect(after['deploy-manifest.json'], before['deploy-manifest.json']);
+      expect(after, containsPair('$newerApp/main.dart.js', isNotNull));
+      before.forEach((path, hash) => expect(after, containsPair(path, hash)));
     });
   });
 }
 
 /// CI must have it: a missing lftp there would hide a broken upload.
-String? get _skipWithoutLftp {
-  final isInstalled = Process.runSync('which', ['lftp']).exitCode == 0;
-  return isInstalled || Platform.environment['CI'] == 'true'
-      ? null
-      : 'lftp is not installed';
+String? get _skipWithoutLftp =>
+    _realLftp != null || Platform.environment['CI'] == 'true'
+    ? null
+    : 'lftp is not installed';
+
+String? get _realLftp {
+  final search = Process.runSync('which', ['lftp']);
+  return search.exitCode == 0 ? '${search.stdout}'.trim() : null;
 }

@@ -44,13 +44,19 @@ on_server() {
   "
 }
 
+# "Access failed" is how lftp says that a folder is missing. After any other
+# answer, such as a refused login, the next folder could be the wrong one.
 choose_remote() {
-  local candidate
+  local candidate answer
   for candidate in "$@"; do
-    if on_server "cd $candidate" 2>/dev/null; then
+    if answer=$(on_server "cd $candidate" 2>&1); then
       remote=$candidate
       return
     fi
+    [[ $answer == *'Access failed'* ]] || {
+      echo "The FTP server did not let us in: $answer" >&2
+      exit 1
+    }
   done
   echo "None of these folders is on the server: $*" >&2
   exit 1
@@ -59,8 +65,6 @@ choose_remote() {
 split_release() {
   mkdir "$parts/all"
   cp -R "$release/." "$parts/all/"
-  # lftp may skip a file of the same size that is older, as in a rollback.
-  find "$parts/all" -type f -exec touch {} +
 
   mkdir "$parts/app" "$parts/files" "$parts/pages" "$parts/rules" "$parts/manifest"
   cp -Rp "$parts/all/app/." "$parts/app/"
@@ -89,7 +93,7 @@ clear_partial_uploads() {
 
 # --overwrite keeps the live copy of a file until its replacement has arrived.
 send() {
-  on_server "lcd $parts/$1; cd $remote; mirror -R --overwrite --verbose ${3:-} ./ $2"
+  on_server "lcd $parts/$1; cd $remote; mirror -R --overwrite --verbose $3 ./ $2"
 }
 
 delete_unlisted() {
@@ -97,13 +101,16 @@ delete_unlisted() {
   on_server "lcd $parts/all; cd $remote; mirror -R --delete --ignore-time --verbose --exclude ^blog-media/ ./ ./"
 }
 
+# Only app files, whose folder is named after its contents, may be skipped when
+# the server has them. For the rest lftp would compare dates, and a server's
+# clock cannot be trusted.
 upload() {
   clear_partial_uploads &&
     send app app --ignore-time &&
-    send files ./ &&
-    send pages ./ &&
-    send rules ./ &&
-    send manifest ./ &&
+    send files ./ --transfer-all &&
+    send pages ./ --transfer-all &&
+    send rules ./ --transfer-all &&
+    send manifest ./ --transfer-all &&
     delete_unlisted
 }
 
