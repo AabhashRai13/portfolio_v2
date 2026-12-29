@@ -127,7 +127,7 @@ void main() {
     world.eye.settle(world.player, world.grid);
     expect(
       forecast(),
-      (words: 'Bad spot: Stub would block your way', isWarning: true),
+      (words: 'Bad spot: Stub would bar your way', isWarning: true),
     );
   });
 

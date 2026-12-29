@@ -15,7 +15,7 @@ Forecast foretell(AimedThrow aimed) {
     return _warning('Too near: ${_nameOf(bringsPast)} would come past you');
   }
   if (blocksTheWay != null) {
-    return _warning('Bad spot: ${_nameOf(blocksTheWay)} would block your way');
+    return _warning('Bad spot: ${_nameOf(blocksTheWay)} would bar your way');
   }
   if (whoWould(BallAnswer.goesToLook) case final those when those.isNotEmpty) {
     return _promise('${_namesOf(those)} will go and look');
