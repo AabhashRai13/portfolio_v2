@@ -96,6 +96,7 @@ void main() {
         GameEventType.toldOff,
         GameEventType.sentPacking,
         GameEventType.noiseMade,
+        GameEventType.outsmarted,
       };
       for (final type in GameEventType.values) {
         expect(

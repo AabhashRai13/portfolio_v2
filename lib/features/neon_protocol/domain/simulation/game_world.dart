@@ -540,18 +540,24 @@ class GameWorld {
 
   /// How he has just got the better of somebody, for as long as it is news.
   Triumph? get freshTriumph =>
+  /// The all clear would be a lie while somebody else is still about to come.
       elapsed - _triumphedAt < _secondsOfATriumph ? feats.latest : null;
 
   void _triumph(Feat feat, {HunterProfile? over}) {
     feats.add(feat, over: over);
     _triumphedAt = elapsed;
     if (feat == Feat.closeShave) {
-      _emit(GameEventType.closeShave, player.position);
-    } else {
-      _emit(GameEventType.outsmarted, player.position);
+      return _emit(GameEventType.closeShave, player.position);
     }
+    _emit(GameEventType.outsmarted, player.position);
+    if (awareness == Awareness.unnoticed) {
+      _emit(GameEventType.allClear, player.position);
+    }
+  bool get _isSeen => awareness.index >= Awareness.spotted.index;
+
   }
 
+    if (_isSeen) return feats.endTheRow();
   void _watchForFeats(double dt) {
     if (status != WorldStatus.running) return;
     for (final (:feat, :over) in feats.watch(hunters, player, grid, dt)) {
@@ -656,10 +662,7 @@ class GameWorld {
     final hunter = _hunterCalled(change.hunter);
     if (hunter == null) return;
     switch (change.type) {
-      case GameEventType.sawSomething:
-        feats.endTheRow();
       case GameEventType.chaseBegan:
-        feats.endTheRow();
         undoing = _undoingBy(hunter);
         _undoneAt = elapsed;
       case GameEventType.heardSomething when change.isADecoyTaken:
@@ -1340,6 +1343,7 @@ class GameWorld {
     elapsed += _secondsInDetention;
     secondsSinceDetention = 0;
     player
+    feats.endTheRow();
       ..standAt(Vector2(x + 0.5, y + 0.5))
       ..pitch = 0;
     eye.settle(player, grid);
