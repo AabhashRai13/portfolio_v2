@@ -24,10 +24,16 @@ void main() {
     MinimapRenderer minimap, {
     Size size = const Size(800, 300),
     GameWorld? world,
+    bool isStill = true,
   }) => drawn(
     tester,
     size,
-    (canvas) => minimap.render(canvas, size, world ?? GameWorld(levelOf(hall))),
+    (canvas) => minimap.render(
+      canvas,
+      size,
+      world ?? GameWorld(levelOf(hall)),
+      isStill: isStill,
+    ),
   );
 
   testWidgets('only cells the player has been near are explored', (
@@ -46,14 +52,16 @@ void main() {
     expect(minimap.isExplored(11, 1), isFalse);
   });
 
-  testWidgets('it is 112 px wide, or 88 px on a narrow screen', (
-    tester,
-  ) async {
-    for (final (width, extent) in [(800, 112), (599, 88)]) {
+  testWidgets('it is as wide as the screen has room for', (tester) async {
+    for (final (width, height, extent) in [
+      (800, 600, 156),
+      (800, 300, 112),
+      (599, 600, 96),
+    ]) {
       final pixels = await view(
         tester,
         MinimapRenderer(),
-        size: Size(width.toDouble(), 300),
+        size: Size(width.toDouble(), height.toDouble()),
       );
       final right = width - 12;
       expect(pixels.alphaAt(right - 3, 20), greaterThan(0));
@@ -76,13 +84,16 @@ void main() {
     tester,
   ) async {
     Future<int> redAtMan({required double playerAngle}) async {
-      const cellsAway = 8;
+      // Out of earshot, but still on the map.
+      const cellsAway = 7.3;
       final world = GameWorld(
-        levelOf(['#' * 11, '#1${'.' * (cellsAway - 1)}P#', '#' * 11]),
+        levelOf(['#' * 11, '#3${'.' * 7}P#', '#' * 11]),
       )..player.angle = playerAngle;
+      world.hunters.single.position =
+          world.player.position - Vector2(cellsAway, 0);
       final pixels = await view(tester, MinimapRenderer(), world: world);
       const extent = 112;
-      const cell = extent / 18;
+      const cell = extent / 16;
       const middleX = 800 - 12 - extent / 2;
       const middleY = 12 + extent / 2;
       return pixels.redAt(
@@ -95,9 +106,88 @@ void main() {
     expect(await redAtMan(playerAngle: math.pi), greaterThan(unseen + 80));
   });
 
+  group('the way the player looks', () {
+    /// The ball of light in it is the keys, four cells east of him.
+    GameWorld withKeys({required double looking}) => GameWorld(
+      levelOf(const [
+        '###########',
+        '#.........#',
+        '#.........#',
+        '#.........#',
+        '#P...k....#',
+        '#.........#',
+        '#.........#',
+        '#.........#',
+        '###########',
+      ]),
+    )..player.angle = looking;
+
+    Future<bool> showsKeysAt(
+      WidgetTester tester,
+      GameWorld world, {
+      required double right,
+      required double down,
+      bool isStill = false,
+    }) async {
+      final pixels = await view(
+        tester,
+        MinimapRenderer(),
+        world: world,
+        isStill: isStill,
+      );
+      const cell = 112 / 16;
+      final x = (800 - 12 - 56 + right * cell).round();
+      final y = (12 + 56 + down * cell).round();
+      return pixels.redAt(x, y) > 180 && pixels.blueAt(x, y) < 120;
+    }
+
+    testWidgets('is up on the map, which turns with him', (tester) async {
+      final ahead = withKeys(looking: 0);
+      expect(await showsKeysAt(tester, ahead, right: 0, down: -4), isTrue);
+      final onHisLeft = withKeys(looking: math.pi / 2);
+      expect(await showsKeysAt(tester, onHisLeft, right: -4, down: 0), isTrue);
+    });
+
+    testWidgets('leaves a still map with north at its top', (tester) async {
+      final world = withKeys(looking: math.pi / 2);
+      expect(
+        await showsKeysAt(tester, world, right: 4, down: 0, isStill: true),
+        isTrue,
+      );
+    });
+  });
+
+  testWidgets('what he is after is marked on the rim while the map does not '
+      'reach it', (tester) async {
+    final world = GameWorld(
+      levelOf(['#' * 24, '#P${'.' * 20}k#', '#' * 24]),
+    );
+    final pixels = await view(tester, MinimapRenderer(), world: world);
+    const rim = 800 - 12 - 9;
+    const middle = 12 + 56;
+    expect(pixels.redAt(rim, middle), greaterThan(180));
+    expect(pixels.blueAt(rim, middle), lessThan(120));
+    expect(pixels.redAt(800 - 12 - 112 + 9, middle), lessThan(120));
+  });
+
+  testWidgets('somebody who is lost track of leaves a mark that fades', (
+    tester,
+  ) async {
+    final world = GameWorld(
+      levelOf(['#' * 14, '#P......3....#', '#' * 14]),
+    )..player.angle = 0;
+    final minimap = MinimapRenderer();
+    await view(tester, minimap, world: world);
+    world.hunters.single.position = Vector2(30.5, 1.5);
+    final remembered = await view(tester, minimap, world: world);
+    world.elapsed += 7;
+    final forgotten = await view(tester, minimap, world: world);
+    expect(remembered.bytes, isNot(forgotten.bytes));
+  });
+
   group('with Moose behind a wall three cells off', () {
     const extent = 112;
-    const cell = extent / 18;
+    const cell = extent / 16;
     const middleX = 800 - 12 - extent / 2;
     const middleY = 12 + extent / 2;
 

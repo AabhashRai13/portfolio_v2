@@ -38,6 +38,9 @@ class LevelSprites {
   static const double _dusterSize = 0.22;
   static const double _aimDotSize = 0.07;
   static const int _stepsBetweenDots = 3;
+
+  /// Any nearer to the eye they would be in his hair.
+  static const int _stepsBeforeTheDots = 8;
   static const double _landingSize = 0.7;
   static const double _signSize = 0.52;
   static const double _signFoot = 0.52;
@@ -417,7 +420,7 @@ class LevelSprites {
       _addBall(ball.position.x, ball.position.y, height: ball.height);
 
   void _addAim(AimedThrow aimed) {
-    for (var dot = _stepsBetweenDots; dot < aimed.path.length;) {
+    for (var dot = _stepsBeforeTheDots; dot < aimed.path.length;) {
       final (:x, :y, :height) = aimed.path[dot];
       _addStanding(
         _items[ItemSprite.aimDot.index],

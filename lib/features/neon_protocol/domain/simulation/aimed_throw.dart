@@ -8,6 +8,7 @@ class AimedThrow {
     required this.landing,
     required this.hits,
     required this.heardBy,
+    required this.bringsPast,
   });
 
   /// Points along the way, evenly spread in time.
@@ -19,4 +20,7 @@ class AimedThrow {
   /// Whoever is in its way, if anybody is.
   final Hunter? hits;
   final List<Hunter> heardBy;
+
+  /// Whoever would come past the player on his way there, if anybody would.
+  final Hunter? bringsPast;
 }

@@ -31,6 +31,9 @@ enum Noise {
 /// Something the level asks for, and whether the player has it yet.
 typedef ErrandItem = ({PickupType item, bool isHeld});
 
+/// What would come of a throw, and whether that is what he wants.
+typedef Forecast = ({String words, bool isWarning});
+
 /// What the player is told about the level.
 class HudState extends Equatable {
   const HudState({
@@ -78,7 +81,7 @@ class HudState extends Equatable {
       final undoing? => tellOf(undoing),
       null => null,
     },
-    lesson: lesson,
+    lesson: world.aimedThrow == null ? lesson : null,
     aim: switch (world.aimedThrow) {
       final aimed? => _foretell(aimed),
       null => null,
@@ -107,7 +110,17 @@ class HudState extends Equatable {
     message: world.message,
   );
 
-  static String _foretell(AimedThrow aimed) {
+  static Forecast _foretell(AimedThrow aimed) {
+    if (aimed.bringsPast case final hunter?) {
+      return (
+        words: 'Too near: ${hunter.profile.fullName} would come past you',
+        isWarning: true,
+      );
+    }
+    return (words: _whoGoesTo(aimed), isWarning: aimed.heardBy.isEmpty);
+  }
+
+  static String _whoGoesTo(AimedThrow aimed) {
     if (aimed.hits case final hunter?) {
       return 'Right at ${hunter.profile.fullName}';
     }
@@ -158,7 +171,7 @@ class HudState extends Equatable {
   final Lesson? lesson;
 
   /// What would come of the throw that he is aiming.
-  final String? aim;
+  final Forecast? aim;
 
   /// Who has gone to look at a ball, and whether that is of any use to him.
   final Distraction? distraction;

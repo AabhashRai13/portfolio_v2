@@ -19,7 +19,7 @@ enum Aside {
   hardShoes('Hard shoes. That’s a teacher.'),
   trainers('Trainers. That’s one of St Aldric’s.'),
   decoy('He’s gone to look. Now.'),
-  decoyComesPast('Not yet. He’s coming past me.'),
+  decoyComesPast('Not yet. He’s coming by.'),
   decoyInTheWay('Bad throw. Now he’s standing where I need to go.'),
   sawThroughIt('He knows I’m throwing them. Time to be elsewhere.'),
   scolding('The staff can’t stand St Aldric’s either. Worth knowing.'),

@@ -144,7 +144,9 @@ class GameWorld {
   static const double _marblesLoudness = 3;
   static const double _fallLoudness = 8;
   static const double _callLoudness = 16;
-  static const double _hearingRange = 7;
+
+  /// How many cells off the player hears somebody walk.
+  static const double hearingRange = 7;
   static const int _mostHuntersHeard = 3;
   static const double _secondsOnAir = 8;
   static const double _secondsOfARemark = 3;
@@ -181,6 +183,7 @@ class GameWorld {
   /// How near his feet somebody on the way to a ball comes past the player.
   static const double _tooNearHisWay = 1.8;
   static const int _cellsOfTheWayWatched = 12;
+  static const double _tooNearForAThrow = 2.6;
 
   /// How long the way has to stay as it is before Rice says so, unless it is
   /// a warning.
@@ -278,6 +281,7 @@ class GameWorld {
     rotas: level.dressing.cellsWith(WallDecor.rota),
   );
   late final WayOn _wayOn = WayOn(grid);
+  late final WayOn _wayToTheBall = WayOn(grid);
   late final Cell? _exit = grid.cellsOf(TileType.exit).firstOrNull;
   late final HunterBrain _brain = HunterBrain(grid, _random, haze, cover);
   late final WallLean _lean = WallLean(grid);
@@ -403,15 +407,23 @@ class GameWorld {
   }
 
   /// Whoever has gone to look at a ball, if somebody has, the nearest first.
-  Distraction? get distraction => _distraction;
+  /// The way is not clear until it has been so for a moment.
+  Distraction? get distraction {
+    final now = _distraction;
+    if (now == null || now.opening != Opening.clear || _isSureOfTheWay) {
+      return now;
+    }
+    return (of: now.of, opening: Opening.notYet);
+  }
+
+  bool get _isSureOfTheWay => _secondsDistracted >= _secondsToBeSureOfTheWay;
 
   void _followDistraction(double dt) {
     final before = _distraction;
     final now = _distraction = _distractionNow();
     _secondsDistracted = now == before ? _secondsDistracted + dt : 0;
     if (now == null) return;
-    final canWait = now.opening != Opening.notYet;
-    if (canWait && _secondsDistracted < _secondsToBeSureOfTheWay) return;
+    if (now.opening != Opening.notYet && !_isSureOfTheWay) return;
     _sayOnce(switch (now.opening) {
       Opening.clear => Aside.decoy,
       Opening.notYet => Aside.decoyComesPast,
@@ -435,14 +447,20 @@ class GameWorld {
 
   Opening _openingWith(Hunter distracted) {
     if (hunters.any(_isADangerNow)) return Opening.notYet;
-    final place = distracted.state == HunterState.searching
-        ? distracted.route.goal
-        : distracted.position;
-    return _isOnHisWay(place) ? Opening.inTheWay : Opening.clear;
+    if (distracted.state != HunterState.searching) {
+      return _isOnHisWay(distracted.position)
+          ? Opening.inTheWay
+          : Opening.clear;
+    }
+    if (_isOnHisWay(distracted.route.goal)) return Opening.inTheWay;
+    final crossesIt = distracted.route
+        .pathFrom(distracted.position, cells: _cellsOfTheWayWatched)
+        .any(_isOnHisWay);
+    return crossesIt ? Opening.notYet : Opening.clear;
   }
 
   bool _isOnHisWay(Vector2 place) {
-    final goal = _nextGoal;
+    final goal = nextGoal;
     if (goal == null) return false;
     _wayOn.leadTo(goal);
     return _wayOn
@@ -455,7 +473,7 @@ class GameWorld {
   }
 
   /// Where what he is after is, or the way out once he has it all.
-  Cell? get _nextGoal {
+  Cell? get nextGoal {
     if (isExitOpen) return _exit;
     final wanted = remainingErrands.first.item;
     final item = pickups.where((pickup) => pickup.type == wanted).firstOrNull;
@@ -494,6 +512,14 @@ class GameWorld {
     }
     return 1 - nearest / _tooNearForComfort;
   }
+
+  /// Those whose steps he hears without having them in his view.
+  Iterable<Hunter> get heardOnly => hunters.where(
+    (hunter) =>
+        hunter.hasMoved &&
+        _isInEarshot(hunter) &&
+        !_isInView(hunter, within: _halfTheScreen),
+  );
 
   /// Whether his feet are heard by somebody just now.
   bool get isOverheard {
@@ -756,19 +782,36 @@ class GameWorld {
       hits = _struckBy(ball);
       if (hasLanded || hits != null) break;
     }
+    final heardBy = [
+      for (final hunter in hunters)
+        if (!identical(hunter, hits) &&
+            !hunter.isStunned &&
+            _hears(hunter, ball.position, _ballLoudness))
+          hunter,
+    ];
     return AimedThrow(
       path: path,
       landing: ball.position,
       hits: hits,
-      heardBy: [
-        for (final hunter in hunters)
-          if (!identical(hunter, hits) &&
-              !hunter.isStunned &&
-              _hears(hunter, ball.position, _ballLoudness))
-            hunter,
-      ],
+      heardBy: heardBy,
+      bringsPast: _firstPastHim(heardBy, on: ball.position),
     );
   }
+
+  Hunter? _firstPastHim(List<Hunter> walkers, {required Vector2 on}) {
+    _wayToTheBall.leadTo((x: on.x.floor(), y: on.y.floor()));
+    return walkers
+        .where(
+          (hunter) => _wayToTheBall
+              .from(hunter.position, cells: _cellsOfTheWayWatched)
+              .any(_isRightByHim),
+        )
+        .firstOrNull;
+  }
+
+  bool _isRightByHim(Vector2 place) =>
+      place.distanceTo(player.position) < _tooNearForAThrow &&
+      hasLineOfSight(grid, place, player.position);
 
   static bool _hears(Hunter hunter, Vector2 place, double loudness) =>
       hunter.position.distanceTo(place) <= loudness * hunter.profile.hearing;
@@ -1070,7 +1113,7 @@ class GameWorld {
     return nearestFirst.take(_mostHuntersHeard);
   }
 
-  bool _isInEarshot(Hunter hunter) => _distanceTo(hunter) <= _hearingRange;
+  bool _isInEarshot(Hunter hunter) => _distanceTo(hunter) <= hearingRange;
 
   double _distanceTo(Hunter hunter) =>
       hunter.position.distanceTo(player.position);

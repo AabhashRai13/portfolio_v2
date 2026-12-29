@@ -11,9 +11,9 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dar
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 
-/// A map in the corner that keeps the player in its middle and fills in as
-/// they explore. It shows how far his noise carries, and where whoever he
-/// knows to be about is looking.
+/// A map in the corner that keeps the player in its middle, turns with him
+/// and fills in as he explores. It shows how far his noise carries, where
+/// whoever he knows to be about is looking and which way he has to go.
 class MinimapRenderer {
   static const double _sight = 6;
 
@@ -25,10 +25,18 @@ class MinimapRenderer {
   static const int _mostRipples = 6;
 
   /// How many cells the map shows on each side of the player.
-  static const double _reach = 9;
-  static const double _wideExtent = 112;
-  static const double _narrowExtent = 88;
+  static const double _reach = 8;
+  static const double _wideExtent = 156;
+  static const double _lowExtent = 112;
+  static const double _narrowExtent = 96;
   static const double _narrowScreen = 600;
+  static const double _lowScreen = 440;
+
+  /// For how long the map remembers where somebody was last known to be.
+  static const double _secondsRemembered = 6;
+
+  /// How far from the rim what lies beyond it is marked.
+  static const double _rimInset = 9;
   static const double _margin = 12;
   static const double _edge = 2;
   static const double _cornerMark = 8;
@@ -38,7 +46,10 @@ class MinimapRenderer {
   final Paint _paint = Paint();
   final Paint _ring = Paint()
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 0.18;
+    ..strokeWidth = 0.26;
+  final Paint _outline = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 0.22;
   final Path _cone = Path();
   final RayHit _hit = RayHit();
   final List<_Ripple> _ripples = [];
@@ -49,6 +60,7 @@ class MinimapRenderer {
       Offset(-0.45, 0),
       Offset(-0.9, -0.85),
     ], true);
+  final Map<Hunter, _Sighting> _lastKnown = {};
   LevelGrid? _grid;
   Uint8List _explored = Uint8List(0);
 
@@ -59,7 +71,9 @@ class MinimapRenderer {
   static bool isNarrow(Size screen) => screen.width < _narrowScreen;
 
   static Rect frameOn(Size screen) {
-    final extent = isNarrow(screen) ? _narrowExtent : _wideExtent;
+    final extent = isNarrow(screen)
+        ? _narrowExtent
+        : (screen.height < _lowScreen ? _lowExtent : _wideExtent);
     return Rect.fromLTWH(
       screen.width - extent - _margin,
       _margin,
@@ -68,11 +82,19 @@ class MinimapRenderer {
     );
   }
 
-  void render(Canvas canvas, Size size, GameWorld world) {
+  /// North stays at the top where the map [isStill].
+  void render(
+    Canvas canvas,
+    Size size,
+    GameWorld world, {
+    bool isStill = false,
+  }) {
     _explore(world);
+    _rememberHunters(world);
     if (!visible) return;
     final frame = frameOn(size);
     final player = world.player.position;
+    final turn = isStill ? 0.0 : -math.pi / 2 - world.player.angle;
     canvas
       ..drawRect(frame, _paint..color = GamePalette.slate)
       ..drawRect(
@@ -83,6 +105,7 @@ class MinimapRenderer {
       ..clipRect(frame.deflate(_edge))
       ..translate(frame.center.dx, frame.center.dy)
       ..scale(frame.width / (2 * _reach))
+      ..rotate(turn)
       ..translate(-player.x, -player.y)
       ..drawPicture(_cellsOf(world));
     _drawItems(canvas, world);
@@ -91,6 +114,91 @@ class MinimapRenderer {
     _drawPlayer(canvas, world.player);
     canvas.restore();
     _drawCornerMarks(canvas, frame);
+    _drawBeyondTheRim(canvas, frame, world, turn);
+  }
+
+  /// Whoever he knows of and wherever he is going, where the map does not
+  /// reach that far.
+  void _drawBeyondTheRim(
+    Canvas canvas,
+    Rect frame,
+    GameWorld world,
+    double turn,
+  ) {
+    Offset? onTheRim(double x, double y) {
+      final cell = frame.width / (2 * _reach);
+      final away = Offset(
+        x - world.player.position.x,
+        y - world.player.position.y,
+      );
+      final turned = Offset(
+        away.dx * math.cos(turn) - away.dy * math.sin(turn),
+        away.dx * math.sin(turn) + away.dy * math.cos(turn),
+      );
+      final furthest = math.max(turned.dx.abs(), turned.dy.abs()) * cell;
+      if (furthest <= frame.width / 2 - _edge) return null;
+      final room = frame.width / 2 - _rimInset;
+      return frame.center + turned * cell * (room / furthest);
+    }
+
+    for (final hunter in world.hunters.where(world.isAwareOf)) {
+      final place = onTheRim(hunter.position.x, hunter.position.y);
+      if (place == null) continue;
+      canvas
+        ..drawCircle(place, 4.5, _paint..color = GamePalette.ink)
+        ..drawCircle(place, 3.5, _paint..color = _colorOf(hunter));
+    }
+    if (_whereNext(world) case (final x, final y)) {
+      if (onTheRim(x, y) case final place?) {
+        _drawPointer(canvas, place, from: frame.center);
+      }
+    }
+  }
+
+  void _drawPointer(Canvas canvas, Offset place, {required Offset from}) =>
+      canvas
+        ..save()
+        ..translate(place.dx, place.dy)
+        ..rotate((place - from).direction)
+        ..scale(7)
+        ..drawPath(
+          _arrow,
+          _paint..color = GamePalette.ink,
+        )
+        ..scale(0.8)
+        ..drawPath(_arrow, _paint..color = GamePalette.pencil)
+        ..restore();
+
+  /// The thing itself once he has been near it, and until then only the room
+  /// that it is in.
+  (double, double)? _whereNext(GameWorld world) {
+    final goal = world.nextGoal;
+    if (goal == null) return null;
+    final area = world.level.areaAt(goal.x, goal.y);
+    if (isExplored(goal.x, goal.y) || area == null) {
+      return (goal.x + 0.5, goal.y + 0.5);
+    }
+    return (
+      (area.left + area.right + 1) / 2,
+      (area.top + area.bottom + 1) / 2,
+    );
+  }
+
+  void _rememberHunters(GameWorld world) {
+    for (final hunter in world.hunters) {
+      if (!world.isAwareOf(hunter)) continue;
+      _lastKnown[hunter] = (
+        x: hunter.position.x,
+        y: hunter.position.y,
+        facing: hunter.facing,
+        at: world.elapsed,
+      );
+    }
+    _lastKnown.removeWhere(
+      (hunter, seen) =>
+          !world.hunters.contains(hunter) ||
+          world.elapsed - seen.at > _secondsRemembered,
+    );
   }
 
   /// A noise other than feet spreads once from where it was made.
@@ -105,7 +213,10 @@ class MinimapRenderer {
     ));
   }
 
-  void forgetNoises() => _ripples.clear();
+  void forgetNoises() {
+    _ripples.clear();
+    _lastKnown.clear();
+  }
 
   /// His feet are a ring as wide as they carry, red while somebody is
   /// inside it.
@@ -117,7 +228,7 @@ class MinimapRenderer {
       canvas.drawCircle(
         Offset(player.x, player.y),
         reach,
-        _ring..color = color.withValues(alpha: 0.55),
+        _ring..color = color.withValues(alpha: 0.8),
       );
     }
     _ripples.removeWhere(
@@ -219,8 +330,10 @@ class MinimapRenderer {
     return recorder.endRecording();
   }
 
+  static const Color _floor = Color(0xFF565B66);
+
   static Color _cellColor(GameWorld world, TileType tile) => switch (tile) {
-    TileType.floor => GamePalette.slate,
+    TileType.floor => _floor,
     TileType.hedge || TileType.climbingFrame => const Color(0xFF5E7F55),
     TileType.locker ||
     TileType.playhouse ||
@@ -230,8 +343,8 @@ class MinimapRenderer {
     TileType.hatch => const Color(0xFFD08A4E),
     TileType.door => GamePalette.pencil,
     TileType.exit || TileType.sideGate =>
-      world.isOpen(tile) ? GamePalette.exitGreen : GamePalette.slateLight,
-    _ => GamePalette.chalkDim,
+      world.isOpen(tile) ? GamePalette.exitGreen : const Color(0xFF7C7F87),
+    _ => GamePalette.chalk,
   };
 
   void _drawItems(Canvas canvas, GameWorld world) {
@@ -239,13 +352,18 @@ class MinimapRenderer {
       if (pickup.collected || pickup.type.isForThePocket) continue;
       final (x, y) = (pickup.position.x, pickup.position.y);
       if (!isExplored(x.floor(), y.floor())) continue;
-      canvas.drawCircle(Offset(x, y), 0.55, _paint..color = GamePalette.pencil);
+      canvas
+        ..drawCircle(Offset(x, y), 0.8, _paint..color = GamePalette.ink)
+        ..drawCircle(Offset(x, y), 0.6, _paint..color = GamePalette.pencil);
     }
   }
 
   void _drawHunters(Canvas canvas, GameWorld world) {
     for (final hunter in world.hunters) {
-      if (!world.isAwareOf(hunter)) continue;
+      if (!world.isAwareOf(hunter)) {
+        _drawWhereHeWas(canvas, hunter, world.elapsed);
+        continue;
+      }
       if (!hunter.isHelpless && !hunter.isFleeing) {
         _drawSight(canvas, world.grid, hunter, _sightColorOf(hunter));
       }
@@ -295,20 +413,40 @@ class MinimapRenderer {
     ..save()
     ..translate(hunter.position.x, hunter.position.y)
     ..rotate(hunter.facing)
-    ..drawPath(_arrow, _paint..color = GamePalette.alarm)
+    ..drawPath(_arrow, _outline..color = GamePalette.ink)
+    ..drawPath(_arrow, _paint..color = _colorOf(hunter))
     ..restore();
+
+  /// Hollow, and gone after a while.
+  void _drawWhereHeWas(Canvas canvas, Hunter hunter, double now) {
+    final seen = _lastKnown[hunter];
+    if (seen == null) return;
+    final left = 1 - (now - seen.at) / _secondsRemembered;
+    canvas
+      ..save()
+      ..translate(seen.x, seen.y)
+      ..rotate(seen.facing)
+      ..drawPath(
+        _arrow,
+        _outline..color = _colorOf(hunter).withValues(alpha: left),
+      )
+      ..restore();
+  }
+
+  /// A teacher means detention and a boy from St Aldric's a beating.
+  static Color _colorOf(Hunter hunter) =>
+      hunter.profile.isStaff ? GamePalette.staff : GamePalette.alarm;
 
   void _drawPlayer(Canvas canvas, Player player) {
     canvas
       ..save()
       ..translate(player.position.x, player.position.y)
       ..rotate(player.angle)
-      ..drawPath(
-        _arrow,
-        _paint..color = GamePalette.chalk,
-      )
+      ..drawPath(_arrow, _outline..color = GamePalette.ink)
+      ..drawPath(_arrow, _paint..color = const Color(0xFFFFFFFF))
       ..restore();
   }
 }
 
+typedef _Sighting = ({double x, double y, double facing, double at});
 typedef _Ripple = ({double x, double y, double reach, double since});

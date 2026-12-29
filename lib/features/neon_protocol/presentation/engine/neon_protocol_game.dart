@@ -257,7 +257,7 @@ class NeonProtocolGame extends FlameGame with KeyboardEvents {
       }
       _minimap
         ..visible = input.minimapVisible.value
-        ..render(canvas, size, world);
+        ..render(canvas, size, world, isStill: controller.reducedMotion);
     }
     canvas.restore();
   }

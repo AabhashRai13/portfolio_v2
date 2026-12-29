@@ -209,6 +209,22 @@ void main() {
       expect(world.aimedThrow!.heardBy, isEmpty);
     });
 
+    test('warns of whoever would come past him to get to it', () {
+      final world = GameWorld(
+        levelOf(['############', '#5....P....#', '############']),
+        random: math.Random(3),
+      );
+      world.player
+        ..balls = 1
+        ..angle = 0;
+      world.step(_step, aiming());
+      expect(world.aimedThrow!.bringsPast, world.hunters.single);
+      world.hunters.single.position = Vector2(10.5, 1.5);
+      world.player.position = Vector2(1.5, 1.5);
+      world.step(_step, aiming());
+      expect(world.aimedThrow!.bringsPast, isNull);
+    });
+
     test('takes a ball, and a free hand', () {
       world.step(_step, aiming());
       expect(world.aimedThrow, isNull);

@@ -18,24 +18,6 @@ class WayOn {
   }
 
   /// The middles of the next [cells] cells of it, from [here] on.
-  Iterable<Vector2> from(Vector2 here, {required int cells}) sync* {
-    var (x, y) = (here.x.floor(), here.y.floor());
-    for (var step = 0; step < cells; step++) {
-      final next = _nextAfter(x, y);
-      if (next == null) return;
-      (x, y) = next;
-      yield Vector2(x + 0.5, y + 0.5);
-    }
-  }
-
-  (int, int)? _nextAfter(int x, int y) {
-    final distance = _field.distanceAt(x, y);
-    if (distance <= 0) return null;
-    for (final (dx, dy) in const [(1, 0), (0, 1), (-1, 0), (0, -1)]) {
-      if (_field.distanceAt(x + dx, y + dy) == distance - 1) {
-        return (x + dx, y + dy);
-      }
-    }
-    return null;
-  }
+  Iterable<Vector2> from(Vector2 here, {required int cells}) =>
+      _field.pathFrom(here, cells: cells);
 }

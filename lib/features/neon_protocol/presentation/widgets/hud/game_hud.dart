@@ -66,7 +66,14 @@ class GameHud extends StatelessWidget {
                 left: 0,
                 right: 0,
                 bottom: area.maxHeight / 2 + _triumphClearance,
-                child: Center(child: _Triumph(hud: hud)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: _gap,
+                  children: [
+                    _Triumph(hud: hud),
+                    _Aim(hud: hud),
+                  ],
+                ),
               ),
             ],
           ),
@@ -798,6 +805,26 @@ class _DetectionPlate extends StatelessWidget {
   );
 }
 
+/// What would come of the throw that the player is aiming.
+class _Aim extends StatelessWidget {
+  const _Aim({required this.hud});
+
+  final ValueListenable<HudState?> hud;
+
+  @override
+  Widget build(BuildContext context) => _HudValue(
+    hud: hud,
+    select: (hud) => hud.aim,
+    builder: (aim) => _Plate(
+      accent: aim.isWarning ? GamePalette.alarm : GamePalette.exitGreen,
+      child: _Label(
+        aim.words,
+        color: aim.isWarning ? GamePalette.pencil : GamePalette.chalk,
+      ),
+    ),
+  );
+}
+
 /// Names how the player has just got the better of somebody.
 class _Triumph extends StatelessWidget {
   const _Triumph({required this.hud});
@@ -861,14 +888,12 @@ class _Prompt extends StatelessWidget {
         hud.interaction != null ||
             hud.isWorthLeaning ||
             hud.isWorthShoving ||
-            hud.lesson != null ||
-            hud.aim != null
+            hud.lesson != null
         ? (
             interaction: hud.interaction,
             isHiding: hud.isHiding,
             isWorthShoving: hud.isWorthShoving,
             lesson: hud.lesson,
-            aim: hud.aim,
           )
         : null,
     builder: (offers) => HudArea(
@@ -877,10 +902,7 @@ class _Prompt extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          if (offers.aim case final aim?) ...[
-            const PixelIcon(PixelArt.ball, scale: 2),
-            _words(aim),
-          ] else if (offers.isWorthShoving) ...[
+          if (offers.isWorthShoving) ...[
             if (isTouched)
               const KeyCap.icon(TouchIcons.shove, label: 'Shove')
             else
