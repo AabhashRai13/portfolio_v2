@@ -6,13 +6,16 @@ import 'package:my_portfolio/core/services/smooth_wheel_scroll_controller.dart';
 class PortfolioApp extends StatelessWidget {
   const PortfolioApp({super.key});
 
+  static const String title =
+      'Aabhash Rai | Mobile App Developer for iOS & Android';
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       scrollBehavior: const PortfolioScrollBehavior(),
       theme: kLightTheme,
-      title: 'Aabhash Rai | Mobile App Developer',
+      title: title,
       routerConfig: AppRouter.router,
     );
   }

@@ -4,13 +4,16 @@ import 'package:my_portfolio/core/resources/typedef.dart';
 class BlogDetailRemoteDataSource {
   BlogDetailRemoteDataSource({
     required FirebaseFirestore Function() firestore,
-  }) : _firestore = firestore;
+    required void Function() requireLiveSite,
+  }) : _firestore = firestore,
+       _requireLiveSite = requireLiveSite;
 
   static const String approvedCommentStatus = 'approved';
   static const String pendingCommentStatus = 'pending';
 
   // Resolved per call: Firebase may not be up when this is created.
   final FirebaseFirestore Function() _firestore;
+  final void Function() _requireLiveSite;
 
   CollectionReference<Map<String, dynamic>> get _posts =>
       _firestore().collection('posts');
@@ -59,6 +62,7 @@ class BlogDetailRemoteDataSource {
   }
 
   Future<void> createView(String postId, String sessionId) {
+    _requireLiveSite();
     return views(postId).doc(sessionId).set(<String, dynamic>{
       'sessionId': sessionId,
       'createdAt': FieldValue.serverTimestamp(),
@@ -66,6 +70,7 @@ class BlogDetailRemoteDataSource {
   }
 
   Future<void> createLike(String postId, String browserId) {
+    _requireLiveSite();
     return likes(postId).doc(browserId).set(<String, dynamic>{
       'clientId': browserId,
       'createdAt': FieldValue.serverTimestamp(),
@@ -77,6 +82,7 @@ class BlogDetailRemoteDataSource {
     required String authorName,
     required String message,
   }) {
+    _requireLiveSite();
     return comments(postId).add(<String, dynamic>{
       'authorName': authorName.trim(),
       'message': message.trim(),

@@ -9,6 +9,7 @@ void main() {
         resolved = true;
         throw StateError('Firebase is not up');
       },
+      requireLiveSite: () {},
     );
 
     expect(resolved, isFalse);
