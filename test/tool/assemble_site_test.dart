@@ -6,52 +6,24 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../tool/release/assemble.dart';
 import '../../tool/release/release_manifest.dart';
 import '../helpers/apache_site.dart';
-
-const _loader = 'navigator.serviceWorker.register(url)';
-const _page = '<script>const appFolder = "/";\n$_loader\nload();</script>';
+import '../helpers/sample_release.dart';
 
 void main() {
   late Directory home;
   late Directory build;
   late Directory output;
 
-  void put(Directory folder, Map<String, String> files) {
-    files.forEach((path, contents) {
-      File('${folder.path}/$path')
-        ..createSync(recursive: true)
-        ..writeAsStringSync(contents);
-    });
-  }
-
   setUp(() async {
     home = await Directory.systemTemp.createTemp('release_');
     build = Directory('${home.path}/build');
     output = Directory('${home.path}/release');
-    put(build, {
-      'index.html': _page,
-      '.htaccess': File('web/.htaccess').readAsStringSync(),
-      'robots.txt': 'User-agent: *',
-      'main.dart.js': 'app',
-      'main.dart.js_1.part.js': 'game',
-      'assets/fonts.json': '{}',
-      'canvaskit/canvaskit.wasm': 'unused',
-      'flutter.js': '$_loader\n',
-      'flutter_bootstrap.js': _loader,
-      'flutter_service_worker.js': 'generated',
-      '.last_build_id': 'id',
-    });
+    putSampleBuild(build);
   });
 
   tearDown(() => home.delete(recursive: true));
 
   ReleaseManifest assemble({Directory? into, Directory? previous}) =>
-      assembleSite(
-        flutterBuild: build,
-        output: into ?? output,
-        commit: '2817c1a6457de186679b99c22b9099a366b2a2cb',
-        builtAt: DateTime.utc(2026, 12, 29, 3, 22, 54, 120),
-        previous: previous,
-      );
+      assembleSample(build: build, into: into ?? output, previous: previous);
   bool exists(String path) => File('${output.path}/$path').existsSync();
   String read(String path) => File('${output.path}/$path').readAsStringSync();
   Matcher stopsWith(String reason) => throwsA(
@@ -81,7 +53,7 @@ void main() {
   test('the same build gives the same folder, a changed one another', () {
     final first = assemble().appFolder;
     expect(assemble().appFolder, first);
-    put(build, {'assets/fonts.json': '{"new": 1}'});
+    putFiles(build, {'assets/fonts.json': '{"new": 1}'});
     expect(assemble().appFolder, isNot(first));
   });
 
@@ -108,13 +80,13 @@ void main() {
   test('an open page can still load the rest of the app it came from', () {
     final previous = Directory('${home.path}/previous');
     final old = assemble(into: previous);
-    put(build, {'main.dart.js': 'newer app'});
+    putFiles(build, {'main.dart.js': 'newer app'});
     final release = assemble(previous: previous);
     expect(release.carriedFolders, [old.appFolder]);
     expect(exists('${old.appFolder}/main.dart.js_1.part.js'), isTrue);
 
     final next = Directory('${home.path}/next');
-    put(build, {'main.dart.js': 'newest app'});
+    putFiles(build, {'main.dart.js': 'newest app'});
     expect(assemble(into: next, previous: output).carriedFolders, [
       release.appFolder,
     ]);
@@ -130,7 +102,7 @@ void main() {
   test('a rollback says so and carries the app it replaces', () {
     final live = Directory('${home.path}/live');
     assemble();
-    put(build, {'main.dart.js': 'newer app'});
+    putFiles(build, {'main.dart.js': 'newer app'});
     final replaced = assemble(into: live);
     final rollback = prepareRollback(release: output, replaced: live);
     expect(rollback.isRollback, isTrue);
@@ -149,17 +121,19 @@ void main() {
   });
 
   test('a file among the blog pictures stops the release', () {
-    put(build, {'blog-media/cover.png': 'picture'});
+    putFiles(build, {'blog-media/cover.png': 'picture'});
     expect(assemble, stopsWith('blog-media/cover.png'));
   });
 
   test('a page that would install a service worker stops the release', () {
-    put(build, {'about.html': "navigator.serviceWorker.register('/sw.js')"});
+    putFiles(build, {
+      'about.html': "navigator.serviceWorker.register('/sw.js')",
+    });
     expect(assemble, stopsWith('about.html'));
   });
 
   test('a page that lost its app folder setting stops the release', () {
-    put(build, {'index.html': '<script>load();</script>'});
+    putFiles(build, {'index.html': '<script>load();</script>'});
     expect(assemble, stopsWith('exactly once'));
   });
 
@@ -185,7 +159,7 @@ void main() {
   });
 
   test('a broken manifest is refused', () {
-    put(output, {'deploy-manifest.json': '{"id": 1}'});
+    putFiles(output, {'deploy-manifest.json': '{"id": 1}'});
     expect(() => ReleaseManifest.readFrom(output), stopsWith('broken'));
   });
 

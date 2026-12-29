@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Uploads a release so the site works at every moment: new files first, then the
+# pages that need them, then the server rules, and old files go last.
+#
+#   tool/upload_release.sh <release folder> <remote folder>
+#
+# FTP_SERVER, FTP_USERNAME and FTP_PASSWORD say where. KEEP_UNLISTED=1 leaves
+# files the release does not have.
+set -euo pipefail
+
+release=${1:?release folder}
+remote=${2:?remote folder}
+passes=${UPLOAD_PASSES:-3}
+pause=${UPLOAD_PAUSE:-30}
+
+[ -f "$release/deploy-manifest.json" ] || {
+  echo "$release is not an assembled release." >&2
+  exit 1
+}
+
+parts=$(mktemp -d)
+trap 'rm -rf "$parts"' EXIT
+
+# Left to itself lftp waits five minutes on a dead connection and tries a
+# thousand times, which once hung a deploy for hours without a word. Hostinger
+# also turns unencrypted FTP away, so encryption is forced, not just accepted.
+on_server() {
+  lftp -c "
+    set ssl:verify-certificate no;
+    set ftp:ssl-force yes;
+    set ftp:ssl-protect-data yes;
+    set ftp:ssl-protect-list yes;
+    set ftp:list-options -a;
+    set cmd:fail-exit yes;
+    set net:timeout 60;
+    set net:max-retries 3;
+    set net:reconnect-interval-base 10;
+    set xfer:clobber on;
+    set mirror:exclude-regex '(^|/)\\.nfs';
+    open -u ${FTP_USERNAME:-},${FTP_PASSWORD:-} $FTP_SERVER;
+    $1
+  "
+}
+
+split_release() {
+  mkdir "$parts/all"
+  cp -R "$release/." "$parts/all/"
+  # lftp may skip a file of the same size that is older, as in a rollback.
+  find "$parts/all" -type f -exec touch {} +
+
+  mkdir "$parts/app" "$parts/files" "$parts/pages" "$parts/rules" "$parts/manifest"
+  cp -Rp "$parts/all/app/." "$parts/app/"
+  cp -p "$parts/all/.htaccess" "$parts/rules/"
+  cp -p "$parts/all/deploy-manifest.json" "$parts/manifest/"
+  (cd "$parts/all" && find . -type f ! -path './app/*' ! -name .htaccess ! -name deploy-manifest.json) |
+    while read -r path; do
+      case "$path" in
+        *.html | *.md | *.txt | *.xml) part=pages ;;
+        *) part=files ;;
+      esac
+      mkdir -p "$parts/$part/$(dirname "$path")"
+      cp -p "$parts/all/$path" "$parts/$part/$path"
+    done
+}
+
+# Hostinger refuses a file while the ".in." copy of a stalled upload of it lies
+# around.
+clear_partial_uploads() {
+  local partial
+  on_server "cd $remote; find" | { grep -E '(^|/)\.in\.' || true; } | { grep -v '^\./blog-media/' || true; } |
+    while read -r partial; do
+      on_server "cd $remote; rm -f \"$partial\""
+    done
+}
+
+# --overwrite keeps the live copy of a file until its replacement has arrived.
+send() {
+  on_server "lcd $parts/$1; cd $remote; mirror -R --overwrite --verbose ${3:-} ./ $2"
+}
+
+delete_unlisted() {
+  [ -z "${KEEP_UNLISTED:-}" ] || return 0
+  on_server "lcd $parts/all; cd $remote; mirror -R --delete --ignore-time --verbose --exclude ^blog-media/ ./ ./"
+}
+
+upload() {
+  clear_partial_uploads &&
+    send app app --ignore-time &&
+    send files ./ &&
+    send pages ./ &&
+    send rules ./ &&
+    send manifest ./ &&
+    delete_unlisted
+}
+
+split_release
+for pass in $(seq 1 "$passes"); do
+  echo "Upload pass $pass of $passes"
+  if upload; then
+    echo "Every file is on the server."
+    exit 0
+  fi
+  echo "This pass did not finish."
+  [ "$pass" = "$passes" ] || sleep "$pause"
+done
+
+echo "The upload is incomplete after $passes passes. The site still has the files its pages need; run the deploy again to finish." >&2
+exit 1

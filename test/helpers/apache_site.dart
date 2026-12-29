@@ -83,7 +83,7 @@ DirectoryIndex index.html
     String path, {
     Map<String, String> headers = const {},
   }) async {
-    final client = _RealHttp().createHttpClient(null);
+    final client = realHttpClient();
     try {
       final request =
           await client.openUrl('GET', Uri.parse('${address.origin}$path'))
@@ -146,7 +146,9 @@ DirectoryIndex index.html
   }
 }
 
-/// flutter_test answers every request with a 400 of its own.
+/// flutter_test answers every request with a 400 of its own; this one asks.
+HttpClient realHttpClient() => _RealHttp().createHttpClient(null);
+
 class _RealHttp extends HttpOverrides {}
 
 /// Skips a server test where Apache is missing, except in CI, where a missing
