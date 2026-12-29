@@ -12,9 +12,10 @@ import { addressOf, site } from '../../lib/site';
 export const getStaticPaths = () => caseStudies.map((study) => ({ params: { project: study.id }, props: { study } }));
 
 const { study } = Astro.props;
-const { name, title, description, lead, poster, posterAlt, role, platforms, stack, results, links, service } = study.data;
+const { name, title, description, lead, poster, posterAlt, role, platforms, stack, links, service } = study.data;
 const { Content } = await render(study);
 const route = caseStudyRoute(study.id);
+const operatingSystem = ['iOS', 'Android'].filter((system) => platforms.includes(system)).join(', ');
 const others = caseStudies.filter(({ id }) => id !== study.id);
 const data = [
   {
@@ -24,12 +25,16 @@ const data = [
     name: title,
     headline: title,
     description,
-    about: name,
+    about: {
+      '@type': 'MobileApplication',
+      name,
+      ...(operatingSystem && { operatingSystem }),
+      ...(links.length > 0 && { sameAs: links.map(({ address }) => address) }),
+    },
     keywords: stack,
     image: new URL(poster.src, site.url).href,
     inLanguage: 'en',
     author,
-    ...(links.length > 0 && { sameAs: links.map(({ address }) => address) }),
   },
   breadcrumbs({ name: 'Work', route: '/work' }, { name, route }),
 ];
@@ -58,18 +63,6 @@ const data = [
       </div>
       <Image src={poster} alt={posterAlt} widths={[360, 720, 1080]} sizes="(width >= 860px) 400px, 88vw" loading="eager" fetchpriority="high" />
     </header>
-
-    {
-      results.length > 0 && (
-        <section class="results" aria-label="Results">
-          <ul>
-            {results.map((result) => (
-              <li>{result}</li>
-            ))}
-          </ul>
-        </section>
-      )
-    }
 
     <div class="words"><Content /></div>
 
@@ -122,30 +115,6 @@ const data = [
   .next a {
     color: var(--home-link-active);
     font-weight: 700;
-  }
-
-  .results {
-    margin-top: 72px;
-    padding: 8px 32px;
-    border-radius: 32px;
-    background: linear-gradient(120deg, var(--home-stage-glow-1), var(--home-stage-glow-2));
-  }
-
-  .results ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .results li {
-    padding: 20px 0;
-    font-size: clamp(20px, 3vw, 26px);
-    font-weight: 700;
-    line-height: 1.3;
-  }
-
-  .results li + li {
-    border-top: 1px solid var(--home-glass-border);
   }
 
   .next {

@@ -103,6 +103,15 @@ test('a service recommends the posts it names, and leaves out one that is not pu
   }
 });
 
+test('a case study is about an app, and the app is what the stores list', () => {
+  for (const { route, html } of pages.filter(({ route }) => route.startsWith('/work/'))) {
+    const study = dataOf(html).find((thing) => thing['@type'] === 'CreativeWork');
+    assert.equal(study.sameAs, undefined, route);
+    assert.equal(study.about['@type'], 'MobileApplication');
+    for (const address of study.about.sameAs ?? []) assert.ok(html.includes(` href="${address}"`), address);
+  }
+});
+
 test('no two pages share a title or a description, posts aside', () => {
   for (const pattern of [/<title>(.*?)<\/title>/g, /<meta name="description" content="(.*?)"/g]) {
     const all = pages.filter(({ route }) => !isPost(route)).map(({ html }) => one(html, pattern));

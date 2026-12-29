@@ -17,7 +17,6 @@ const work = defineCollection({
       role: z.string(),
       platforms: z.string(),
       stack: z.array(z.string()),
-      results: z.array(z.string()).default([]),
       links: z.array(z.object({ label: z.string(), address: z.url() })).default([]),
       service: z.object({ label: z.string(), route: z.string() }),
       order: z.number(),
