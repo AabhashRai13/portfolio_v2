@@ -69,6 +69,7 @@ flutter build web --release
 flutter build web --release -t lib/main_phone.dart -o build/phone
 (cd site && npm run build)
 dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)"
+(cd site && npm run test:phone)    # uses it in Chrome
 ```
 
 The game's sounds are CC0 recordings, credited in

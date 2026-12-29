@@ -52,7 +52,21 @@ async function startFlutter(folder: string): Promise<FlutterApp> {
             .then(resolve, reject),
       })
       .catch(reject);
-    setTimeout(() => reject(new Error('The phone took too long')), patience);
+  });
+}
+
+/** Leaves a press on the phone to Flutter, whatever the browser would make of it. */
+function handPressesOver(box: Element): void {
+  // Out of its outline too, where the page takes the pointer.
+  box.addEventListener('pointerdown', (event) => {
+    const { target, pointerId } = event as PointerEvent;
+    (target as Element).setPointerCapture(pointerId);
+  });
+  // The tiles are links, and the browser would drag the link instead.
+  box.addEventListener('dragstart', (event) => event.preventDefault());
+  // Flutter gives the first tile any focus that comes without a target.
+  box.addEventListener('mousedown', (event) => {
+    if (!(event.target as Element).closest('input, textarea')) event.preventDefault();
   });
 }
 
@@ -133,6 +147,7 @@ export function offerPhone(hero: HTMLElement): void {
     isInView = isIntersecting;
     update();
   }).observe(hero);
+  handPressesOver(box);
   hasRoom.addEventListener('change', makeRoom);
   void makeRoom();
 }

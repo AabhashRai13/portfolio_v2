@@ -26,6 +26,14 @@ class LandingWidgetGrid extends StatefulWidget {
 
 /// Owns the view model's lifetime and keeps it in step with the widget.
 class _LandingWidgetGridState extends State<LandingWidgetGrid> {
+  static const double _gap = 8;
+
+  /// As on any link of a page. Flutter would open the tile.
+  static const _spaceScrollsThePage = {
+    SingleActivator(LogicalKeyboardKey.space):
+        DoNothingAndStopPropagationIntent(),
+  };
+
   late final _viewModel = LandingGridViewModel(
     onOpen: (_) => widget.onOpenContact(),
   );
@@ -44,12 +52,15 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
 
   Widget _tileFor(SiteSection section) => section == SiteSection.contact
       ? _tile(section, onTap: () => _viewModel.activate(section))
-      : Link(
-          uri: Uri.base.resolve(section.route),
-          builder: (context, followLink) => _tile(
-            section,
-            isLink: true,
-            onTap: () => _follow(section, followLink),
+      : Shortcuts(
+          shortcuts: _spaceScrollsThePage,
+          child: Link(
+            uri: Uri.base.resolve(section.route),
+            builder: (context, followLink) => _tile(
+              section,
+              isLink: true,
+              onTap: () => _follow(section, followLink),
+            ),
           ),
         );
 
@@ -79,65 +90,63 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _pressable(SiteSection section) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 8.0;
-        final tileWidth = (constraints.maxWidth - gap) / 2;
-        final tileHeight = (constraints.maxHeight - gap) / 2;
-
-        return GridView.builder(
-          padding: EdgeInsets.zero,
-          clipBehavior: Clip.none,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: gap,
-            mainAxisSpacing: gap,
-            childAspectRatio: tileWidth / tileHeight,
+    return ListenableBuilder(
+      listenable: _viewModel,
+      builder: (context, _) {
+        final pressed = _viewModel.isPressed(section);
+        return AnimatedScale(
+          scale: _viewModel.hoverScaleFor(section),
+          duration: reduceMotion
+              ? Duration.zero
+              : const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          // Sinks fast on press; springs back with a little overshoot on
+          // release.
+          child: AnimatedScale(
+            scale: _viewModel.pressScaleFor(section),
+            duration: reduceMotion
+                ? Duration.zero
+                : Duration(milliseconds: pressed ? 90 : 320),
+            curve: pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+            child: Listener(
+              onPointerDown: (event) => _viewModel.pointerDown(
+                section,
+                position: event.position,
+                buttons: event.buttons,
+              ),
+              onPointerMove: (event) =>
+                  _viewModel.pointerMove(section, event.position),
+              onPointerUp: (_) => _viewModel.pointerUp(section),
+              onPointerCancel: (_) => _viewModel.pointerCancel(section),
+              child: _tileFor(section),
+            ),
           ),
-          itemCount: SiteSection.values.length,
-          itemBuilder: (context, index) {
-            final section = SiteSection.values[index];
-            return ListenableBuilder(
-              listenable: _viewModel,
-              builder: (context, _) {
-                final pressed = _viewModel.isPressed(section);
-                return AnimatedScale(
-                  scale: _viewModel.hoverScaleFor(section),
-                  duration: reduceMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  // Sinks fast on press; springs back with a little
-                  // overshoot on release.
-                  child: AnimatedScale(
-                    scale: _viewModel.pressScaleFor(section),
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : Duration(milliseconds: pressed ? 90 : 320),
-                    curve: pressed ? Curves.easeOutCubic : Curves.easeOutBack,
-                    child: Listener(
-                      onPointerDown: (event) => _viewModel.pointerDown(
-                        section,
-                        position: event.position,
-                        buttons: event.buttons,
-                      ),
-                      onPointerMove: (event) =>
-                          _viewModel.pointerMove(section, event.position),
-                      onPointerUp: (_) => _viewModel.pointerUp(section),
-                      onPointerCancel: (_) => _viewModel.pointerCancel(section),
-                      child: _tileFor(section),
-                    ),
-                  ),
-                );
-              },
-            );
-          },
         );
       },
     );
   }
+
+  Widget _row(SiteSection left, SiteSection right) => Expanded(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: _gap,
+      children: [
+        Expanded(child: _pressable(left)),
+        Expanded(child: _pressable(right)),
+      ],
+    ),
+  );
+
+  // Not a GridView: a scrollable would keep Page Down and the arrow keys,
+  // which belong to the page around the phone.
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: _gap,
+    children: [
+      _row(SiteSection.work, SiteSection.about),
+      _row(SiteSection.writing, SiteSection.contact),
+    ],
+  );
 }

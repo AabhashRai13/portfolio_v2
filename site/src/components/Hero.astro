@@ -233,6 +233,9 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
     .phone {
       --rim-dark: color-mix(in srgb, var(--home-primary-accent) 40%, var(--home-shadow-color));
+      /* It covers the first screen so that nothing cuts off a flung phone. Only
+         the phone in it takes pointers; see landing_phone.dart. */
+      pointer-events: none;
       --rim-middle: color-mix(in srgb, var(--home-primary-accent) 58%, var(--home-shadow-color));
       --rim-light: color-mix(in srgb, var(--home-media-foreground) 16%, var(--home-primary-accent));
 

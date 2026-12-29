@@ -30,6 +30,8 @@ class LandingTile extends StatelessWidget {
 
     return RepaintBoundary(
       child: Semantics(
+        // Or it would become one with the phone around it.
+        container: true,
         button: !isLink,
         label: 'Open ${section.label}',
         child: AnimatedContainer(

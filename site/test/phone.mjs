@@ -1,0 +1,176 @@
+// Uses the home page of an assembled release in Chrome, with the real Flutter
+// phone in it. The stand-in of test/browser.mjs takes no pointer and no key:
+//
+//   npm run test:phone
+//
+// Nothing can leave this computer, so CanvasKit comes from the phone's build.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, test } from 'node:test';
+
+import { openChrome } from './chrome.mjs';
+import { handsOn } from './hands.mjs';
+
+const folder = (name) => new URL(`../../build/${name}/`, import.meta.url).pathname;
+const release = process.env.RELEASE ?? folder('release');
+const canvasKit = path.join(folder('phone'), 'canvaskit');
+const live = 'https://aabhashrai.com';
+const types = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.wasm': 'application/wasm',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+};
+
+function answer({ url }) {
+  const { host, pathname } = new URL(url);
+  if (host === 'www.gstatic.com') return fileAt(path.join(canvasKit, pathname.replace(/^\/flutter-canvaskit\/\w+/, '')));
+  if (host !== 'aabhashrai.com') return undefined;
+  if (pathname === '/') return fileAt(path.join(release, 'index.html'));
+  return fileAt(path.join(release, path.extname(pathname) ? pathname : `pages${pathname}.html`));
+}
+
+function fileAt(file) {
+  if (!fs.existsSync(file)) return { status: 404, type: 'text/plain', body: '' };
+  return { type: types[path.extname(file)] ?? 'application/octet-stream', body: fs.readFileSync(file) };
+}
+
+let chrome;
+beforeEach(async () => {
+  chrome = await openChrome(answer);
+});
+afterEach(() => chrome.close());
+
+/** The home page once the real phone stands in it, with what a visitor can do there. */
+async function openHome({ width = 1440, height = 900, touch = false } = {}) {
+  const page = await chrome.openPage({ width, height });
+  if (touch) await page.command('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await page.open(`${live}/`);
+  await page.until(`!document.querySelector('.phone').checkVisibility({ visibilityProperty: true })`);
+  await page.until(`document.querySelector('${tile('/work')}')`);
+  const hands = handsOn(page);
+  const scrolled = () => page.run('Math.round(scrollY)');
+  return {
+    ...page,
+    ...hands,
+    scrolled,
+    toTop: () => page.run(`scrollTo({ top: 0, behavior: 'instant' })`),
+    hasScrolled: () => page.until('scrollY > 20'),
+    /** Lets a wrong move show itself. */
+    settle: () => new Promise((resume) => setTimeout(resume, 700)),
+  };
+}
+const tile = (route) => `.box [flt-tappable][href$="${route}"]`;
+const phone = '.box flt-semantics[style*="pointer-events: all"]';
+const beside = { x: 150, y: 600 };
+
+for (const [device, width, height] of [
+  ['an iPad Air on its side', 1180, 820],
+  ['a large iPad Pro upright', 1024, 1366],
+]) {
+  test(`a finger scrolls the page beside the phone on ${device}`, async () => {
+    const page = await openHome({ width, height, touch: true });
+    for (const start of [beside, { x: width - 60, y: 500 }, await page.centreOf('h1')]) {
+      await page.swipe(start, 0, -400);
+      await page.hasScrolled();
+      await page.toTop();
+    }
+  });
+}
+
+test('a click beside the phone leaves the keys to the page', async () => {
+  const page = await openHome();
+  for (const spot of [beside, await page.centreOf('h1')]) {
+    for (const key of ['PageDown', 'ArrowDown', ' ']) {
+      await page.click(spot);
+      assert.equal(await page.run('document.activeElement === document.body'), true);
+      await page.press(key);
+      await page.hasScrolled();
+      await page.toTop();
+    }
+  }
+  assert.equal(await page.run('location.pathname'), '/');
+});
+
+test('the words behind the phone can be selected', async () => {
+  const page = await openHome();
+  const { x, y, width } = await page.run(`document.querySelector('.tagline').getBoundingClientRect().toJSON()`);
+  await page.drag({ x: x + 5, y: y + 10 }, width - 10);
+  assert.match(await page.until('getSelection().toString()'), /FOUNDERS/i);
+});
+
+test('the keys scroll the page from a tile too, and Enter opens it', async () => {
+  const page = await openHome();
+  await page.run(`document.querySelector('${tile('/work')}').focus()`);
+  for (const key of ['PageDown', 'ArrowDown', ' ']) {
+    await page.press(key);
+    await page.hasScrolled();
+    await page.toTop();
+  }
+  await page.settle();
+  assert.equal(await page.run('location.pathname'), '/');
+  await page.press('Enter');
+  await page.until(`location.pathname === '/work'`);
+});
+
+test('a phone held by a tile follows the pointer out of its outline, and springs back', async () => {
+  const page = await openHome();
+  const start = await page.centreOf(phone);
+  const hand = await page.centreOf(tile('/blog'));
+  await page.pull(hand, -420, 60);
+  await page.settle();
+  const pulled = await page.centreOf(phone);
+  assert.ok(Math.abs(pulled.x - start.x + 420) < 40, `it moved ${pulled.x - start.x} px`);
+  await page.letGo({ x: hand.x - 420, y: hand.y + 60 });
+  await page.settle();
+  await page.settle();
+  const home = await page.centreOf(phone);
+  assert.ok(Math.abs(home.x - start.x) < 10, `it stopped ${home.x - start.x} px from its place`);
+  await page.press(' ');
+  await page.hasScrolled();
+  assert.equal(await page.run('location.pathname'), '/');
+});
+
+test('a press on the edge of the phone gives no tile the focus', async () => {
+  const page = await openHome();
+  const { x, y } = await page.centreOf(phone);
+  await page.click({ x, y: y - 250 });
+  await page.settle();
+  assert.equal(await page.run('document.activeElement === document.body'), true);
+});
+
+test('a click on a tile opens it, and one on Contact the form, which Escape closes', async () => {
+  const page = await openHome();
+  const contact = await page.centreOf('.box [flt-tappable][role=button]');
+  const writing = await page.centreOf(tile('/blog'));
+  assert.ok(contact.x > writing.x + 80 && Math.abs(contact.y - writing.y) < 40, 'Contact is not beside Writing');
+  await page.click(contact);
+  await page.until(`document.querySelector('.box textarea')`);
+  await page.settle();
+  await page.click(await page.centreOf('.box textarea'));
+  await page.command('Input.insertText', { text: 'An app' });
+  await page.until(`document.querySelector('.box textarea').value === 'An app'`);
+  await page.press('Escape');
+  await page.until(`document.querySelector('${tile('/work')}')`);
+  await page.settle();
+  await page.click(await page.centreOf(tile('/work')));
+  await page.until(`location.pathname === '/work'`);
+});
+
+test('the phone comes forward under the mouse and goes back when it leaves', async () => {
+  const page = await openHome();
+  await page.point(await page.centreOf(tile('/work')));
+  await page.until(`document.querySelector('.hero.forward')`);
+  await page.point(beside);
+  await page.until(`!document.querySelector('.hero.forward')`);
+});
+
+test('the wheel scrolls the page over the phone', async () => {
+  const page = await openHome();
+  await page.scroll(await page.centreOf(tile('/blog')), 0, 300);
+  await page.hasScrolled();
+});
