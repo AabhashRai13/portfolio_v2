@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/hunter_profile.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/rice_remarks.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/controllers/hud_state.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
@@ -32,6 +33,7 @@ HudState _hudWith({
   Forecast? aim,
   Triumph? triumph,
   Interaction? interaction,
+  Lesson? lesson,
   String objective = 'Get your phone',
 }) => HudState(
   objective: objective,
@@ -42,6 +44,7 @@ HudState _hudWith({
   isHiding: false,
   balls: 1,
   interaction: interaction,
+  lesson: lesson,
   aim: aim,
   triumph: triumph,
   distraction: (of: HunterProfile.stroud, opening: Opening.inTheWay),
@@ -91,6 +94,8 @@ void main() {
       ('a warning', _hudWith(aim: _bad)),
       ('a promise', _hudWith(aim: _good)),
       ('a triumph', _hudWith(triumph: _triumph)),
+      if (size != _smallestSideways)
+        ('a lesson', _hudWith(lesson: Lesson.throwBall)),
       if (size != _smallestSideways)
         ('a door', _hudWith(aim: _bad, interaction: Interaction.openDoor)),
       (

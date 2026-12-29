@@ -12,7 +12,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/above_the_crosshair.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/hud_layout.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/pixel_icon.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
@@ -46,19 +46,14 @@ class GameHud extends StatelessWidget {
         builder: (context, isTouched, _) => LayoutBuilder(
           builder: (context, area) => Stack(
             children: [
-              if (isTouched)
-                ..._besideTouchControls(area.biggest)
-              else
-                ..._inCorners(area.biggest),
               Positioned.fromRect(
                 rect: MinimapRenderer.frameOn(area.biggest),
                 child: const HudArea(child: SizedBox.expand()),
               ),
-              if (!MinimapRenderer.isNarrow(area.biggest))
-                _underMap(area.biggest),
-              Positioned.fill(
-                child: _aboveTheCrosshair(area.biggest, isTouched: isTouched),
-              ),
+              if (MinimapRenderer.isNarrow(area.biggest))
+                ..._onANarrowScreen(area.biggest, isTouched: isTouched)
+              else
+                ..._onAWideScreen(area.biggest, isTouched: isTouched),
             ],
           ),
         ),
@@ -66,163 +61,120 @@ class GameHud extends StatelessWidget {
     ),
   );
 
-  /// Beside Rice's message, which is only over the middle on a narrow screen.
-  Widget _aboveTheCrosshair(Size size, {required bool isTouched}) {
-    final isNarrow = MinimapRenderer.isNarrow(size);
-    final leftOfRadio = isTouched ? _rightOfPause : _margin;
-    return AboveTheCrosshair(
-      margin: _margin,
-      reservedLeft: isNarrow
-          ? _margin
-          : leftOfRadio + _widthOfRadio(size, left: leftOfRadio) + _gap,
-      reservedRight: isNarrow
-          ? _margin
-          : _spaceRightOf(MinimapRenderer.frameOn(size).left, size),
-      prompt: _Prompt(hud: hud, isTouched: isTouched),
-      plate: _News(hud: hud, isTouched: isTouched),
-    );
-  }
-
-  List<Widget> _inCorners(Size size) {
-    final isNarrow = MinimapRenderer.isNarrow(size);
+  /// The thumbs own the lower corners of a touch screen, so everything is at
+  /// the top there.
+  List<Widget> _onAWideScreen(Size size, {required bool isTouched}) {
+    final status = _Status(hud: hud);
+    final left = isTouched ? _rightOfPause : _margin;
     return [
-      if (isNarrow)
-        _objectiveOverDetection(size, left: _margin, top: _margin)
-      else
-        Positioned(
-          left: _margin,
-          top: _margin,
-          right: _spaceRightOf(MinimapRenderer.frameOn(size).left, size),
-          child: _objectiveAndRadio(size, left: _margin),
+      Positioned.fill(
+        child: _layout(
+          size,
+          left: left,
+          top: isTouched ? TouchControls.margin : _margin,
+          isTouched: isTouched,
+          objective: isTouched
+              ? _objectiveBeside(status, size, left: left)
+              : _Objective(hud: hud),
+          message: _Radio(hud: hud),
         ),
-      Positioned(
-        left: _margin,
-        right: _margin,
-        bottom: _margin,
-        child: _Status(hud: hud),
       ),
-      if (isNarrow)
+      if (!isTouched)
         Positioned(
           left: _margin,
           right: _margin,
-          bottom: _margin + _Status.height + _gap,
-          child: _Radio(hud: hud),
+          bottom: _margin,
+          child: status,
         ),
     ];
   }
 
-  /// The thumbs own the lower corners, so everything moves to the top.
-  List<Widget> _besideTouchControls(Size size) {
-    final leftOfMap = _spaceRightOf(MinimapRenderer.frameOn(size).left, size);
+  /// The message has no room beside the way ahead, and goes below it.
+  List<Widget> _onANarrowScreen(Size size, {required bool isTouched}) {
     const belowPause = TouchControls.margin + TouchControls.buttonSize + _gap;
-    final status = _Status(hud: hud);
-    if (MinimapRenderer.isNarrow(size)) {
-      return [
+    return [
+      Positioned.fill(
+        child: _layout(
+          size,
+          left: isTouched ? TouchControls.margin : _margin,
+          top: isTouched ? belowPause : _margin,
+          isTouched: isTouched,
+          objective: _Objective(hud: hud),
+        ),
+      ),
+      if (isTouched)
         Positioned(
           left: _rightOfPause,
           top:
               TouchControls.margin +
               (TouchControls.buttonSize - _Status.height) / 2,
-          right: leftOfMap,
-          child: status,
-        ),
-        _objectiveOverDetection(
-          size,
-          left: TouchControls.margin,
-          top: belowPause,
-        ),
+          right: size.width - MinimapRenderer.frameOn(size).left + _gap,
+          child: _Status(hud: hud),
+        )
+      else
         Positioned(
           left: _margin,
           right: _margin,
-          top: size.height / 2 + _radioClearance,
-          child: _Radio(hud: hud),
+          bottom: _margin,
+          child: _Status(hud: hud),
         ),
-      ];
-    }
-    return [
       Positioned(
-        left: _rightOfPause,
-        top: TouchControls.margin,
-        right: leftOfMap,
-        child: _objectiveAndRadio(size, left: _rightOfPause, status: status),
+        left: _margin,
+        right: _margin,
+        top: isTouched ? size.height / 2 + _radioClearance : null,
+        bottom: isTouched ? null : _margin + _Status.height + _gap,
+        child: _Radio(hud: hud),
       ),
     ];
   }
 
-  /// On a narrow screen the objective reaches in under the map, so what else
-  /// belongs there starts below both.
-  Widget _objectiveOverDetection(
+  Widget _layout(
     Size size, {
     required double left,
     required double top,
-  }) {
-    final map = MinimapRenderer.frameOn(size);
-    return Positioned(
-      left: left,
-      right: _margin,
-      top: top,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: _gap,
-        children: [
-          Container(
-            constraints: BoxConstraints(minHeight: map.bottom - top),
-            padding: EdgeInsets.only(right: size.width - map.left),
-            alignment: Alignment.topLeft,
-            child: _Objective(hud: hud),
-          ),
-          _Detection(hud: hud),
-        ],
-      ),
-    );
-  }
-
-  Widget _underMap(Size size) => Positioned(
-    right: _margin,
-    top: MinimapRenderer.frameOn(size).bottom + _gap,
-    child: _Detection(hud: hud),
+    required bool isTouched,
+    required Widget objective,
+    Widget message = const SizedBox.shrink(),
+  }) => HudLayout(
+    map: MinimapRenderer.frameOn(size),
+    left: left,
+    top: top,
+    margin: _margin,
+    widestMessage: _widthOfRadio(size, left: left),
+    objective: objective,
+    message: message,
+    detection: _Detection(hud: hud),
+    prompt: _Prompt(hud: hud, isTouched: isTouched),
+    news: _News(hud: hud, isTouched: isTouched),
   );
 
   /// The [status] goes beside the objective, where a message that opens does
   /// not push it down over Rice.
-  Widget _objectiveAndRadio(
+  Widget _objectiveBeside(
+    _Status status,
     Size size, {
     required double left,
-    _Status? status,
-  }) => Column(
+  }) => Row(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: _gap,
     children: [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: _gap,
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth:
-                  MinimapRenderer.frameOn(size).left -
-                  left -
-                  _gap -
-                  (status == null ? 0 : _Status.leastWidth + _gap),
-            ),
-            child: _Objective(hud: hud),
-          ),
-          if (status != null) Flexible(child: status),
-        ],
-      ),
       ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: _widthOfRadio(size, left: left),
+          maxWidth:
+              MinimapRenderer.frameOn(size).left -
+              left -
+              _gap * 2 -
+              _Status.leastWidth,
         ),
-        child: _Radio(hud: hud),
+        child: _Objective(hud: hud),
       ),
+      Flexible(child: status),
     ],
   );
 
   static double _widthOfRadio(Size size, {required double left}) =>
       math.min(_widestRadio, size.width / 2 - _radioClearance - left);
-
-  static double _spaceRightOf(double x, Size size) => size.width - x + _gap;
 }
 
 /// Rebuilds only when the value that it shows has changed.
@@ -995,8 +947,12 @@ class _Prompt extends StatelessWidget {
     ),
   );
 
-  static Widget _words(String words) =>
-      Text(words, style: GameText.pixel(GamePalette.chalk, shadow: true));
+  static Widget _words(String words) => Flexible(
+    child: Text(
+      words,
+      style: GameText.pixel(GamePalette.chalk, shadow: true),
+    ),
+  );
 
   Widget _capFor(Lesson lesson) => switch (lesson) {
     Lesson.keepLow =>
