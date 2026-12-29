@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 
+import { readPictures } from './pictures.mjs';
 import { publicationHash, PublishingError, readPublishedPosts, reconcile } from './posts.mjs';
 
 const { values: options } = parseArgs({
@@ -45,7 +46,9 @@ function livePosts() {
 try {
   const removed = options.removed.split(',').map((slug) => slug.trim()).filter(Boolean);
   const { posts, redirects } = reconcile(await readPublishedPosts(askFirestore), livePosts(), removed);
-  const snapshot = { hash: publicationHash(posts), posts, redirects };
+  const { pictures, warnings } = await readPictures(posts);
+  for (const warning of warnings) console.warn(`::warning::${warning}`);
+  const snapshot = { hash: publicationHash(posts, pictures), posts, redirects, pictures };
   fs.writeFileSync(options.output, `${JSON.stringify(snapshot, null, 2)}\n`);
   console.log(`${posts.length} posts, ${redirects.length} redirects.`);
 } catch (error) {

@@ -1,7 +1,6 @@
 ---
-import { Image } from 'astro:assets';
-
 import type { Post } from '../lib/posts';
+import CoverPicture from './CoverPicture.astro';
 
 interface Props {
   post: Post;
@@ -15,10 +14,9 @@ const label = post.tags[0] ?? 'Essay';
 <div class:list={['cover', `tone-${post.slug.length % 3}`]}>
   {
     post.cover ? (
-      <Image
-        src={post.cover}
+      <CoverPicture
+        cover={post.cover}
         alt=""
-        inferSize
         widths={[400, 800, 1200]}
         sizes="(width >= 1180px) 540px, (width >= 880px) 45vw, 90vw"
         loading={eager ? 'eager' : 'lazy'}

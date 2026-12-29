@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 
+import site from '../../shared/site.json' with { type: 'json' };
+
 /** Stops a publication, with the reason in words. */
 export class PublishingError extends Error {}
 
@@ -49,6 +51,7 @@ function toPost({ name, updateTime, fields = {} }) {
     if (!text) problems.push(`${field} is missing`);
     return text;
   };
+  const oneLine = (field) => required(field)?.replace(/\s+/g, ' ');
 
   const slug = required('slug');
   if (slug && !slugPattern.test(slug)) {
@@ -58,16 +61,17 @@ function toPost({ name, updateTime, fields = {} }) {
   if (Number.isNaN(publishedAt.valueOf())) problems.push('publishedAt is not a date');
   const tags = (fields.tags?.arrayValue?.values ?? []).map((tag) => tag.stringValue?.trim());
   if (tags.some((tag) => !tag)) problems.push('tags must all be text');
-  const cover = fields.coverImageUrl?.stringValue?.trim() || null;
-  if (cover && !cover.startsWith('https://')) problems.push('coverImageUrl must start with https://');
+  const coverAddress = fields.coverImageUrl?.stringValue?.trim();
+  const cover = coverAddress ? URL.parse(coverAddress, site.url) : null;
+  if (coverAddress && cover?.protocol !== 'https:') problems.push('coverImageUrl must start with https://');
 
   const post = {
     id,
     slug,
-    title: required('title'),
-    summary: required('summary'),
+    title: oneLine('title'),
+    summary: oneLine('summary'),
     markdown: required('contentMarkdown'),
-    cover,
+    cover: cover?.href ?? null,
     tags,
   };
   if (problems.length) throw new PublishingError(`The post "${id}" cannot be published: ${problems.join('; ')}.`);
@@ -110,10 +114,11 @@ export function reconcile(posts, livePosts, removed = []) {
   return { posts: withHistory, redirects };
 }
 
-/** Changes only when a reader would see a difference. */
-export function publicationHash(posts) {
+/** Changes only when a reader would see a difference, in the words or in our own pictures. */
+export function publicationHash(posts, pictures = {}) {
   const visible = posts.map(({ slug, title, summary, markdown, cover, tags, publishedAt }) => [
     slug, title, summary, markdown, cover, tags, publishedAt,
   ]);
-  return createHash('sha256').update(JSON.stringify(visible)).digest('hex');
+  const shown = Object.values(pictures).map(({ src }) => src);
+  return createHash('sha256').update(JSON.stringify([visible, shown])).digest('hex');
 }

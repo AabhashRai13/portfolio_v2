@@ -54,6 +54,15 @@ them with what is live. A post that is gone stops the deploy until it is named i
 `removed_posts`, because the deploy would delete its page. A renamed post redirects from
 its old address. A daily check deploys when the posts have changed.
 
+Only a post that is missing or malformed may stop a deploy. How one is written may not, so
+the page checks are strict about what the code makes and only note what a writer should
+look at, such as a dead link. `npm run test:odd-posts` keeps it that way.
+
+The snapshot also looks at every picture. Ours are made smaller by the build, and their
+address holds a hash of their contents, so one replaced under the same name reaches readers
+who have the old one. Another site's picture stays where it is. One that cannot be read is
+shown without a size, with a warning in the run.
+
 What the app and the HTML pages share, such as colours and contact details, is in
 `shared/`. A test fails when the app differs from it.
 
