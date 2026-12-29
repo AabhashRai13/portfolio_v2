@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'package:my_portfolio/constants/colors.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
+import 'package:my_portfolio/core/resources/styles/site_text.dart';
 
-final TextTheme _baseTextTheme = GoogleFonts.poppinsTextTheme();
+final TextTheme _baseTextTheme = ThemeData.light().textTheme.apply(
+  fontFamily: SiteText.bodyFamily,
+);
 
 ThemeData get kLightTheme => ThemeData.light().copyWith(
   scaffoldBackgroundColor: CustomColor.scaffoldBg,
@@ -70,7 +72,8 @@ ThemeData get kLightTheme => ThemeData.light().copyWith(
         horizontal: 24,
         vertical: 16,
       ),
-      textStyle: GoogleFonts.poppins(
+      textStyle: const TextStyle(
+        fontFamily: SiteText.bodyFamily,
         fontWeight: FontWeight.w500,
         fontSize: 16,
         letterSpacing: 0.5,

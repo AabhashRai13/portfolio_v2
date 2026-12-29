@@ -104,9 +104,6 @@ jobs:
         if: env.ROLLBACK_TO == ''
         run: |
           cat > lib/keys.dart <<EOF
-          const String emailJsServiceId = '${{ secrets.EMAILJS_SERVICE_ID }}';
-          const String emailJsTemplateId = '${{ secrets.EMAILJS_TEMPLATE_ID }}';
-          const String emailJsPublicKey = '${{ secrets.EMAILJS_PUBLIC_KEY }}';
           const String firebaseAppCheckWebSiteKey = '${{ secrets.FIREBASE_APP_CHECK_WEB_SITE_KEY }}';
           EOF
 
@@ -141,9 +138,10 @@ jobs:
         if: env.ROLLBACK_TO == ''
         run: |
           flutter build web --release
+          flutter build web --release -t lib/main_phone.dart -o build/phone
           previous=()
           [ ! -d build/live ] || previous=(--previous build/live)
-          dart run tool/assemble_site.dart --build build/web --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
+          dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
 
       # Before the upload, because a release that then goes wrong is live and
       # the next deploy still needs it.

@@ -6,8 +6,7 @@ import 'package:my_portfolio/core/services/smooth_wheel_scroll_controller.dart';
 class PortfolioApp extends StatelessWidget {
   const PortfolioApp({super.key});
 
-  static const String title =
-      'Aabhash Rai | Senior Mobile Engineer, Flutter & Android';
+  static const String title = 'Games | Aabhash Rai';
 
   @override
   Widget build(BuildContext context) {

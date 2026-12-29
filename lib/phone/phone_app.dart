@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:my_portfolio/core/resources/styles/dark_theme.dart';
+import 'package:my_portfolio/core/resources/styles/theme.dart';
+import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
+import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone_stage.dart';
+import 'package:my_portfolio/phone/page_services.dart';
+import 'package:my_portfolio/phone/phone_host.dart';
+
+/// The phone alone, on a see-through box over the page that holds it.
+class PhoneApp extends StatefulWidget {
+  const PhoneApp({required this.host, super.key});
+
+  final PhoneHost host;
+
+  @override
+  State<PhoneApp> createState() => _PhoneAppState();
+}
+
+class _PhoneAppState extends State<PhoneApp> with TickerProviderStateMixin {
+  late final LandingPhoneMotionController _motion =
+      LandingPhoneMotionController(vsync: this);
+  bool _isForward = false;
+
+  PhoneHost get _host => widget.host;
+
+  @override
+  void initState() {
+    super.initState();
+    _motion.addListener(_reportPose);
+    _host.setting.addListener(_syncMotion);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _host.showDrawn());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  @override
+  void dispose() {
+    _host.setting.removeListener(_syncMotion);
+    _motion.dispose();
+    super.dispose();
+  }
+
+  void _syncMotion() => _motion.sync(
+    isInView: _host.setting.value.isInView,
+    reduceMotion: MediaQuery.disableAnimationsOf(context),
+  );
+
+  void _reportPose() {
+    final isForward = _motion.isForward;
+    if (isForward == _isForward) return;
+    _isForward = isForward;
+    _host.showForward(isForward: isForward);
+  }
+
+  ContactController _newContact() => ContactController(
+    contactRepository: PageContactRepository(_host),
+    launchService: PageLaunchService(_host),
+  );
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _host.setting,
+    child: LandingPhoneStage(
+      motion: _motion,
+      newContact: _newContact,
+      onFollowByKey: _host.open,
+    ),
+    builder: (context, setting, phone) => MaterialApp(
+      debugShowCheckedModeBanner: false,
+      // The default empty title would replace the page's own.
+      title: null,
+      theme: setting.isDark ? kDarkTheme : kLightTheme,
+      themeAnimationDuration: Duration.zero,
+      home: TickerMode(
+        enabled: setting.isInView,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fromRect(
+                rect: setting.corner & (LandingPhone.size * setting.scale),
+                child: FittedBox(child: phone),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}

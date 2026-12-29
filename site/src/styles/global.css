@@ -122,7 +122,7 @@ svg {
 }
 
 .top-bar summary,
-.top-bar .theme {
+.theme {
   display: grid;
   place-items: center;
   width: 48px;

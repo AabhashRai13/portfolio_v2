@@ -4,12 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/apache_site.dart';
 
-const _app = 'the app';
+const _home = 'the home page';
+const _games = 'the games';
 const _missing = 'page not found';
 
 /// An address, then the status and either where it leads or what it shows.
 const _answers = <String, (int, String)>{
-  '/': (200, _app),
+  '/': (200, _home),
   '/index.html': (301, '/'),
   '/index': (404, _missing),
   '/work': (200, 'an HTML page'),
@@ -35,16 +36,16 @@ const _answers = <String, (int, String)>{
   '/blog/a-post/?utm=x&b=1': (301, '/blog/a-post?utm=x&b=1'),
   '/blog/a-post.html': (301, '/blog/a-post'),
   '/blog/a/b': (404, _missing),
-  '/game': (200, _app),
-  '/game/bunk': (200, _app),
+  '/game': (200, _games),
+  '/game/bunk': (200, _games),
   '/game/nope': (404, _missing),
   '/content': (301, '/'),
   '/404': (404, _missing),
   '/nope': (404, _missing),
   '/robots.txt': (200, 'User-agent'),
   '/blog-media/cover.png': (200, 'picture'),
-  '/app/0123456789ab/assets/player.html': (200, 'video player'),
-  '/app/0123456789ab/nope.js': (404, _missing),
+  '/game-app/0123456789ab/assets/player.html': (200, 'video player'),
+  '/phone-app/0123456789ab/nope.js': (404, _missing),
 };
 
 void main() {
@@ -58,7 +59,8 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsStringSync(contents);
       write('.htaccess', File('web/.htaccess').readAsStringSync());
-      write('index.html', _app);
+      write('index.html', _home);
+      write('pages/game.html', _games);
       write('404.html', _missing);
       write('index.md', 'the profile');
       write('robots.txt', 'User-agent: *');
@@ -79,7 +81,7 @@ void main() {
       write('pages/services/flutter-development.html', 'a service');
       write('pages/work/sadaqa.html', 'a case study');
       write('pages/blog/a-post.html', 'the post');
-      write('app/0123456789ab/assets/player.html', 'video player');
+      write('game-app/0123456789ab/assets/player.html', 'video player');
       site = await ApacheSite.serve(root);
     });
 

@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
 
 void main() {
@@ -135,6 +135,17 @@ void main() {
         ..reduceMotion = true
         ..activate(SiteSection.work);
       expect(opened, [SiteSection.work]);
+    });
+
+    testWidgets('following a link plays its note and opens nothing', (
+      tester,
+    ) async {
+      final viewModel = create();
+      press(viewModel, SiteSection.work);
+      expect(viewModel.follow(SiteSection.work), isTrue);
+      expect(viewModel.follow(SiteSection.work), isFalse, reason: 'a key');
+      await tester.pump(LandingGridViewModel.openDelay);
+      expect(opened, isEmpty);
     });
 
     testWidgets('disposing during the beat cancels the open', (tester) async {

@@ -23,7 +23,7 @@ class ReleaseManifest {
     required this.id,
     required this.commit,
     required this.builtAt,
-    required this.appFolder,
+    required this.appFolders,
     required this.files,
     this.carriedFolders = const [],
     this.carriedAssets = const [],
@@ -37,7 +37,9 @@ class ReleaseManifest {
         id: json['id']! as String,
         commit: json['commit']! as String,
         builtAt: DateTime.parse(json['builtAt']! as String),
-        appFolder: json['appFolder']! as String,
+        // A release from before the phone and the games were split has one.
+        appFolders: (json['appFolders'] as List? ?? [json['appFolder']])
+            .cast<String>(),
         carriedFolders: (json['carriedFolders']! as List).cast<String>(),
         carriedAssets: (json['carriedAssets'] as List? ?? []).cast<String>(),
         posts: [
@@ -78,8 +80,9 @@ class ReleaseManifest {
   final String commit;
   final DateTime builtAt;
 
-  /// Where the Flutter app of this release lives, such as `app/0123456789ab`.
-  final String appFolder;
+  /// Where the Flutter apps of this release live, such as
+  /// `game-app/0123456789ab`.
+  final List<String> appFolders;
 
   /// App folders of the release before, kept so a page someone already has
   /// open can still load the rest of its app.
@@ -107,7 +110,7 @@ class ReleaseManifest {
     id: id,
     commit: commit,
     builtAt: builtAt,
-    appFolder: appFolder,
+    appFolders: appFolders,
     posts: posts ?? this.posts,
     postsHash: postsHash,
     files: files ?? this.files,
@@ -120,7 +123,7 @@ class ReleaseManifest {
     'id': id,
     'commit': commit,
     'builtAt': builtAt.toUtc().toIso8601String(),
-    'appFolder': appFolder,
+    'appFolders': appFolders,
     'carriedFolders': carriedFolders,
     'carriedAssets': carriedAssets,
     'posts': [

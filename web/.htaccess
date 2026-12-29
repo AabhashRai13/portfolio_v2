@@ -11,8 +11,8 @@ AddDefaultCharset UTF-8
   # keeps its slash, because the host adds one and the two would never settle.
   RewriteCond %{HTTP_HOST} ^www\.aabhashrai\.com$ [NC]
   RewriteRule ^(?:index|(.*?))(?:\.html)?/?$ https://aabhashrai.com/$1 [R=301,L]
-  # The app asks for its own files by their full names, .html ones included.
-  RewriteRule ^app/ - [L]
+  # An app asks for its own files by their full names, .html ones included.
+  RewriteRule ^(phone|game)-app/ - [L]
   RewriteCond %{THE_REQUEST} \s/index\.html[\s?]
   RewriteRule ^ / [R=301,L]
   RewriteCond %{THE_REQUEST} \s/([^/\s?][^\s?]*?)\.html/?[\s?]
@@ -30,13 +30,13 @@ AddDefaultCharset UTF-8
   RewriteRule ^((?:blog|services)(?:/[a-z0-9-]+)?)$ /pages/$1.html [L]
   RewriteRule ^(about|contact|newsletter|work(?:/(?:all|babe-get-this|idpoor|sadaqa))?)$ /pages/$1.html [L]
 
-  # Only the app's own routes load index.html, so every other missing address
+  # Only the games' own routes load their app, so every other missing address
   # answers 404. A route added to the app must be added here too.
-  RewriteRule ^game(/bunk)?$ /index.html [L]
+  RewriteRule ^game(/bunk)?$ /pages/game.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
-  # The app's files sit in a folder named after their contents, with a rule of
+  # Each app's files sit in a folder named after their contents, with a rule of
   # their own to keep them for a year. Everything here keeps its name from one
   # deploy to the next, so it is always checked, and reused when unchanged (304).
   <FilesMatch "\.(html|json|md|txt|xml|js|pdf)$">

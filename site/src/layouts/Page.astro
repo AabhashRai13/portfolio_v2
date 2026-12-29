@@ -19,9 +19,11 @@ interface Props {
   /** What analytics calls the page, when that is not its route. */
   screen?: string;
   data?: Record<string, unknown>[];
+  /** Home has its own way in. */
+  hasTopBar?: boolean;
 }
 
-const { route, title, description, type = 'website', screen = route, data = [] } = Astro.props;
+const { route, title, description, type = 'website', screen = route, data = [], hasTopBar = true } = Astro.props;
 const address = addressOf(route);
 const image = new URL(Astro.props.image ?? site.socialImage, site.url).href;
 const imageAlt = Astro.props.imageAlt ?? site.title;
@@ -55,7 +57,7 @@ const graph = { '@context': 'https://schema.org', '@graph': data };
   </head>
   <body>
     <a class="skip" href="#content">Skip to the content</a>
-    <TopBar route={route} />
+    {hasTopBar && <TopBar route={route} />}
     <main id="content"><slot /></main>
     <script>
       import '../scripts/page';

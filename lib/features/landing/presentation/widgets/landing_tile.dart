@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_tile_preview.dart';
@@ -12,6 +12,7 @@ class LandingTile extends StatelessWidget {
     required this.onHover,
     required this.onFocusChange,
     required this.onTap,
+    this.isLink = false,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class LandingTile extends StatelessWidget {
   final ValueChanged<bool> onHover;
   final ValueChanged<bool> onFocusChange;
   final VoidCallback onTap;
+  final bool isLink;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +30,7 @@ class LandingTile extends StatelessWidget {
 
     return RepaintBoundary(
       child: Semantics(
-        button: true,
+        button: !isLink,
         label: 'Open ${section.label}',
         child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context)

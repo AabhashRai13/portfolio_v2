@@ -62,15 +62,23 @@ choose_remote() {
   exit 1
 }
 
+# The folders with a name of their own for every content. A release from before
+# the phone and the games were split has the last one.
+app_folders=(phone-app game-app app)
+
 split_release() {
+  local folder other=()
   mkdir "$parts/all"
   cp -R "$release/." "$parts/all/"
 
-  mkdir "$parts/app" "$parts/files" "$parts/pages" "$parts/rules" "$parts/manifest"
-  cp -Rp "$parts/all/app/." "$parts/app/"
+  mkdir "$parts/apps" "$parts/files" "$parts/pages" "$parts/rules" "$parts/manifest"
+  for folder in "${app_folders[@]}"; do
+    other+=(! -path "./$folder/*")
+    [ ! -d "$parts/all/$folder" ] || cp -Rp "$parts/all/$folder" "$parts/apps/"
+  done
   cp -p "$parts/all/.htaccess" "$parts/rules/"
   cp -p "$parts/all/deploy-manifest.json" "$parts/manifest/"
-  (cd "$parts/all" && find . -type f ! -path './app/*' ! -name .htaccess ! -name deploy-manifest.json) |
+  (cd "$parts/all" && find . -type f "${other[@]}" ! -name .htaccess ! -name deploy-manifest.json) |
     while read -r path; do
       case "$path" in
         *.html | *.md | *.txt | *.xml) part=pages ;;
@@ -106,7 +114,7 @@ delete_unlisted() {
 # clock cannot be trusted.
 upload() {
   clear_partial_uploads &&
-    send app app --ignore-time &&
+    send apps ./ --ignore-time &&
     send files ./ --transfer-all &&
     send pages ./ --transfer-all &&
     send rules ./ --transfer-all &&

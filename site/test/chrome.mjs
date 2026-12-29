@@ -49,7 +49,9 @@ export async function openChrome(answer) {
     });
     await command('Page.enable');
     await command('Fetch.enable', {});
-    await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    const resize = (size) =>
+      command('Emulation.setDeviceMetricsOverride', { height, deviceScaleFactor: 1, mobile: false, ...size });
+    await resize({ width });
 
     async function run(expression) {
       const { result, exceptionDetails } = await command('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -69,7 +71,7 @@ export async function openChrome(answer) {
       await command('Page.navigate', { url });
       await until(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`);
     }
-    return { open, run, until, close: () => send('Target.closeTarget', { targetId }) };
+    return { open, run, until, resize, close: () => send('Target.closeTarget', { targetId }) };
   }
 
   async function close() {

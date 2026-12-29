@@ -16,15 +16,15 @@ void main() {
 
   setUp(() async {
     home = await Directory.systemTemp.createTemp('release_');
-    build = Directory('${home.path}/build');
+    build = gamesIn(home);
     output = Directory('${home.path}/release');
-    putSampleBuild(build);
+    putSampleBuilds(home);
   });
 
   tearDown(() => home.delete(recursive: true));
 
   ReleaseManifest assemble({Directory? into, Directory? previous}) =>
-      assembleSample(build: build, into: into ?? output, previous: previous);
+      assembleSample(home: home, into: into ?? output, previous: previous);
   bool exists(String path) => File('${output.path}/$path').existsSync();
   String read(String path) => File('${output.path}/$path').readAsStringSync();
   Matcher stopsWith(String reason) => throwsA(
@@ -35,16 +35,35 @@ void main() {
     ),
   );
 
-  test('the app moves into a folder named after its contents', () {
-    final release = assemble();
-    expect(release.appFolder, matches(RegExp(r'^app/[0-9a-f]{12}$')));
-    expect(exists('${release.appFolder}/main.dart.js_1.part.js'), isTrue);
-    expect(exists('${release.appFolder}/assets/fonts.json'), isTrue);
+  test('each app moves into a folder named after its contents', () {
+    final [phone, games] = assemble().appFolders;
+    expect(phone, matches(RegExp(r'^phone-app/[0-9a-f]{12}$')));
+    expect(games, matches(RegExp(r'^game-app/[0-9a-f]{12}$')));
+    for (final folder in [phone, games]) {
+      expect(exists('$folder/main.dart.js_1.part.js'), isTrue);
+      expect(exists('$folder/assets/FontManifest.json'), isTrue);
+    }
     expect(exists('main.dart.js'), isFalse);
+    expect(read('index.html'), contains('data-phone-app="/$phone/"'));
+    expect(read('pages/game.html'), contains('const appFolder = "/$games/";'));
+  });
+
+  test('the phone leaves behind what only the games need', () {
+    final [phone, games] = assemble().appFolders;
+    const sound = 'assets/assets/audio/neon_protocol/step.mp3';
+    expect(exists('$games/$sound'), isTrue);
+    expect(exists('$phone/$sound'), isFalse);
+    expect(read('$games/assets/FontManifest.json'), contains('BunkPixel'));
     expect(
-      read('index.html'),
-      contains('const appFolder = "/${release.appFolder}/";'),
+      read('$phone/assets/FontManifest.json'),
+      allOf(contains('Poppins'), isNot(contains('BunkPixel'))),
     );
+    expect(read('$phone/flutter_bootstrap.js'), 'the loader');
+  });
+
+  test('a phone without one of its fonts stops the release', () {
+    putFiles(phoneIn(home), {'assets/FontManifest.json': '[]'});
+    expect(assemble, stopsWith('The phone has no MaterialIcons'));
   });
 
   test('a release is named by its time and commit', () {
@@ -52,10 +71,12 @@ void main() {
   });
 
   test('the same build gives the same folder, a changed one another', () {
-    final first = assemble().appFolder;
-    expect(assemble().appFolder, first);
-    putFiles(build, {'assets/fonts.json': '{"new": 1}'});
-    expect(assemble().appFolder, isNot(first));
+    final first = assemble().appFolders;
+    expect(assemble().appFolders, first);
+    putFiles(build, {'assets/FontManifest.json': '{"new": 1}'});
+    final changed = assemble().appFolders;
+    expect(changed.first, first.first, reason: 'the phone did not change');
+    expect(changed.last, isNot(first.last));
   });
 
   test('files nothing asks for are left out', () {
@@ -83,15 +104,18 @@ void main() {
     final old = assemble(into: previous);
     putFiles(build, {'main.dart.js': 'newer app'});
     final release = assemble(previous: previous);
-    expect(release.carriedFolders, [old.appFolder]);
-    expect(exists('${old.appFolder}/main.dart.js_1.part.js'), isTrue);
+    expect(release.carriedFolders, [old.appFolders.last]);
+    expect(exists('${old.appFolders.last}/main.dart.js_1.part.js'), isTrue);
 
     final next = Directory('${home.path}/next');
     putFiles(build, {'main.dart.js': 'newest app'});
     expect(assemble(into: next, previous: output).carriedFolders, [
-      release.appFolder,
+      release.appFolders.last,
     ]);
-    expect(Directory('${next.path}/${old.appFolder}').existsSync(), isFalse);
+    expect(
+      Directory('${next.path}/${old.appFolders.last}').existsSync(),
+      isFalse,
+    );
   });
 
   test('an app that did not change is not carried', () {
@@ -111,11 +135,11 @@ void main() {
       live: replaced,
     );
     expect(rollback.isRollback, isTrue);
-    expect(rollback.carriedFolders, [replaced.appFolder]);
-    expect(exists('${replaced.appFolder}/main.dart.js'), isTrue);
+    expect(rollback.carriedFolders, [replaced.appFolders.last]);
+    expect(exists('${replaced.appFolders.last}/main.dart.js'), isTrue);
     expect(
       rollback.files,
-      contains('${replaced.appFolder}/main.dart.js'),
+      contains('${replaced.appFolders.last}/main.dart.js'),
     );
   });
 
@@ -137,7 +161,7 @@ void main() {
 
   test('a former address of a post leads to the one it has now', () async {
     assembleSample(
-      build: build,
+      home: home,
       into: output,
       html: sampleHtml(home, redirects: {'old-name': 'a-post'}),
     );
@@ -150,17 +174,17 @@ void main() {
 
   test('an open page keeps its styles for one more release', () {
     final first = Directory('${home.path}/first');
-    assembleSample(build: build, into: first);
+    assembleSample(home: home, into: first);
     final second = Directory('${home.path}/second');
     final carrying = assembleSample(
-      build: build,
+      home: home,
       into: second,
       previous: first,
       html: sampleHtml(home, style: 'style.2.css'),
     );
     expect(carrying.carriedAssets, ['_astro/style.1.css']);
     final third = assembleSample(
-      build: build,
+      home: home,
       into: output,
       previous: second,
       html: sampleHtml(home, style: 'style.3.css'),
@@ -170,9 +194,9 @@ void main() {
   });
 
   test('a rollback that changes which posts are up has to be accepted', () {
-    assembleSample(build: build, into: output, html: sampleHtml(home));
+    assembleSample(home: home, into: output, html: sampleHtml(home));
     final live = assembleSample(
-      build: build,
+      home: home,
       into: Directory('${home.path}/live'),
       html: sampleHtml(home, slugs: ['newer']),
     );
@@ -266,6 +290,13 @@ void main() {
     expect(assemble, stopsWith('exactly once'));
   });
 
+  test('a release from before the split still says where its app was', () {
+    final json = assemble().toJson()
+      ..remove('appFolders')
+      ..['appFolder'] = 'app/0123456789ab';
+    expect(ReleaseManifest.fromJson(json).appFolders, ['app/0123456789ab']);
+  });
+
   test('a folder that is not a web build stops the release', () {
     File('${build.path}/.htaccess').deleteSync();
     expect(assemble, stopsWith('not a finished web build'));
@@ -298,9 +329,9 @@ void main() {
     addTearDown(site.stop);
     Future<String?> cacheOf(String path) async =>
         (await site.get(path)).headers['cache-control'];
-    for (final file in ['main.dart.js', 'assets/fonts.json']) {
+    for (final file in ['main.dart.js', 'assets/FontManifest.json']) {
       expect(
-        await cacheOf('/${release.appFolder}/$file'),
+        await cacheOf('/${release.appFolders.last}/$file'),
         'public, max-age=31536000, immutable',
         reason: file,
       );

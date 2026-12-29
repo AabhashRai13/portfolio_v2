@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/app/navigation/site_top_bar.dart';
 import 'package:my_portfolio/constants/breakpoints.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';

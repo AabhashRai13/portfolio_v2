@@ -15,8 +15,17 @@ void putFiles(Directory folder, Map<String, String> files) {
   });
 }
 
-/// A small web build with one of everything a real one has.
-void putSampleBuild(Directory build) => putFiles(build, {
+/// Small builds of the games and of the phone, side by side in [home], with
+/// one of everything a real one has.
+void putSampleBuilds(Directory home) {
+  putFiles(gamesIn(home), _sampleBuild);
+  putFiles(phoneIn(home), _sampleBuild);
+}
+
+Directory gamesIn(Directory home) => Directory('${home.path}/games');
+Directory phoneIn(Directory home) => Directory('${home.path}/phone');
+
+final Map<String, String> _sampleBuild = {
   'index.html': '<script>const appFolder = "/";\n$loaderCode\nload();</script>',
   '404.html': 'page not found',
   'index.md': 'the profile',
@@ -26,13 +35,24 @@ void putSampleBuild(Directory build) => putFiles(build, {
   'resume.pdf': 'resume',
   'main.dart.js': 'app',
   'main.dart.js_1.part.js': 'game',
-  'assets/fonts.json': '{}',
+  'assets/FontManifest.json': jsonEncode([
+    for (final family in [
+      'MaterialIcons',
+      'IBMPlexMono',
+      'Poppins',
+      'Roboto',
+      'packages/font_awesome_flutter/FontAwesomeBrands',
+      'BunkPixel',
+    ])
+      {'family': family, 'fonts': <Object>[]},
+  ]),
+  'assets/assets/audio/neon_protocol/step.mp3': 'a step',
   'canvaskit/canvaskit.wasm': 'unused',
   'flutter.js': '$loaderCode\n',
-  'flutter_bootstrap.js': loaderCode,
+  'flutter_bootstrap.js': 'the loader',
   'flutter_service_worker.js': 'generated',
   '.last_build_id': 'id',
-});
+};
 
 /// The HTML pages for [slugs], and the snapshot they came from.
 HtmlSite sampleHtml(
@@ -44,6 +64,7 @@ HtmlSite sampleHtml(
   final build = Directory('${home.path}/dist');
   if (build.existsSync()) build.deleteSync(recursive: true);
   putFiles(build, {
+    'index.html': '<section data-phone-app="/">the home page</section>',
     'blog.html': 'the list',
     'sitemap.xml': '<urlset/>',
     '_astro/$style': 'css',
@@ -67,16 +88,17 @@ HtmlSite sampleHtml(
 }
 
 ReleaseManifest assembleSample({
-  required Directory build,
+  required Directory home,
   required Directory into,
   DateTime? builtAt,
   Directory? previous,
   HtmlSite? html,
 }) => assembleSite(
-  flutterBuild: build,
+  gamesBuild: gamesIn(home),
+  phoneBuild: phoneIn(home),
   output: into,
   commit: '2817c1a6457de186679b99c22b9099a366b2a2cb',
   builtAt: builtAt ?? DateTime.utc(2026, 12, 29, 3, 22, 54, 120),
   previous: previous,
-  html: html ?? sampleHtml(build.parent),
+  html: html ?? sampleHtml(home),
 );

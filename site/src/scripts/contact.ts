@@ -7,7 +7,7 @@ const sender = {
   user_id: import.meta.env.PUBLIC_EMAILJS_PUBLIC_KEY,
 };
 
-async function send(name: string, email: string, message: string): Promise<void> {
+export async function sendMessage(name: string, email: string, message: string): Promise<void> {
   const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -32,7 +32,7 @@ export function offerContact(form: HTMLFormElement, ownEmail: string): void {
       const email = text(values, 'email');
       const topic = text(values, 'topic');
       const words = text(values, 'message');
-      await send(text(values, 'name'), email, topic ? `Topic: ${topic}\n\n${words}` : words);
+      await sendMessage(text(values, 'name'), email, topic ? `Topic: ${topic}\n\n${words}` : words);
       record('contact_submitted', { came_from: cameFrom() });
       return `Got it. I'll reply to ${email} within one business day.`;
     },

@@ -31,7 +31,8 @@ function answer(request) {
 }
 
 async function servedFile(pathname) {
-  const file = path.join(root, path.extname(pathname) ? pathname : `${pathname}.html`);
+  if (pathname === '/flutter_bootstrap.js' && services.flutter) return { type: 'text/javascript', body: services.flutter };
+  const file = path.join(root, path.extname(pathname) ? pathname : `${pathname === '/' ? '/index' : pathname}.html`);
   if (!fs.existsSync(file)) return { status: 404, type: 'text/plain', body: '' };
   const type = types[path.extname(file)];
   const body = fs.readFileSync(file);
@@ -227,4 +228,76 @@ test('YouTube is asked for nothing until the video is played', async (t) => {
   assert.equal(requests.filter(({ url }) => url.includes('youtube')).length, 0);
   await page.run(`document.querySelector('.video').click()`);
   assert.match(await page.until(`document.querySelector('.video iframe')?.src`), /youtube-nocookie\.com\/embed\/jRT0dsBE3Tg/);
+});
+
+/** Flutter's loader, and a phone that only notes what it is told. */
+const flutterScript = `
+  window.told = {};
+  window._flutter = { loader: { load: async ({ onEntrypointLoaded }) => onEntrypointLoaded({
+    initializeEngine: async () => ({ runApp: async () => ({
+      addView: ({ hostElement, initialData }) => {
+        told.box = hostElement.className;
+        told.page = initialData;
+        initialData.listen((setting) => (told.setting = setting));
+        initialData.showDrawn();
+        return 7;
+      },
+      removeView: (view) => (told.removed = view),
+    }) }),
+  }) } };`;
+const isDrawingShown = `document.querySelector('.phone').checkVisibility({ visibilityProperty: true })`;
+
+test('the phone takes the place of its drawing, and hears of the theme and of scrolling', async (t) => {
+  services.flutter = flutterScript;
+  const page = await open(t, `${live}/`);
+  await page.until(`!${isDrawingShown}`);
+  const { left, top, scale, isDark } = await page.run('told.setting');
+  const drawn = await page.run(`(({ x, y, width }) => ({ x, y, width }))(document.querySelector('.phone').getBoundingClientRect())`);
+  assert.equal(await page.run('told.box'), 'box');
+  assert.ok(Math.abs(left - drawn.x) <= 1 && Math.abs(top - drawn.y) <= 1 && Math.abs(scale * 300 - drawn.width) <= 1);
+  await page.run(`document.querySelector('.theme').click()`);
+  await page.until(`told.setting.isDark === ${!isDark}`);
+  await page.run(`scrollTo({ top: 3000, behavior: 'instant' })`);
+  await page.until('!told.setting.isInView');
+});
+
+test('a narrow window has no phone, and a wide one gets it back', async (t) => {
+  services.flutter = flutterScript;
+  const page = await open(t, `${live}/`, { width: 390, height: 844 });
+  assert.ok(await page.run(isDrawingShown));
+  assert.equal(requests.filter(({ url }) => url.includes('flutter')).length, 0);
+  await page.resize({ width: 1200 });
+  await page.until(`!${isDrawingShown}`);
+  await page.resize({ width: 390 });
+  await page.until(`told.removed === 7 && ${isDrawingShown}`);
+});
+
+test('without Flutter the drawing stays, and its tiles are links', async (t) => {
+  const page = await open(t, `${live}/`);
+  assert.ok(requests.some(({ url }) => url.endsWith('/flutter_bootstrap.js')));
+  assert.ok(await page.run(isDrawingShown));
+  await page.run(`document.querySelector('.tiles a').click()`);
+  await page.until(`location.pathname === '/work'`);
+});
+
+test('whoever is on a tile of the drawing keeps it until they leave', async (t) => {
+  services.flutter = flutterScript.replace('initialData.showDrawn()', "(document.querySelector('.tiles a').focus(), initialData.showDrawn())");
+  const page = await open(t, `${live}/`);
+  await page.until(`told.setting && document.querySelector('.phone').getAnimations().length === 0`);
+  assert.ok(await page.run(isDrawingShown));
+  await page.run(`document.activeElement.blur()`);
+  await page.until(`!${isDrawingShown}`);
+});
+
+test('a message from the phone goes out once, and a refusal reaches the phone', async (t) => {
+  services.flutter = flutterScript;
+  services['api.emailjs.com'] = () => ({ type: 'text/plain', body: 'OK' });
+  const page = await open(t, `${live}/`);
+  await page.until('told.page');
+  const send = `told.page.send('Ada', 'ada@example.com', 'Hello').then(() => 'sent', () => 'refused')`;
+  assert.equal(await page.run(send), 'sent');
+  assert.deepEqual(JSON.parse(sentTo('api.emailjs.com')[0].postData).template_params, { name: 'Ada', email: 'ada@example.com', message: 'Hello' });
+  assert.equal(await page.run(`dataLayer.filter(([, name]) => name === 'contact_submitted').length`), 1);
+  services['api.emailjs.com'] = () => ({ status: 503, type: 'text/plain', body: 'no' });
+  assert.equal(await page.run(send), 'refused');
 });

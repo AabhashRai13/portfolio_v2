@@ -14,6 +14,8 @@ class LandingPhone extends StatelessWidget {
   final LandingPhoneMotionController motion;
   final bool interactive;
 
+  static const Size size = Size(300, 550);
+
   static const Key motionKey = ValueKey<String>('landing-phone-motion');
 
   static double _screenScale(BuildContext context) {
@@ -65,9 +67,8 @@ class LandingPhone extends StatelessWidget {
               : null,
           onPanUpdate: interactive ? motion.onPanUpdate : null,
           onPanEnd: interactive ? motion.onPanEnd : null,
-          child: SizedBox(
-            width: 300,
-            height: 550,
+          child: SizedBox.fromSize(
+            size: size,
             child: Stack(
               clipBehavior: Clip.none,
               children: [

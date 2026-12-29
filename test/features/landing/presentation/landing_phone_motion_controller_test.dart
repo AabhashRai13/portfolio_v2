@@ -3,31 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 
 void main() {
-  testWidgets('moves only on desktop, on the current route, without '
-      'reduced motion', (tester) async {
+  testWidgets('moves only in view and without reduced motion', (tester) async {
     final motion = LandingPhoneMotionController(vsync: const TestVSync());
     addTearDown(motion.dispose);
 
-    void sync({
-      bool routeActive = true,
-      bool reduceMotion = false,
-      bool isDesktop = true,
-    }) => motion.sync(
-      routeActive: routeActive,
-      reduceMotion: reduceMotion,
-      isDesktop: isDesktop,
-    );
-
-    sync();
+    motion.sync(isInView: true, reduceMotion: false);
     expect(motion.enabled, isTrue);
-    sync(routeActive: false);
+    motion.sync(isInView: false, reduceMotion: false);
     expect(motion.enabled, isFalse);
-    sync(reduceMotion: true);
+    motion.sync(isInView: true, reduceMotion: true);
     expect(motion.enabled, isFalse);
-    sync(isDesktop: false);
-    expect(motion.enabled, isFalse);
-
-    motion.setEnabled(isEnabled: false);
   });
 
   testWidgets('the idle float settles at rest after two cycles', (
@@ -36,7 +21,7 @@ void main() {
     final motion = LandingPhoneMotionController(vsync: const TestVSync());
     addTearDown(motion.dispose);
 
-    motion.sync(routeActive: true, reduceMotion: false, isDesktop: true);
+    motion.sync(isInView: true, reduceMotion: false);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1500));
     expect(motion.offset, isNot(Offset.zero));

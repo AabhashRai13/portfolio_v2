@@ -5,7 +5,7 @@ import 'release/html_site.dart';
 import 'release/release_manifest.dart';
 
 const _usage = '''
-dart run tool/assemble_site.dart --build <folder> --html <folder> --snapshot <file> --output <folder> --commit <sha> [--previous <folder>]
+dart run tool/assemble_site.dart --games <folder> --phone <folder> --html <folder> --snapshot <file> --output <folder> --commit <sha> [--previous <folder>]
 dart run tool/assemble_site.dart --rollback <folder> [--previous <folder>] [--live <deploy-manifest.json>] [--accept-post-changes true]''';
 
 void main(List<String> arguments) {
@@ -25,7 +25,8 @@ void main(List<String> arguments) {
             acceptPostChanges: options['accept-post-changes'] == 'true',
           )
         : assembleSite(
-            flutterBuild: folder('build')!,
+            gamesBuild: folder('games')!,
+            phoneBuild: folder('phone')!,
             output: folder('output')!,
             commit: options['commit']!,
             builtAt: DateTime.now(),
@@ -49,7 +50,8 @@ Map<String, String> _read(List<String> arguments) {
   }
   final isComplete =
       options.keys.toSet().containsAll({
-        'build',
+        'games',
+        'phone',
         'html',
         'snapshot',
         'output',

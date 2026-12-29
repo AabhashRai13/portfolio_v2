@@ -6,6 +6,7 @@ abstract final class SiteText {
   static const String displayFamily = 'ArchivoExtraCondensed';
   static const String taglineFamily = 'ArchivoCondensed';
   static const String monoFamily = 'IBMPlexMono';
+  static const String bodyFamily = 'Poppins';
 
   /// Huge condensed caps: the name and page titles.
   static TextStyle display(Color color, {required double size}) => TextStyle(

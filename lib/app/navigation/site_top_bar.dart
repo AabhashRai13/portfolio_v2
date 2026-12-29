@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/app/navigation/site_text_link.dart';
 import 'package:my_portfolio/app/router/app_routes.dart';
 import 'package:my_portfolio/constants/breakpoints.dart';
@@ -38,7 +38,7 @@ class SiteTopBar extends StatelessWidget {
               link: true,
               label: 'Home',
               child: InkWell(
-                onTap: () => context.go(AppRoutes.home),
+                onTap: () => openHtmlPage(AppRoutes.home),
                 borderRadius: BorderRadius.circular(6),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),

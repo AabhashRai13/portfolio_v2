@@ -66,7 +66,7 @@ class ContactController {
       clearForm();
       submitCommand.setData('Form submitted successfully');
     } catch (_) {
-      // emailjs throws plain Strings and EmailJSResponseStatus, not Exceptions.
+      // The page rejects with whatever JavaScript threw, not an Exception.
       if (_isDisposed) return;
       submitCommand.setError(
         'Failed to submit form, please try again later.',

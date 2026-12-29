@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-
+import 'flutter_build.dart';
 import 'html_site.dart';
 import 'release_manifest.dart';
 
@@ -18,7 +17,10 @@ class ReleaseFolder {
   void add(File source, String path) => _place(path, source.copySync);
 
   void addText(String path, String contents) =>
-      _place(path, (target) => File(target).writeAsStringSync(contents));
+      addBytes(path, utf8.encode(contents));
+
+  void addBytes(String path, List<int> contents) =>
+      _place(path, (target) => File(target).writeAsBytesSync(contents));
 
   void _place(String path, void Function(String target) write) {
     if (path.startsWith(blogPictures)) {
@@ -36,14 +38,8 @@ class ReleaseFolder {
 const _serverRules = '.htaccess';
 const _page = 'index.html';
 const _worker = 'flutter_service_worker.js';
-const _appFolderSetting = 'const appFolder = "/";';
-
-/// Flutter writes these too, but the page already holds the loader, CanvasKit
-/// comes from Google, and the worker is replaced by our own copy.
-final _leftOut = RegExp(
-  r'^(canvaskit/|flutter\.js$|flutter_bootstrap\.js$|\.last_build_id$|flutter_service_worker\.js$)',
-);
-final _appFile = RegExp(r'^(main\.dart\.js(_\d+\.part\.js)?$|assets/)');
+const _loadsGamesFrom = 'const appFolder = "/";';
+const _loadsPhoneFrom = 'data-phone-app="/"';
 
 const _keepForAYear = '''
 <IfModule mod_headers.c>
@@ -54,54 +50,66 @@ const _keepForAYear = '''
 ''';
 
 ReleaseManifest assembleSite({
-  required Directory flutterBuild,
+  required Directory gamesBuild,
+  required Directory phoneBuild,
+  required HtmlSite html,
   required Directory output,
   required String commit,
   required DateTime builtAt,
   Directory? previous,
-  HtmlSite? html,
 }) {
   _startAfresh(output);
   final release = ReleaseFolder(output);
-  final built = filesIn(flutterBuild)
-    ..removeWhere((path, _) => _leftOut.hasMatch(path));
-  if (!built.containsKey(_serverRules) || !built.containsKey(_page)) {
-    throw ReleaseException('${flutterBuild.path} is not a finished web build');
-  }
-
-  final app = {
-    for (final MapEntry(key: path, value: file) in built.entries)
-      if (_appFile.hasMatch(path)) path: file,
-  };
-  final appFolder = 'app/${_nameFor(app)}';
-  app.forEach((path, file) => release.add(file, '$appFolder/$path'));
-  release.addText('$appFolder/$_serverRules', _keepForAYear);
-
-  for (final MapEntry(key: path, value: file) in built.entries) {
-    if (app.containsKey(path)) continue;
-    if (path == _page) {
-      release.addText(path, _pointedAt(appFolder, file.readAsStringSync()));
-    } else if (path == _serverRules && html != null) {
-      release.addText(path, html.rulesWithRedirects(file.readAsStringSync()));
-    } else {
-      release.add(file, path);
+  final games = _finishedBuild(gamesBuild);
+  final gameApp = FlutterApp.games(games);
+  final phoneApp = FlutterApp.phone(_finishedBuild(phoneBuild));
+  for (final app in [gameApp, phoneApp]) {
+    for (final MapEntry(key: path, value: bytes) in app.files) {
+      release.addBytes('${app.folder}/$path', bytes);
     }
+    release.addText('${app.folder}/$_serverRules', _keepForAYear);
   }
+
+  webFilesOf(games).forEach((path, file) {
+    switch (path) {
+      case _page:
+        release.addText(
+          HtmlSite.gamesPage,
+          _pointedAt(gameApp, _loadsGamesFrom, file.readAsStringSync()),
+        );
+      case _serverRules:
+        release.addText(path, html.rulesWithRedirects(file.readAsStringSync()));
+      default:
+        release.add(file, path);
+    }
+  });
   release.add(File('tool/release/$_worker'), _worker);
-  html?.addTo(release, assetRules: _keepForAYear);
-  _refuseServiceWorkers(output, flutterBuild);
+  html.addTo(
+    release,
+    assetRules: _keepForAYear,
+    finishHome: (home) => _pointedAt(phoneApp, _loadsPhoneFrom, home),
+  );
+  _refuseServiceWorkers(output, gamesBuild);
 
   final id = '${_stamp(builtAt)}-${commit.substring(0, 7)}';
   final manifest = ReleaseManifest(
     id: id,
     commit: commit,
     builtAt: builtAt,
-    appFolder: appFolder,
-    posts: html?.posts ?? const [],
-    postsHash: html?.postsHash ?? '',
+    appFolders: [phoneApp.folder, gameApp.folder],
+    posts: html.posts,
+    postsHash: html.postsHash,
     files: const {},
   );
   return _finish(output, manifest, previous: previous);
+}
+
+Map<String, File> _finishedBuild(Directory folder) {
+  final build = filesIn(folder);
+  if (!build.containsKey(_serverRules) || !build.containsKey(_page)) {
+    throw ReleaseException('${folder.path} is not a finished web build');
+  }
+  return build;
 }
 
 /// Marks a stored release as a rollback and carries what pages already open
@@ -176,11 +184,13 @@ ReleaseManifest _finish(
   if (previous != null) {
     final before = ReleaseManifest.readFrom(previous);
     final release = ReleaseFolder(output);
-    if (before.appFolder != draft.appFolder &&
-        carriedFolders.add(before.appFolder)) {
+    for (final folder in before.appFolders) {
+      if (draft.appFolders.contains(folder) || !carriedFolders.add(folder)) {
+        continue;
+      }
       filesIn(
-        Directory('${previous.path}/${before.appFolder}'),
-      ).forEach((path, file) => release.add(file, '${before.appFolder}/$path'));
+        Directory('${previous.path}/$folder'),
+      ).forEach((path, file) => release.add(file, '$folder/$path'));
     }
     for (final path in before.files.keys) {
       final isOwnAsset =
@@ -205,23 +215,14 @@ void _startAfresh(Directory output) {
   output.createSync(recursive: true);
 }
 
-String _nameFor(Map<String, File> app) {
-  final contents = [
-    for (final MapEntry(key: path, value: file) in app.entries)
-      '$path ${hashOf(file)}',
-  ].join('\n');
-  return sha256.convert(utf8.encode(contents)).toString().substring(0, 12);
-}
-
-String _pointedAt(String appFolder, String page) {
-  if (_appFolderSetting.allMatches(page).length != 1) {
-    throw const ReleaseException(
-      '$_page must hold "$_appFolderSetting" exactly once',
-    );
+/// The page loads its app from the root until told where this release has it.
+String _pointedAt(FlutterApp app, String setting, String page) {
+  if (setting.allMatches(page).length != 1) {
+    throw ReleaseException('A page must hold $setting exactly once');
   }
   return page.replaceFirst(
-    _appFolderSetting,
-    'const appFolder = "/$appFolder/";',
+    setting,
+    setting.replaceFirst('"/"', '"/${app.folder}/"'),
   );
 }
 

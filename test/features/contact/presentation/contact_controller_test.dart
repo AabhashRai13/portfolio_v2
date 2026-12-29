@@ -146,7 +146,7 @@ class _FakeContactRepository implements ContactRepository {
     sent.add(message);
     await gate;
     if (shouldThrow) {
-      // emailjs throws bare Strings, not Exceptions — mirror that here.
+      // The page rejects with whatever JavaScript threw, not an Exception.
       throw 'boom';
     }
   }

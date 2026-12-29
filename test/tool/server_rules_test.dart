@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:my_portfolio/app/router/app_router.dart';
-import 'package:my_portfolio/app/router/app_routes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +23,7 @@ void main() {
 
   test('an address the app does not have is left to answer 404', () {
     for (final path in [
+      '/',
       '/nope',
       '/work/nope',
       '/blog',
@@ -34,8 +34,7 @@ void main() {
     }
   });
 
-  // Every page the app draws answers with this one HTML file, so a canonical
-  // address in it would tell search engines that Work is the home page.
+  // Every game answers with this one HTML file.
   test('the page every address shares names no canonical address', () {
     expect(
       File('web/index.html').readAsStringSync(),
@@ -76,14 +75,13 @@ Iterable<_AppRoute> _routesIn(
 
 final List<RegExp> _appRoutesRules =
     RegExp(
-          r'RewriteRule (\S+) /index\.html \[L\]',
+          r'RewriteRule (\S+) /pages/game\.html \[L\]',
         )
         .allMatches(File('web/.htaccess').readAsStringSync())
         .map((rule) => RegExp(rule[1]!))
         .toList();
 
 // As the server does: a rewrite rule sees the address without its leading
-// slash, and the home page is index.html with no rewrite at all.
+// slash.
 bool _loadsTheApp(String path) =>
-    path == AppRoutes.home ||
     _appRoutesRules.any((rule) => rule.hasMatch(path.substring(1)));

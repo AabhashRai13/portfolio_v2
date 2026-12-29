@@ -1,0 +1,66 @@
+---
+interface Props {
+  label: string;
+  route: string;
+}
+
+const { label, route } = Astro.props;
+---
+
+<a href={route} aria-label={`Open ${label}`}>
+  <span class="picture" aria-hidden="true"><slot /></span>
+  <span class="label" aria-hidden="true">{label}</span>
+  <span class="open" aria-hidden="true">Open →</span>
+</a>
+
+<style>
+  a {
+    position: relative;
+    overflow: hidden;
+    border-radius: calc(18 * var(--u));
+    background: var(--tile);
+    color: var(--ink);
+    font: 500 calc(11 * var(--u)) / 1.3 'IBM Plex Mono', monospace;
+    letter-spacing: 0.18em;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: scale 0.2s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .picture {
+    position: absolute;
+    inset: 0;
+  }
+
+  .label {
+    position: absolute;
+    top: calc(13 * var(--u));
+    left: calc(15 * var(--u));
+  }
+
+  .open {
+    position: absolute;
+    right: calc(13 * var(--u));
+    bottom: calc(11 * var(--u));
+    font-size: calc(10 * var(--u));
+    opacity: 0;
+  }
+
+  a:is(:hover, :focus-visible) {
+    scale: 1.04;
+  }
+
+  a:is(:hover, :focus-visible) .open {
+    opacity: 1;
+  }
+
+  a:active {
+    scale: 0.95;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    a {
+      transition: none;
+    }
+  }
+</style>

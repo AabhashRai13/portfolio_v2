@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_screen_view_model.dart';
 
@@ -46,27 +45,8 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('Contact opens in the phone; other tiles go to their page', (
-    tester,
-  ) async {
-    final screen = LandingPhoneScreenViewModel(motion: motion);
-    addTearDown(screen.dispose);
-    final navigated = <SiteSection>[];
-
-    for (final section in SiteSection.values) {
-      screen.open(section, navigate: navigated.add);
-    }
-    expect(navigated, [
-      SiteSection.work,
-      SiteSection.about,
-      SiteSection.writing,
-    ]);
-    expect(screen.contactOpen, isTrue);
-    await settle(tester);
-  });
-
   testWidgets('going away with contact open frees the phone', (tester) async {
-    // The motion controller outlives the screen, e.g. resizing to mobile.
+    // The motion controller outlives the screen.
     LandingPhoneScreenViewModel(motion: motion)
       ..openContact()
       ..dispose();

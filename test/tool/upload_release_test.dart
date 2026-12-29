@@ -55,11 +55,11 @@ void main() {
 
   setUp(() async {
     home = await Directory.systemTemp.createTemp('upload_');
-    build = Directory('${home.path}/build');
+    build = gamesIn(home);
     release = Directory('${home.path}/release');
     server = Directory('${home.path}/server')..createSync();
-    putSampleBuild(build);
-    manifest = assembleSample(build: build, into: release);
+    putSampleBuilds(home);
+    manifest = assembleSample(home: home, into: release);
   });
 
   tearDown(() => home.delete(recursive: true));
@@ -94,7 +94,7 @@ void main() {
       expect((await upload(environment)).exitCode, 0);
       expect(calls.readAsLinesSync(), [
         'find',
-        'app',
+        'apps',
         'files',
         'pages',
         'rules',
@@ -111,7 +111,7 @@ void main() {
       });
       expect(result.exitCode, 1);
       expect(result.stderr, contains('incomplete after 2 passes'));
-      const oneTry = ['find', 'app', 'files', 'pages'];
+      const oneTry = ['find', 'apps', 'files', 'pages'];
       expect(calls.readAsLinesSync(), [...oneTry, ...oneTry]);
     });
 
@@ -217,7 +217,10 @@ void main() {
       await upload(environment);
       final before = onServer();
       putFiles(build, {'main.dart.js': 'newer app', '404.html': 'newer page'});
-      final newerApp = assembleSample(build: build, into: release).appFolder;
+      final newerApp = assembleSample(
+        home: home,
+        into: release,
+      ).appFolders.last;
       final result = await upload({
         ...environment,
         'UPLOAD_PASSES': '2',

@@ -1,0 +1,323 @@
+---
+import { site } from '../lib/site';
+import ThemeButton from './ThemeButton.astro';
+import Tiles from './Tiles.astro';
+
+const name = site.name.split(' ');
+const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
+---
+
+<!-- The release names the folder of this phone's Flutter app. -->
+<section class="hero" data-phone-app="/">
+  <div class="glass">
+    <ThemeButton />
+    <p class="meta">
+      <span>{site.country}</span><span aria-hidden="true">·</span><a href={`mailto:${site.email}`}>{site.email}</a>
+    </p>
+    <h1>{name.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</h1>
+    <div class="phone">
+      <div class="frame"><div class="case"><Tiles /></div></div>
+    </div>
+    <p class="tagline">{tagline.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</p>
+    <p class="hint">Explore the tiles</p>
+  </div>
+  <div class="box"></div>
+</section>
+
+<script>
+  import { offerPhone } from '../scripts/phone';
+
+  offerPhone(document.querySelector('.hero')!);
+</script>
+
+<style>
+  .hero {
+    /* One pixel of the design, which shrinks to fit a short window. */
+    --u: 1px;
+    /* Flutter's Curves.elasticOut. */
+    --elastic: linear(0, 0.223, 0.5, 0.772, 1, 1.161, 1.25, 1.275, 1.25, 1.194, 1.125, 1.057, 1, 0.96, 0.938, 0.931, 0.938, 0.951, 0.969, 0.986, 1, 1.01, 1.016, 1.017, 1.016, 1.012, 1.008, 1.004, 1, 0.997, 0.996, 0.996, 0.996, 0.997, 0.998, 0.999, 1, 1.001, 1.001, 1.001, 1);
+
+    position: relative;
+    display: grid;
+    min-height: 100svh;
+    padding: 10px;
+    overflow: clip;
+    background: radial-gradient(
+      circle 200vmin at 0 0,
+      var(--home-hero-gradient-1) 10%,
+      var(--home-hero-gradient-2) 40%,
+      var(--home-hero-gradient-3) 70%,
+      var(--home-hero-gradient-4)
+    );
+    text-align: center;
+  }
+
+  .glass {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 56px 16px 20px;
+    border: 1.2px solid var(--home-glass-border);
+    border-radius: 20px;
+    background:
+      linear-gradient(135deg, var(--home-glass-highlight-strong), var(--home-glass-highlight-soft)),
+      var(--home-glass-fill);
+  }
+
+  .hero :global(.theme) {
+    position: absolute;
+    z-index: 3;
+    top: 18px;
+    right: 18px;
+  }
+
+  .meta,
+  .hint {
+    margin: 0;
+    color: var(--home-text-secondary);
+    font: 500 12px/1.4 'IBM Plex Mono', monospace;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .meta {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 10px;
+  }
+
+  .meta a {
+    padding: 14px 6px;
+    color: var(--home-text-strong);
+    text-decoration: none;
+  }
+
+  .meta a:hover {
+    color: var(--home-link-active);
+  }
+
+  h1 {
+    margin: 14px 0 0;
+    font: 900 min(88px, 21.5vw) / 0.92 Display, 'Arial Narrow', sans-serif;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .tagline {
+    max-width: 1000px;
+    margin: 16px 0 24px;
+    color: var(--home-tagline-text);
+    font: 800 30px/1.06 Tagline, 'Arial Narrow', sans-serif;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  .phone {
+    order: 1;
+    width: min(560px, 100%);
+    height: 254px;
+  }
+
+  .frame,
+  .case {
+    height: 100%;
+  }
+
+  .hint {
+    order: 2;
+    margin-top: 20px;
+    font-size: 10px;
+  }
+
+  .box {
+    display: none;
+  }
+
+  .word {
+    display: inline-block;
+    transform-origin: bottom;
+    animation: rise 0.9s calc(36ms + var(--turn) * 99ms) var(--elastic) backwards;
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(8px) scaleY(0);
+    }
+  }
+
+  @media (width >= 500px) {
+    .phone {
+      height: 360px;
+    }
+  }
+
+  @media (width >= 1000px) {
+    .hero {
+      --u: min(1px, (100svh - 72px) / 896);
+
+      height: max(100svh, 480px);
+      min-height: 0;
+      padding: 24px;
+    }
+
+    .glass {
+      padding: 0 32px;
+    }
+
+    .hero :global(.theme) {
+      top: 32px;
+      right: 32px;
+    }
+
+    h1 {
+      margin: min(24px, 2.4vh) 0 0;
+      font-size: clamp(80 * var(--u), 9.2vh, 128px);
+    }
+
+    .phone {
+      position: relative;
+      z-index: 2;
+      order: 0;
+      flex: none;
+      width: calc(300 * var(--u));
+      height: calc(550 * var(--u));
+      margin: calc(68 * var(--u)) 0 calc(84 * var(--u));
+    }
+
+    .tagline {
+      order: 1;
+      margin: 0;
+      font-size: clamp(26 * var(--u), 3.6vh, 40px);
+    }
+
+    .hint {
+      margin-top: calc(24 * var(--u));
+    }
+
+    h1,
+    .meta,
+    .tagline,
+    .hint {
+      transition: transform 0.42s cubic-bezier(0.33, 1, 0.68, 1);
+    }
+
+    /* The phone came forward, so the words step back. */
+    .forward :is(h1, .meta, .tagline, .hint) {
+      transform: scale(0.84);
+    }
+
+    .forward h1 {
+      transform-origin: top;
+    }
+
+    .forward .tagline {
+      transform-origin: bottom;
+    }
+
+    .box {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      display: block;
+      overflow: hidden;
+      /* Flutter would take the centring for its own layout. */
+      text-align: start;
+    }
+
+    .phone {
+      --rim-dark: color-mix(in srgb, var(--home-primary-accent) 40%, var(--home-shadow-color));
+      --rim-middle: color-mix(in srgb, var(--home-primary-accent) 58%, var(--home-shadow-color));
+      --rim-light: color-mix(in srgb, var(--home-media-foreground) 16%, var(--home-primary-accent));
+
+      transition: opacity 0.2s, visibility 0.2s;
+      animation: arrive 1.008s 0.36s var(--elastic) backwards;
+    }
+
+    .phone-ready .phone {
+      visibility: hidden;
+      opacity: 0;
+    }
+
+    @keyframes arrive {
+      from {
+        scale: 0;
+      }
+    }
+
+    /* The phone at rest, as Flutter will draw it. */
+    .frame {
+      position: relative;
+      padding: calc(1.5 * var(--u));
+      border-radius: calc(40 * var(--u));
+      background: linear-gradient(135deg, var(--rim-middle), var(--rim-light) 12%, var(--rim-dark) 65%, var(--rim-middle));
+      box-shadow:
+        calc(-2.5 * var(--u)) calc(0.5 * var(--u)) 0 var(--rim-dark),
+        calc(5 * var(--u)) calc(20 * var(--u)) calc(32 * var(--u)) color-mix(in srgb, var(--home-shadow-color) 35%, transparent);
+      transform: perspective(calc(1250 * var(--u))) rotateX(4deg) rotateY(-1.43deg) rotateZ(-5deg);
+    }
+
+    .frame::before,
+    .frame::after {
+      content: '';
+      position: absolute;
+      width: calc(3 * var(--u));
+      border-radius: calc(2 * var(--u));
+      background: var(--rim-middle);
+    }
+
+    .frame::before {
+      top: calc(90 * var(--u));
+      left: calc(-3.5 * var(--u));
+      height: calc(108 * var(--u));
+      background: linear-gradient(var(--rim-middle) 18.5%, transparent 0 26.9%, var(--rim-middle) 0 60.2%, transparent 0 66.7%, var(--rim-middle) 0);
+    }
+
+    .frame::after {
+      top: calc(130 * var(--u));
+      right: calc(-2 * var(--u));
+      height: calc(43 * var(--u));
+    }
+
+    .case {
+      position: relative;
+      padding: calc(40 * var(--u)) calc(15 * var(--u)) calc(20 * var(--u));
+      border-radius: calc(38.5 * var(--u));
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--home-media-foreground) 7.5%, var(--home-shadow-color)),
+        color-mix(in srgb, var(--home-media-foreground) 3.5%, var(--home-shadow-color))
+      );
+    }
+
+    .case::before {
+      content: '';
+      position: absolute;
+      top: calc(13 * var(--u));
+      left: calc(125 * var(--u));
+      right: calc(125 * var(--u));
+      height: calc(5 * var(--u));
+      border-radius: calc(8 * var(--u));
+      background: color-mix(in srgb, var(--home-primary-accent) 45%, transparent);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .word,
+    .phone {
+      animation: none;
+    }
+
+    h1,
+    .meta,
+    .tagline,
+    .hint {
+      transition: none;
+    }
+  }
+</style>

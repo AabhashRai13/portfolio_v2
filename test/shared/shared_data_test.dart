@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_portfolio/app/app.dart';
 import 'package:my_portfolio/constants/sns_links.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/firebase_options.dart';
@@ -32,20 +31,6 @@ void main() {
       'linkedin': SnsLinks.linkedIn,
       'instagram': SnsLinks.instagram,
     });
-  });
-
-  test('the home page introduces itself as the HTML pages do', () {
-    final site = _shared('site');
-    final home = File('web/index.html').readAsStringSync();
-    final title = '${site['title']}';
-    expect(PortfolioApp.title, title);
-    expect(home, contains('<title>${title.replaceAll('&', '&amp;')}</title>'));
-    expect(home, contains('"jobTitle": "${site['jobTitle']}"'));
-    expect(
-      '${site['description']}'.allMatches(home),
-      hasLength(4),
-      reason: 'description, sharing card, structured data and plain text',
-    );
   });
 
   test('the app and the HTML pages use the same Firebase project', () {
