@@ -1,4 +1,4 @@
-/* The app's own cuts of Archivo, from assets/fonts. */
+/* Two cuts of Archivo. The app has the first one too, in assets/fonts. */
 @font-face {
   font-family: Display;
   src: url('../fonts/archivo-extra-condensed-black.woff2') format('woff2');

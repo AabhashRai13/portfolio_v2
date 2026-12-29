@@ -65,13 +65,10 @@ void main() {
 
       expect(controller.sentTo.value, 'sam@example.com');
       expect(controller.topic.value, isNull);
+      final sent = repository.sent.single;
       expect(
-        repository.sent.single.toTemplateParams(),
-        <String, dynamic>{
-          'name': 'Sam',
-          'email': 'sam@example.com',
-          'message': 'Topic: Hiring\n\nSenior role',
-        },
+        [sent.name, sent.email, sent.message],
+        ['Sam', 'sam@example.com', 'Topic: Hiring\n\nSenior role'],
       );
 
       controller.startNewMessage();

@@ -6,8 +6,7 @@
 /// | < 600       | phone        |
 /// | 600 – 719   | small tablet |
 /// | 720 – 999   | tablet       |
-/// | 1000 – 1279 | desktop      |
-/// | ≥ 1280      | wide desktop |
+/// | ≥ 1000      | desktop      |
 ///
 /// Widgets that size themselves to the space they are given (a card grid,
 /// a blog card) decide from their own constraints instead.
@@ -22,7 +21,4 @@ abstract final class Breakpoints {
   /// Desktop layouts from here: the full top bar and the landing page's phone
   /// mockup.
   static const double desktop = 1000;
-
-  /// The landing page spreads out further from here.
-  static const double wideDesktop = 1280;
 }

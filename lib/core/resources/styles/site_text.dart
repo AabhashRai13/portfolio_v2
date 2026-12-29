@@ -4,7 +4,6 @@ import 'package:flutter/painting.dart';
 /// `assets/fonts/` (see pubspec), not fetched at runtime.
 abstract final class SiteText {
   static const String displayFamily = 'ArchivoExtraCondensed';
-  static const String taglineFamily = 'ArchivoCondensed';
   static const String monoFamily = 'IBMPlexMono';
   static const String bodyFamily = 'Poppins';
 
@@ -15,15 +14,6 @@ abstract final class SiteText {
     fontSize: size,
     height: 0.92,
     letterSpacing: -0.01 * size,
-    color: color,
-  );
-
-  /// Slightly wider condensed caps for the tagline.
-  static TextStyle tagline(Color color, {required double size}) => TextStyle(
-    fontFamily: taglineFamily,
-    fontWeight: FontWeight.w800,
-    fontSize: size,
-    height: 1,
     color: color,
   );
 
