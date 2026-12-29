@@ -4,13 +4,10 @@ title: Babe, Get This, an offline-first Android app
 description: How I built a native Android shopping list for couples that works without a signal, syncs between two phones, and turns speech into lists.
 lead: A shared shopping list for couples. I designed it, built it in Kotlin and Jetpack Compose, and took it to Google Play on my own.
 poster: ../../images/projects/babe_get_this_poster.jpg
-posterAlt: Two phones showing a shared shopping list in Babe, Get This
+posterAlt: Two phones showing two shopping lists, Byron Bay Weekend and Sunday Roast, in Babe, Get This
 role: Solo developer, from design to release
 platforms: Android
 stack: [Kotlin, Jetpack Compose, Hilt, Room, Coroutines and Flow, Supabase, Retrofit]
-results:
-  - Live on Google Play
-  - The build fails if the logic layer drops below 100% test coverage
 links:
   - { label: Get it on Google Play, address: 'https://play.google.com/store/apps/details?id=com.babegetthis.android' }
   - { label: Read the code on GitHub, address: 'https://github.com/AabhashRai13/Babe-get-this' }
@@ -25,8 +22,8 @@ Shopping for two gets messy when the list lives in one person's head or a lost t
 ## What it does
 
 - Keeps several lists, and shares one with a partner through a short code.
-- Works fully offline, and syncs when there is a connection.
-- Turns a spoken "milk, eggs, bananas" into a named list with quantities.
+- Keeps lists working fully offline, and syncs them when there is a connection.
+- Turns speech, such as "two litres of milk, a dozen eggs and bananas", into a named list, with the quantities you mention. This part needs a connection and an account.
 - Remembers what you bought, and hints when you may be running out.
 
 ## Decisions that shaped it
@@ -41,7 +38,7 @@ Shopping for two gets messy when the list lives in one person's head or a lost t
 
 ## A bug worth telling
 
-While testing on two phones, I renamed a shared list and every item in it disappeared, on both phones.
+While testing on a phone and an emulator, I renamed a shared list and every item in it disappeared, on both.
 
 The rename arrived as a changed row, and the app saved it with an "insert or replace". In SQLite, replace means delete and then insert. Deleting the list also deleted its items, because they belong to it.
 

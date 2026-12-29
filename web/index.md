@@ -44,6 +44,7 @@ Shared shopping list for couples. Solo developer, design to release.
 - **Result:** Live on Google Play, with unit, Compose and end-to-end tests that fail the build below 100% logic coverage.
 - **Stack:** Kotlin, Jetpack Compose, Hilt, Room, Supabase
 - [Google Play](https://play.google.com/store/apps/details?id=com.babegetthis.android)
+- [Case study](https://aabhashrai.com/work/babe-get-this)
 
 ### Sadaqa
 
@@ -54,6 +55,7 @@ Donation and ticketing app for a charity. Founding mobile engineer, first build 
 - **Result:** 60% of donations moved from web to app, and ticket sales beat a 10K target with 13K-14K sold.
 - **Stack:** Flutter, BLoC, Stripe, Firebase
 - [App Store](https://apps.apple.com/us/app/sadaqa/id6474403245) and [Google Play](https://play.google.com/store/apps/details?id=org.sadaqa.sadaqa)
+- [Case study](https://aabhashrai.com/work/sadaqa)
 
 ### Public IDPoor
 
@@ -63,6 +65,7 @@ Government social-support app in Cambodia. Solo mobile developer, built from scr
 - **Built:** An app for Cambodia's Ministry of Planning: interview requests, objections and feedback, ID-card scanning and Equity Card checks.
 - **Result:** Started from an empty project and built every screen alone, on a clean architecture with BLoC.
 - **Stack:** Flutter, BLoC, Clean Architecture
+- [Case study](https://aabhashrai.com/work/idpoor)
 
 ## Team projects
 
@@ -76,7 +79,11 @@ Government social-support app in Cambodia. Solo mobile developer, built from scr
 ## More on the site
 
 - [Work](https://aabhashrai.com/work)
+- [Services](https://aabhashrai.com/services)
+- [Flutter development](https://aabhashrai.com/services/flutter-development)
+- [Native Android development](https://aabhashrai.com/services/android-development)
 - [About](https://aabhashrai.com/about)
 - [Blog](https://aabhashrai.com/blog)
 - [Newsletter](https://aabhashrai.com/newsletter)
+- [Contact](https://aabhashrai.com/contact)
 - [Bunk, a browser game](https://aabhashrai.com/game/bunk)

@@ -107,34 +107,37 @@ class SiteTopBar extends StatelessWidget {
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final section in SiteSection.values) ...[
-                SiteTextLink(
-                  label: section.label,
-                  plain: true,
-                  fontSize: 18,
-                  selected: section == current,
-                  onTap: () => Navigator.of(sheetContext).pop(section),
-                ),
-                if (section == SiteSection.work)
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final section in SiteSection.values) ...[
                   SiteTextLink(
-                    label: 'Services',
+                    label: section.label,
                     plain: true,
                     fontSize: 18,
-                    onTap: () =>
-                        Navigator.of(sheetContext).pop(_servicesChoice),
+                    selected: section == current,
+                    onTap: () => Navigator.of(sheetContext).pop(section),
                   ),
+                  if (section == SiteSection.work)
+                    SiteTextLink(
+                      label: 'Services',
+                      plain: true,
+                      fontSize: 18,
+                      onTap: () =>
+                          Navigator.of(sheetContext).pop(_servicesChoice),
+                    ),
+                ],
+                SiteTextLink(
+                  label: 'Résumé',
+                  plain: true,
+                  fontSize: 18,
+                  onTap: () => Navigator.of(sheetContext).pop(_resumeChoice),
+                ),
               ],
-              SiteTextLink(
-                label: 'Résumé',
-                plain: true,
-                fontSize: 18,
-                onTap: () => Navigator.of(sheetContext).pop(_resumeChoice),
-              ),
-            ],
+            ),
           ),
         ),
       ),

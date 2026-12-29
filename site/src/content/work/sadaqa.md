@@ -4,14 +4,10 @@ title: Sadaqa, a donation and ticketing app
 description: How I built a Sydney charity's donation and event ticketing app in Flutter, from the first build to both stores, with Stripe, Apple Pay and Google Pay.
 lead: A Sydney charity could only take donations and sell event tickets through its website. I joined as the founding mobile engineer and built its iOS and Android app.
 poster: ../../images/projects/sadaqa_poster.jpg
-posterAlt: Two phones showing donation and event screens in the Sadaqa app
+posterAlt: Two phones showing donation appeals and the Quick Donate form in the Sadaqa app
 role: Founding mobile engineer, from the first build to release
 platforms: iOS and Android
 stack: [Flutter, Dart, BLoC, GoRouter, Stripe, Apple Pay, Google Pay, Firebase]
-results:
-  - 60% of donations moved from the website to the app
-  - 13,000 to 14,000 tickets sold, against a target of 10,000
-  - 20% fewer critical issues after adding live crash alerts
 links:
   - { label: See it on the App Store, address: 'https://apps.apple.com/us/app/sadaqa/id6474403245' }
   - { label: Get it on Google Play, address: 'https://play.google.com/store/apps/details?id=org.sadaqa.sadaqa' }
@@ -32,7 +28,7 @@ The charity's donations and event tickets both went through its website. It had 
 
 ## How it is put together
 
-It is one Flutter codebase for iOS and Android. It follows clean architecture, which keeps screens, business rules and data in separate layers, with BLoC holding the state of each screen and GoRouter handling navigation. I joined at an early stage of the product, so I laid down that structure as well as the features on top of it.
+It is one Flutter codebase for iOS and Android, built from an early stage of the product with BLoC. Ticket booking uses GoRouter and follows clean architecture, which keeps screens, business rules and data in separate layers.
 
 ## What changed
 
