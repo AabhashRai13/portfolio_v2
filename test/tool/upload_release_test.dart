@@ -35,13 +35,13 @@ echo "$call" >> "$CALLS"
 [ "$call" != "${FAIL_ON:-}" ]
 ''';
 
-/// Loses the server once the app and the files are sent, and is otherwise the
+/// Loses the server when the part named [before] is due, and is otherwise the
 /// real lftp.
-String _lftpThatLosesTheServer(String realLftp) =>
+String _lftpThatLosesTheServer(String realLftp, {String before = 'pages'}) =>
     '''
 #!/usr/bin/env bash
 case "\$2" in
-  */pages\\;*) echo 'mirror: Fatal error: max-retries exceeded' >&2; exit 1 ;;
+  */$before\\;*) echo 'mirror: Fatal error: max-retries exceeded' >&2; exit 1 ;;
 esac
 exec $realLftp "\$@"
 ''';
@@ -98,6 +98,7 @@ void main() {
         'files',
         'pages',
         'rules',
+        'home',
         'manifest',
         'delete',
       ]);
@@ -211,6 +212,22 @@ void main() {
       File('${release.path}/robots.txt').setLastModifiedSync(DateTime(2020));
       await upload(environment);
       expect(onServer()['robots.txt'], manifest.files['robots.txt']);
+    });
+
+    test('without the new rules, the old home page stays', () async {
+      putFiles(server, {'index.html': 'the old app', '.htaccess': 'old rules'});
+      final before = onServer();
+      final result = await upload({
+        ...environment,
+        'UPLOAD_PASSES': '1',
+        'PATH': pathWith({
+          'lftp': _lftpThatLosesTheServer(_realLftp!, before: 'rules'),
+        }, within: home),
+      });
+      expect(result.exitCode, 1);
+      final after = onServer();
+      expect(after, containsPair('index.html', before['index.html']));
+      expect(after, containsPair('pages/game.html', isNotNull));
     });
 
     test('an upload that cannot finish leaves the old site whole', () async {

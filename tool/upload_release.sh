@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Uploads a release so the site works at every moment: new files first, then the
-# pages that need them, then the server rules, and old files go last.
+# pages that need them, then the server rules, then the home page, and old files
+# go last.
 #
 #   tool/upload_release.sh <release folder> <remote folder>...
 #
@@ -62,16 +63,26 @@ choose_remote() {
   exit 1
 }
 
+# The home page waits for the rules, because older ones answer every address of
+# the app with it.
+part_of() {
+  case "$1" in
+    ./index.html) echo home ;;
+    *.html | *.md | *.txt | *.xml) echo pages ;;
+    *) echo files ;;
+  esac
+}
+
 # The folders with a name of their own for every content. A release from before
 # the phone and the games were split has the last one.
 app_folders=(phone-app game-app app)
 
 split_release() {
-  local folder other=()
+  local folder path part other=()
   mkdir "$parts/all"
   cp -R "$release/." "$parts/all/"
 
-  mkdir "$parts/apps" "$parts/files" "$parts/pages" "$parts/rules" "$parts/manifest"
+  mkdir "$parts/apps" "$parts/files" "$parts/pages" "$parts/rules" "$parts/home" "$parts/manifest"
   for folder in "${app_folders[@]}"; do
     other+=(! -path "./$folder/*")
     [ ! -d "$parts/all/$folder" ] || cp -Rp "$parts/all/$folder" "$parts/apps/"
@@ -80,10 +91,7 @@ split_release() {
   cp -p "$parts/all/deploy-manifest.json" "$parts/manifest/"
   (cd "$parts/all" && find . -type f "${other[@]}" ! -name .htaccess ! -name deploy-manifest.json) |
     while read -r path; do
-      case "$path" in
-        *.html | *.md | *.txt | *.xml) part=pages ;;
-        *) part=files ;;
-      esac
+      part=$(part_of "$path")
       mkdir -p "$parts/$part/$(dirname "$path")"
       cp -p "$parts/all/$path" "$parts/$part/$path"
     done
@@ -118,6 +126,7 @@ upload() {
     send files ./ --transfer-all &&
     send pages ./ --transfer-all &&
     send rules ./ --transfer-all &&
+    send home ./ --transfer-all &&
     send manifest ./ --transfer-all &&
     delete_unlisted
 }
