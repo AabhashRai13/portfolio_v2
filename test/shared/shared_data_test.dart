@@ -7,6 +7,7 @@ import 'package:my_portfolio/app/app.dart';
 import 'package:my_portfolio/constants/sns_links.dart';
 import 'package:my_portfolio/core/resources/styles/blog_palette.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
+import 'package:my_portfolio/features/about/data/about_content.dart';
 import 'package:my_portfolio/features/projects/data/static_project_summaries.dart';
 import 'package:my_portfolio/firebase_options.dart';
 
@@ -37,6 +38,12 @@ void main() {
       'linkedin': SnsLinks.linkedIn,
       'instagram': SnsLinks.instagram,
     });
+  });
+
+  test('the app and the HTML pages describe the same way of working', () {
+    expect(_shared('how_i_work')['steps'], [
+      for (final (:title, :body) in howIWork) {'title': title, 'body': body},
+    ]);
   });
 
   test('the home page introduces itself as the HTML pages do', () {
