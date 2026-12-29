@@ -141,39 +141,51 @@ svg {
   display: none;
 }
 
-@media (width >= 1000px) {
-  .menu > summary {
-    display: none;
-  }
-
-  .menu::details-content {
-    content-visibility: visible;
-    display: contents;
-  }
-
-  .menu nav {
-    display: flex;
-    gap: 12px;
-  }
+.menu {
+  order: 1;
 }
 
-@media (width < 1000px) {
-  .menu {
-    order: 1;
-  }
+.menu[open] nav {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  right: 16px;
+  display: grid;
+  padding: 12px 20px;
+  border: 1px solid var(--blog-border-soft);
+  border-radius: 24px;
+  background: var(--home-section-background);
+  box-shadow: 0 16px 32px var(--blog-shadow-color);
+  font-size: 18px;
+}
 
-  .menu[open] nav {
-    position: absolute;
-    z-index: 5;
-    left: 16px;
-    right: 16px;
-    display: grid;
-    padding: 12px 20px;
-    border: 1px solid var(--blog-border-soft);
-    border-radius: 24px;
-    background: var(--home-section-background);
-    box-shadow: 0 16px 32px var(--blog-shadow-color);
-    font-size: 18px;
+/* Only a browser that can show the links of a closed menu may lose its button. */
+@supports selector(::details-content) {
+  @media (width >= 1000px) {
+    .menu {
+      order: 0;
+    }
+
+    .menu > summary {
+      display: none;
+    }
+
+    .menu::details-content {
+      content-visibility: visible;
+      display: contents;
+    }
+
+    .menu nav,
+    .menu[open] nav {
+      position: static;
+      display: flex;
+      gap: 12px;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      font-size: inherit;
+    }
   }
 }
 

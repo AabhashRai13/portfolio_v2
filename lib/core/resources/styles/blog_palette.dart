@@ -61,7 +61,7 @@ class BlogPalette extends ThemeExtension<BlogPalette> {
     textMuted: Color(0xFF9A8C80),
     metaAccent: Color(0xFFBFA181),
     tagChipBackground: Color(0xFFF4EEEA),
-    tagChipForeground: Color(0xFF8B7D72),
+    tagChipForeground: Color(0xFF75685E),
     tagChipBorder: Color(0x29BFA181),
     headerGradient: <Color>[
       Color(0xFFFFFCF8),
