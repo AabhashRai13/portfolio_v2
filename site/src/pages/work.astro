@@ -37,7 +37,7 @@ const data = [
       <ul>
         {projects.map(({ name, about, poster, posterAlt, route }) => (
           <li>
-            <a href={route}>
+            <a href={route} draggable="false">
               <Image src={poster} alt={posterAlt} widths={[320, 640, 960]} sizes="(width >= 720px) 320px, 72vw" loading="eager" draggable="false" />
               <strong>{name}</strong>
               <span>{about}</span>
@@ -64,6 +64,7 @@ const data = [
 
 <style>
   .work {
+    --poster: 320px;
     overflow: clip;
     padding: 32px 24px 72px;
     text-align: center;
@@ -83,7 +84,7 @@ const data = [
 
   .stage {
     position: relative;
-    max-width: 880px;
+    max-width: calc(var(--poster) * 2.75);
     margin: 0 auto;
     padding: 32px 20px;
     border: 1px solid var(--home-glass-border);
@@ -111,12 +112,13 @@ const data = [
 
   li a {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     text-decoration: none;
   }
 
   img {
-    width: min(100%, 320px);
+    width: min(100%, var(--poster));
     border-radius: 28px;
     box-shadow: 0 24px 48px #0000004d;
   }
@@ -210,9 +212,13 @@ const data = [
     }
   }
 
+  .turning {
+    touch-action: pan-y;
+    user-select: none;
+  }
+
   .turning ul {
     grid-template-columns: 1fr;
-    touch-action: pan-y;
   }
 
   .turning li {
@@ -251,7 +257,42 @@ const data = [
 
   .turning li {
     justify-self: center;
-    width: min(320px, 72vw);
+    width: min(var(--poster), 72vw);
+  }
+
+  /* The stage is as wide as 2.75 posters, and its arrows reach past it. */
+  @media (width >= 720px) {
+    .work {
+      --poster: min(320px, (100vw - 96px) / 2.75);
+    }
+
+    .turning li span {
+      white-space: nowrap;
+    }
+  }
+
+  /* A low window gets smaller posters, to keep the pills and the last link in sight. */
+  @media (width >= 720px) and (height < 1000px) {
+    .work {
+      --rest-of-page: 432px;
+      --poster: clamp(200px, (100svh - var(--rest-of-page)) * 0.78, min(320px, (100vw - 96px) / 2.75));
+    }
+
+    .intro {
+      margin: 6px 0 16px;
+    }
+
+    .stage {
+      padding-block: 16px;
+    }
+
+    .pills {
+      margin-top: 4px;
+    }
+
+    .all {
+      margin-top: 8px;
+    }
   }
 
   @media (width < 720px) {

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 
 import { openChrome } from './chrome.mjs';
+import { handsOn } from './hands.mjs';
 
 const root = new URL('../dist/', import.meta.url).pathname;
 const { posts } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
@@ -49,7 +50,8 @@ function servedPicture(pathname) {
 const json = (value, status = 200) => ({ status, body: JSON.stringify(value) });
 const counted = (count) => () => json([{ result: { aggregateFields: { aggregate_0: { integerValue: String(count) } } } }]);
 const refused = () => json({ error: { status: 'PERMISSION_DENIED', message: 'refused', code: 403 } }, 403);
-const aMoment = () => new Promise((resume) => setTimeout(resume, 700));
+const wait = (milliseconds) => new Promise((resume) => setTimeout(resume, milliseconds));
+const aMoment = () => wait(700);
 const tokenScript = `{
   let passed;
   window.grecaptcha = { enterprise: {
@@ -222,6 +224,109 @@ test('the carousel turns by arrow, pill, key and side poster, and opens the midd
   assert.ok(await page.until(`location.pathname === '/work/idpoor'`));
 });
 
+const middleOf = (page) => page.run(`document.querySelector('[data-place=middle] strong').textContent`);
+const middlePoster = '[data-place=middle] a';
+const focusPoster = (page) => page.run(`document.querySelector('${middlePoster}').focus()`);
+const isPosterFocused = `document.activeElement === document.querySelector('${middlePoster}')`;
+
+test('an arrow key takes the focus along, so that Enter opens the project in the middle', async (t) => {
+  const page = await open(t, `${live}/work`);
+  const { press } = handsOn(page);
+  await focusPoster(page);
+  await press('ArrowRight');
+  assert.equal(await middleOf(page), 'Sadaqa');
+  assert.ok(await page.run(isPosterFocused));
+  await press('Enter');
+  assert.ok(await page.until(`location.pathname === '/work/sadaqa'`));
+});
+
+test('an arrow key on a pill leaves the focus there, and one with Alt is left to the browser', async (t) => {
+  const page = await open(t, `${live}/work`);
+  const { press } = handsOn(page);
+  await page.run(`document.querySelector('.pills button').focus()`);
+  await press('ArrowRight');
+  assert.equal(await middleOf(page), 'Sadaqa');
+  assert.ok(await page.run(`document.activeElement.matches('.pills button')`));
+  const alt = 1;
+  await press('ArrowRight', alt);
+  assert.equal(await middleOf(page), 'Sadaqa');
+});
+
+test('dragging a poster with the mouse turns the carousel and opens nothing', async (t) => {
+  const page = await open(t, `${live}/work`);
+  const { centreOf, click, drag } = handsOn(page);
+  const at = await centreOf(middlePoster);
+  await drag(at, -90);
+  assert.equal(await middleOf(page), 'Sadaqa');
+  await drag(at, 90);
+  assert.equal(await middleOf(page), 'Babe, Get This');
+  assert.equal(await page.run('location.pathname'), '/work');
+  await page.until(`document.getAnimations().length === 0`);
+  await click(at);
+  assert.ok(await page.until(`location.pathname === '/work/babe-get-this'`));
+});
+
+test('a drag that ends outside the carousel still counts, and Enter works right after one', async (t) => {
+  const page = await open(t, `${live}/work`);
+  const { centreOf, drag, press } = handsOn(page);
+  await drag(await centreOf(middlePoster), -640);
+  assert.equal(await middleOf(page), 'Sadaqa');
+  await focusPoster(page);
+  await press('Enter');
+  assert.ok(await page.until(`location.pathname === '/work/sadaqa'`));
+});
+
+test('a sideways swipe on a trackpad turns one step, and scrolling down turns none', async (t) => {
+  const page = await open(t, `${live}/work`);
+  const { centreOf, scroll } = handsOn(page);
+  const at = await centreOf(middlePoster);
+  for (const distance of [15, 30, 60, 40, 20, 5]) await scroll(at, distance);
+  assert.equal(await middleOf(page), 'Sadaqa');
+  await wait(400);
+  await scroll(at, -60);
+  assert.equal(await middleOf(page), 'Babe, Get This');
+  await wait(400);
+  await scroll(at, 45, 120);
+  assert.equal(await middleOf(page), 'Babe, Get This');
+});
+
+test('the carousel gives a visitor five seconds after a swipe, and waits under a finger', async (t) => {
+  const page = await open(t, `${live}/work`, { width: 390, height: 844 });
+  await page.command('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const { centreOf, hold, swipe } = handsOn(page);
+  await wait(2500);
+  await swipe(await centreOf(middlePoster), -90);
+  assert.equal(await middleOf(page), 'Sadaqa');
+  await wait(3100);
+  assert.equal(await middleOf(page), 'Sadaqa', 'it turned on the old clock');
+  const { x, bottom } = await page.run(`document.querySelector('.stage').getBoundingClientRect().toJSON()`);
+  await hold({ x: x + 20, y: bottom - 10 });
+  await wait(2400);
+  assert.equal(await middleOf(page), 'Sadaqa', 'it turned under a finger');
+});
+
+test('a screen reader hears which project is shown', async (t) => {
+  const page = await open(t, `${live}/work`);
+  const current = () => page.run(`[...document.querySelectorAll('.pills button')].map((pill) => pill.getAttribute('aria-current'))`);
+  assert.deepEqual(await current(), ['true', null, null]);
+  await page.run(`document.querySelector('.next').click()`);
+  assert.deepEqual(await current(), [null, 'true', null]);
+});
+
+for (const [width, height] of [[1440, 900], [1280, 720]]) {
+  test(`the way to every project is in sight on Work at ${width} × ${height}`, async (t) => {
+    const page = await open(t, `${live}/work`, { width, height });
+    const bottom = await page.run(`document.querySelector('.all a').getBoundingClientRect().bottom`);
+    assert.ok(bottom <= height, `it ends at ${bottom}`);
+    const isCentred = `(({ x, width }) => Math.abs(x + width / 2 - innerWidth / 2) < 1)(document.querySelector('[data-place=middle] img').getBoundingClientRect())`;
+    for (let turns = 0; turns < 3; turns++) {
+      await page.until(`document.getAnimations().length === 0`);
+      assert.ok(await page.run(isCentred), `${await middleOf(page)} is off centre`);
+      await page.run(`document.querySelector('.next').click()`);
+    }
+  });
+}
+
 for (const width of [1440, 390]) {
   test(`the video plays at the size of its picture at ${width} px, and is not a way out`, async (t) => {
     const page = await open(t, `${live}/about`, { width, height: 900 });
@@ -232,6 +337,15 @@ for (const width of [1440, 390]) {
     assert.deepEqual(await sizeOf('.video iframe'), picture);
     assert.ok(picture[0] > width / 3 && Math.abs(picture[0] / picture[1] - 16 / 9) < 0.02);
     assert.ok(!(await page.run(`dataLayer.some(([, event]) => event === 'outbound_click')`)));
+  });
+}
+
+for (const width of [720, 768, 1024]) {
+  test(`all three posters fit a window of ${width} px`, async (t) => {
+    const page = await open(t, `${live}/work`, { width, height: 1024 });
+    await page.until(`document.getAnimations().length === 0`);
+    const edges = await page.run(`[...document.querySelectorAll('.stage :is(img, button)')].flatMap((part) => { const { left, right } = part.getBoundingClientRect(); return [left, right]; })`);
+    assert.ok(Math.min(...edges) >= 0 && Math.max(...edges) <= width, edges.join());
   });
 }
 
