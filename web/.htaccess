@@ -11,6 +11,8 @@ AddDefaultCharset UTF-8
   # keeps its slash, because the host adds one and the two would never settle.
   RewriteCond %{HTTP_HOST} ^www\.aabhashrai\.com$ [NC]
   RewriteRule ^(?:index|(.*?))(?:\.html)?/?$ https://aabhashrai.com/$1 [R=301,L]
+  # The app asks for its own files by their full names, .html ones included.
+  RewriteRule ^app/ - [L]
   RewriteCond %{THE_REQUEST} \s/index\.html[\s?]
   RewriteRule ^ / [R=301,L]
   RewriteCond %{THE_REQUEST} \s/([^/\s?][^\s?]*?)\.html/?[\s?]

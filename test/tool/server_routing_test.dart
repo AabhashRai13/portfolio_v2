@@ -35,6 +35,8 @@ const _answers = <String, (int, String)>{
   '/nope': (404, _missing),
   '/robots.txt': (200, 'User-agent'),
   '/blog-media/cover.png': (200, 'picture'),
+  '/app/0123456789ab/assets/player.html': (200, 'video player'),
+  '/app/0123456789ab/nope.js': (404, _missing),
 };
 
 void main() {
@@ -55,6 +57,7 @@ void main() {
       write('resume.pdf', 'resume');
       write('icons/favicon-32x32.png', 'icon');
       write('blog-media/cover.png', 'picture');
+      write('app/0123456789ab/assets/player.html', 'video player');
       site = await ApacheSite.serve(root);
     });
 
