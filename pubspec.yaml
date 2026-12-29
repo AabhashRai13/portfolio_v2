@@ -13,9 +13,7 @@ dependencies:
     sdk: flutter
   universal_html: ^2.3.0
   url_launcher: ^6.3.2
-  google_fonts: ^6.3.2
   font_awesome_flutter: ^11.0.0
-  emailjs: ^4.0.0
   equatable: ^2.0.8
   go_router: ^16.2.1
   get_it: ^8.2.0
@@ -50,14 +48,24 @@ flutter:
       fonts:
         - asset: assets/fonts/ArchivoExtraCondensed-Black.ttf
           weight: 900
-    - family: ArchivoCondensed
-      fonts:
-        - asset: assets/fonts/ArchivoCondensed-ExtraBold.ttf
-          weight: 800
     - family: IBMPlexMono
       fonts:
         - asset: assets/fonts/IBMPlexMono-Medium.ttf
           weight: 500
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-400.woff2
+          weight: 400
+        - asset: assets/fonts/Poppins-500.woff2
+          weight: 500
+        - asset: assets/fonts/Poppins-600.woff2
+          weight: 600
+        - asset: assets/fonts/Poppins-700.woff2
+          weight: 700
+    # Flutter fetches this family from Google unless the app has one of the name.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Poppins-400.woff2
     - family: BunkPixel
       fonts:
         - asset: assets/fonts/BunkPixel.ttf

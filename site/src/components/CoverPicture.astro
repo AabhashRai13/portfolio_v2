@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 
-import { pictures } from '../lib/posts';
+import { originalOf, pictures } from '../lib/posts';
 
 interface Props {
   cover: string;
@@ -15,12 +15,13 @@ interface Props {
 }
 
 const { cover, widths, sizes, ...shown } = Astro.props;
-const { src, width, height, canResize } = pictures[cover];
+const { src, width, height } = pictures[cover];
+const original = originalOf(pictures[cover]);
 ---
 
 {
-  canResize ? (
-    <Image src={src} width={width!} height={height!} format="webp" widths={widths} sizes={sizes} {...shown} />
+  original ? (
+    <Image src={original} width={width!} height={height!} format="webp" widths={widths} sizes={sizes} {...shown} />
   ) : (
     <img src={src} width={width} height={height} {...shown} />
   )

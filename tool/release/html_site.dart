@@ -20,6 +20,9 @@ class HtmlSite {
           formerSlugs: (post['formerSlugs']! as List).cast<String>(),
         ),
     ];
+    if (!files.containsKey(_home)) {
+      throw ReleaseException('${build.path} has no home page');
+    }
     for (final (id: _, :slug, formerSlugs: _) in posts) {
       if (!files.containsKey('blog/$slug.html')) {
         throw ReleaseException('The post $slug has no page in ${build.path}');
@@ -36,9 +39,13 @@ class HtmlSite {
   /// the same name, such as /blog and /blog/a-post, would confuse it.
   static const String pagesFolder = 'pages/';
   static const String assetsFolder = '_astro/';
+
+  /// The one page the games share, whichever of them it opens.
+  static const String gamesPage = '${pagesFolder}game.html';
+  static const String _home = 'index.html';
   static const String _redirectsGoHere = '  # Former blog addresses go here.\n';
   static final RegExp _appRoutes = RegExp(
-    r'RewriteRule (\S+) /index\.html \[L\]',
+    r'RewriteRule (\S+) /pages/game\.html \[L\]',
   );
 
   final Map<String, File> _files;
@@ -52,13 +59,18 @@ class HtmlSite {
   static String addressOf(String path) =>
       '/${path.substring(pagesFolder.length, path.length - '.html'.length)}';
 
-  void addTo(ReleaseFolder release, {required String assetRules}) {
-    _files.forEach(
-      (path, file) => release.add(
-        file,
-        path.endsWith('.html') ? '$pagesFolder$path' : path,
-      ),
-    );
+  void addTo(
+    ReleaseFolder release, {
+    required String assetRules,
+    required String Function(String home) finishHome,
+  }) {
+    _files.forEach((path, file) {
+      if (path == _home) {
+        release.addText(path, finishHome(file.readAsStringSync()));
+      } else {
+        release.add(file, path.endsWith('.html') ? '$pagesFolder$path' : path);
+      }
+    });
     release.addText('$assetsFolder.htaccess', assetRules);
   }
 

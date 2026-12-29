@@ -27,10 +27,28 @@ Firestore calls in the app go through `FirestoreRequestHandler`, which returns
 
 ## Pages are HTML, and Flutter is for what moves
 
-Work, About, Contact, Newsletter, Services and the case studies are HTML pages in `site/`,
-for the same reason as the blog. Flutter still draws the landing with its phone, and the
-games. Everything the app links to beyond those is a page of its own, so opening one
-leaves the app.
+Every page is HTML from `site/`, for the same reason as the blog. Flutter draws two
+things: the phone on the home page and the games. They are separate builds from the same
+code, `lib/main_phone.dart` and `lib/main.dart`, so the phone brings no game and no
+Firebase with it.
+
+The home page arrives with a phone drawn in CSS, whose tiles are ordinary links. On a
+window at least 1000 px wide, `site/src/scripts/phone.ts` loads Flutter and swaps the real
+phone in. If that fails the drawing stays, and a narrower window never downloads Flutter.
+The page owns the address, the theme, analytics and the contact service; the phone tells
+it what happened through `lib/phone/phone_host.dart`.
+
+Flutter's box covers the whole first screen, or its edge would cut off a dragged phone.
+The box lets every pointer through, and only the phone itself stops them: its semantics
+node is opaque, which is what the browser goes by. Around the phone the page scrolls,
+takes clicks and lets its words be selected as if Flutter were not there.
+`npm run test:phone` tries that with the real build.
+
+Only the Latin letters of Poppins ship with the apps. When someone types another script or
+an emoji in the phone's contact form, Flutter fetches a Noto font for it from Google. That
+is accepted: hosting the hundreds of files Flutter may ask for is not worth it, and without
+them such a message would show as empty boxes. Nothing but CanvasKit comes from Google
+otherwise.
 
 ## Project data lives in the code
 
@@ -56,10 +74,11 @@ Only a post that is missing or malformed may stop a deploy. How one is written m
 the page checks are strict about what the code makes and only note what a writer should
 look at, such as a dead link. `npm run test:odd-posts` keeps it that way.
 
-The snapshot also looks at every picture. Ours are made smaller by the build, and their
-address holds a hash of their contents, so one replaced under the same name reaches readers
-who have the old one. Another site's picture stays where it is. One that cannot be read is
-shown without a size, with a warning in the run.
+The snapshot also downloads every picture, so the build itself needs no network. It tries
+our own site for about a minute before it gives up and stops the deploy. Ours are made
+smaller by the build, and their address holds a hash of their contents, so one replaced
+under the same name reaches readers who have the old one. Another site's picture stays
+where it is. One that cannot be read is shown without a size, with a warning in the run.
 
 What the app and the HTML pages share, such as colours and contact details, is in
 `shared/`. A test fails when the app differs from it.
@@ -75,9 +94,10 @@ live site.
 Search engines are verified with a DNS record. A verification file ending in `.html`
 would be redirected away from its address.
 
-## Each build of the app has its own folder
+## Each build of an app has its own folder
 
-The app is served from `/app/<hash>/`, named after its contents, while its pages keep
+The apps are served from `/phone-app/<hash>/` and `/game-app/<hash>/`, named after their
+contents, while pages keep
 their addresses. Browsers can then keep every file for a year, and an update can never
 mix old files with new. The previous build stays for one more deploy, for pages someone
 already has open. The audio package does not know about this folder, so the game gives it
@@ -87,7 +107,9 @@ the whole address of each sound.
 
 Merging into `main` runs `.github/workflows/deploy.yml`. Deploys queue and are never
 cut short. New files go up first, then the pages that use them, then the server rules,
-and old files are deleted last, so a stalled upload leaves the site working.
+then the home page, and old files are deleted last, so a stalled upload leaves the site
+working. The home page waits for the rules because older ones answer every address of the
+app with it.
 `blog-media/`, where blog images are uploaded by hand, is never touched.
 
 Each release is stored before it is uploaded, so one that goes wrong half way can still

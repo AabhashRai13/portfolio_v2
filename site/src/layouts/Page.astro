@@ -6,7 +6,9 @@ import '@fontsource/poppins/latin-700.css';
 import '@fontsource/poppins/latin-800.css';
 import poppinsRegular from '@fontsource/poppins/files/poppins-latin-400-normal.woff2?url';
 import poppinsBold from '@fontsource/poppins/files/poppins-latin-700-normal.woff2?url';
+import mono from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2?url';
 import display from '../fonts/archivo-extra-condensed-black.woff2?url';
+import tagline from '../fonts/archivo-condensed-extrabold.woff2?url';
 import '../styles/global.css';
 import TopBar from '../components/TopBar.astro';
 import { addressOf, site } from '../lib/site';
@@ -22,14 +24,16 @@ interface Props {
   /** What analytics calls the page, when that is not its route. */
   screen?: string;
   data?: Record<string, unknown>[];
+  /** Home has its own way in. */
+  hasTopBar?: boolean;
 }
 
-const { route, title, description, type = 'website', screen = route, data = [] } = Astro.props;
+const { route, title, description, type = 'website', screen = route, data = [], hasTopBar = true } = Astro.props;
 const address = addressOf(route);
 const image = new URL(Astro.props.image ?? site.socialImage, site.url).href;
 const imageAlt = Astro.props.imageAlt ?? site.title;
 /** Asked for at once, or the top of the page would jump when they arrive. */
-const fontsAtTheTop = [display, poppinsRegular, poppinsBold];
+const fontsAtTheTop = hasTopBar ? [display, poppinsRegular, poppinsBold] : [display, tagline, mono];
 const graph = { '@context': 'https://schema.org', '@graph': data };
 ---
 
@@ -61,7 +65,7 @@ const graph = { '@context': 'https://schema.org', '@graph': data };
   </head>
   <body>
     <a class="skip" href="#content">Skip to the content</a>
-    <TopBar route={route} />
+    {hasTopBar && <TopBar route={route} />}
     <main id="content"><slot /></main>
     <script>
       import '../scripts/page';

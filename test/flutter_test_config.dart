@@ -18,10 +18,6 @@ Future<void> _loadSiteFonts() async {
     'ArchivoExtraCondensed',
     'assets/fonts/ArchivoExtraCondensed-Black.ttf',
   );
-  await _loadFont(
-    'ArchivoCondensed',
-    'assets/fonts/ArchivoCondensed-ExtraBold.ttf',
-  );
   await _loadFont('IBMPlexMono', 'assets/fonts/IBMPlexMono-Medium.ttf');
 }
 

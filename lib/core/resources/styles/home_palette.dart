@@ -118,7 +118,7 @@ class HomePalette extends ThemeExtension<HomePalette> {
       Color(0xFFE6A4A4),
     ],
     shadowColor: Color(0xFF000000),
-    taglineText: Color(0xFFA67B5B),
+    taglineText: Color(0xFF6B4F3A),
     linkActive: Color(0xFF9E4F52),
     mediaForeground: Color(0xFFFFFFFF),
     stageGlow: <Color>[

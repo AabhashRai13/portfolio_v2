@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'flutter_build.dart';
 import 'html_site.dart';
 import 'release_manifest.dart';
 
@@ -104,7 +105,7 @@ class LiveCheck {
     'index.html' => '/',
     '404.html' => _missingAddress,
     _ when path.startsWith(HtmlSite.pagesFolder) => HtmlSite.addressOf(path),
-    _ when path.endsWith('.html') && !path.startsWith('app/') =>
+    _ when path.endsWith('.html') && !FlutterApp.isIn(path) =>
       '/${path.substring(0, path.length - '.html'.length)}',
     _ => '/$path',
   };
@@ -122,10 +123,12 @@ class LiveCheck {
     ReleaseManifest manifest,
     List<String> notes,
   ) async {
-    final path = '/${manifest.appFolder}/main.dart.js';
-    final cache = (await _ask(path, method: 'HEAD'))?.cache;
-    if (cache == null || !cache.contains('immutable')) {
-      notes.add('$path is not kept for a year: ${cache ?? 'no rule'}.');
+    for (final folder in manifest.appFolders) {
+      final path = '/$folder/main.dart.js';
+      final cache = (await _ask(path, method: 'HEAD'))?.cache;
+      if (cache == null || !cache.contains('immutable')) {
+        notes.add('$path is not kept for a year: ${cache ?? 'no rule'}.');
+      }
     }
   }
 

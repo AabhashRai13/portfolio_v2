@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_tile_preview.dart';
@@ -12,6 +12,7 @@ class LandingTile extends StatelessWidget {
     required this.onHover,
     required this.onFocusChange,
     required this.onTap,
+    this.isLink = false,
     super.key,
   });
 
@@ -21,14 +22,17 @@ class LandingTile extends StatelessWidget {
   final ValueChanged<bool> onHover;
   final ValueChanged<bool> onFocusChange;
   final VoidCallback onTap;
+  final bool isLink;
 
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = _colors(context, section);
+    final (background, foreground, words) = _colors(context);
 
     return RepaintBoundary(
       child: Semantics(
-        button: true,
+        // Or it would become one with the phone around it.
+        container: true,
+        button: !isLink,
         label: 'Open ${section.label}',
         child: AnimatedContainer(
           duration: MediaQuery.disableAnimationsOf(context)
@@ -53,33 +57,33 @@ class LandingTile extends StatelessWidget {
                 onFocusChange: onFocusChange,
                 hoverColor: Colors.transparent,
                 focusColor: Colors.transparent,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ExcludeSemantics(
-                      child: LandingTilePreview(
+                child: ExcludeSemantics(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      LandingTilePreview(
                         section: section,
                         foreground: foreground,
                       ),
-                    ),
-                    Positioned(
-                      left: 12,
-                      top: 10,
-                      child: Text(
-                        section.label.toUpperCase(),
-                        style: SiteText.label(foreground, size: 11),
-                      ),
-                    ),
-                    if (active)
                       Positioned(
-                        right: 10,
-                        bottom: 8,
+                        left: 12,
+                        top: 10,
                         child: Text(
-                          'OPEN →',
-                          style: SiteText.label(foreground, size: 10),
+                          section.label.toUpperCase(),
+                          style: SiteText.label(words, size: 11),
                         ),
                       ),
-                  ],
+                      if (active)
+                        Positioned(
+                          right: 10,
+                          bottom: 8,
+                          child: Text(
+                            'OPEN →',
+                            style: SiteText.label(words, size: 10),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -89,18 +93,26 @@ class LandingTile extends StatelessWidget {
     );
   }
 
-  (Color, Color) _colors(BuildContext context, SiteSection section) {
+  /// The tile, what is drawn on it, and its small words.
+  (Color, Color, Color) _colors(BuildContext context) {
     final palette = Theme.of(context).homePalette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onPink = isDark ? palette.sectionBackground : palette.textStrong;
+    final onTan = isDark ? palette.sectionBackground : palette.shadowColor;
     return switch (section) {
-      SiteSection.work => (palette.secondaryAccent, palette.textStrong),
-      SiteSection.about => (palette.textStrong, palette.mediaForeground),
-      SiteSection.writing => (palette.textStrong, palette.sectionBackground),
-      SiteSection.contact => (
-        palette.primaryAccent,
-        Theme.of(context).brightness == Brightness.dark
-            ? palette.sectionBackground
-            : palette.textStrong,
+      SiteSection.work => (palette.secondaryAccent, onPink, onPink),
+      // The words lie on the light part of the photo.
+      SiteSection.about => (
+        palette.textStrong,
+        palette.mediaForeground,
+        palette.shadowColor,
       ),
+      SiteSection.writing => (
+        palette.textStrong,
+        palette.sectionBackground,
+        palette.sectionBackground,
+      ),
+      SiteSection.contact => (palette.primaryAccent, onTan, onTan),
     };
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsHitTestBehavior;
+
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
@@ -13,6 +15,8 @@ class LandingPhone extends StatelessWidget {
   final Widget child;
   final LandingPhoneMotionController motion;
   final bool interactive;
+
+  static const Size size = Size(300, 550);
 
   static const Key motionKey = ValueKey<String>('landing-phone-motion');
 
@@ -49,7 +53,14 @@ class LandingPhone extends StatelessWidget {
         key: motionKey,
         alignment: Alignment.center,
         transform: motion.transform,
-        child: frame,
+        // The box around the phone lets every pointer through to the page. This
+        // is where the browser stops one for Flutter.
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          hitTestBehavior: SemanticsHitTestBehavior.opaque,
+          child: frame,
+        ),
       ),
       child: MouseRegion(
         onEnter: (_) => motion.setHovered(isHovered: true),
@@ -65,9 +76,8 @@ class LandingPhone extends StatelessWidget {
               : null,
           onPanUpdate: interactive ? motion.onPanUpdate : null,
           onPanEnd: interactive ? motion.onPanEnd : null,
-          child: SizedBox(
-            width: 300,
-            height: 550,
+          child: SizedBox.fromSize(
+            size: size,
             child: Stack(
               clipBehavior: Clip.none,
               children: [

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
 import 'package:my_portfolio/features/contact/presentation/views/phone_contact_form.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_screen_view_model.dart';
@@ -10,14 +10,16 @@ import 'package:my_portfolio/features/landing/presentation/widgets/landing_widge
 class LandingPhoneStage extends StatefulWidget {
   const LandingPhoneStage({
     required this.motion,
-    required this.onOpenWidget,
-    this.entrance,
+    required this.newContact,
+    required this.onFollowByKey,
     super.key,
   });
 
   final LandingPhoneMotionController motion;
-  final ValueChanged<SiteSection> onOpenWidget;
-  final Animation<double>? entrance;
+  final ContactController Function() newContact;
+
+  /// Opens a tile's page for a key press.
+  final ValueChanged<String> onFollowByKey;
 
   @override
   State<LandingPhoneStage> createState() => _LandingPhoneStageState();
@@ -49,13 +51,13 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
           child: _screen.contactOpen
               ? PhoneContactForm(
                   key: const ValueKey<String>('phone-contact-form'),
+                  newController: widget.newContact,
                   onClose: _screen.closeContact,
                 )
               : LandingWidgetGrid(
                   key: const ValueKey<String>('phone-widget-grid'),
-                  entrance: widget.entrance,
-                  onOpen: (section) =>
-                      _screen.open(section, navigate: widget.onOpenWidget),
+                  onOpenContact: _screen.openContact,
+                  onFollowByKey: widget.onFollowByKey,
                 ),
         ),
       ),

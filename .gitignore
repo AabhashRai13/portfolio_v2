@@ -60,3 +60,4 @@ site/node_modules/
 site/dist/
 site/.astro/
 site/snapshot.json
+site/snapshot-pictures/

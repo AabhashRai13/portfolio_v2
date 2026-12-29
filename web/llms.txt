@@ -2,7 +2,7 @@
 
 > Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications. 6+ years building iOS and Android apps for charities, healthcare, government and NGOs.
 
-Every page but the home page and the game is plain HTML and can be read without JavaScript. The Markdown profile below carries the home page's content as text.
+Every page is plain HTML and can be read without JavaScript, except the game. The Markdown profile below sums them up as text.
 
 ## Profile
 

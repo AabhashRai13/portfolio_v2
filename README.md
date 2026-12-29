@@ -17,11 +17,11 @@
 
 ## What's inside
 
-A Flutter Web landing page with a phone you can pick up, and Bunk: a third-person
+Plain HTML pages, written by Astro in `site/`: home, work and case studies, services,
+about, contact, the newsletter, and a blog whose posts come from Firestore. Flutter Web
+draws what moves: the phone you can pick up on the home page, and Bunk, a third-person
 stealth game, not linked from the site yet, in which you sneak out of school past three
-rivals and two teachers. Bunk does not download until you open it. Every other page is
-plain HTML, written by Astro in `site/`: work and case studies, services, about, contact,
-the newsletter, and a blog whose posts come from Firestore. Backend is Firebase
+rivals and two teachers. Backend is Firebase
 (Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR merged to
 `main`.
 
@@ -44,8 +44,9 @@ lib/
 ├── app/             # Composition root: routing, DI, root widget
 ├── core/            # Shared primitives: Command<T>, errors, theme, services
 ├── constants/       # Colors, sizes, breakpoints
+├── phone/           # The phone on the home page, and what it tells the page
 └── features/
-    ├── landing/
+    ├── landing/         # the phone, its tiles and how it moves
     ├── contact/
     └── neon_protocol/
         ├── data/         # the school's map, story, saved settings
@@ -57,7 +58,18 @@ lib/
 
 ```bash
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome    # the games
+cd site && npm install && npm run snapshot -- --nothing-live && npm run dev    # the pages
+```
+
+The home page shows its drawn phone there. The real one needs a whole release:
+
+```bash
+flutter build web --release
+flutter build web --release -t lib/main_phone.dart -o build/phone
+(cd site && npm run build)
+dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)"
+(cd site && npm run test:phone)    # uses it in Chrome
 ```
 
 The game's sounds are CC0 recordings, credited in

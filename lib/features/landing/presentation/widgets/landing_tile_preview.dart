@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_looping_preview.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/previews/about_tile_preview.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/previews/contact_tile_preview.dart';

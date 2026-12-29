@@ -10,11 +10,7 @@ void main() {
     expect(PortfolioApp.title, title.replaceAll('&amp;', '&'));
   });
 
-  test('no EmailJS private key reaches the app', () {
-    final contactForm = File(
-      'lib/features/contact/data/repositories/email_js_contact_repository.dart',
-    ).readAsStringSync();
-    expect(contactForm, isNot(contains('rivateKey')));
+  test('no EmailJS private key reaches a build', () {
     for (final workflow in Directory('.github/workflows').listSync()) {
       expect(
         File(workflow.path).readAsStringSync(),

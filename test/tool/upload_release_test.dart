@@ -35,13 +35,13 @@ echo "$call" >> "$CALLS"
 [ "$call" != "${FAIL_ON:-}" ]
 ''';
 
-/// Loses the server once the app and the files are sent, and is otherwise the
+/// Loses the server when the part named [before] is due, and is otherwise the
 /// real lftp.
-String _lftpThatLosesTheServer(String realLftp) =>
+String _lftpThatLosesTheServer(String realLftp, {String before = 'pages'}) =>
     '''
 #!/usr/bin/env bash
 case "\$2" in
-  */pages\\;*) echo 'mirror: Fatal error: max-retries exceeded' >&2; exit 1 ;;
+  */$before\\;*) echo 'mirror: Fatal error: max-retries exceeded' >&2; exit 1 ;;
 esac
 exec $realLftp "\$@"
 ''';
@@ -55,11 +55,11 @@ void main() {
 
   setUp(() async {
     home = await Directory.systemTemp.createTemp('upload_');
-    build = Directory('${home.path}/build');
+    build = gamesIn(home);
     release = Directory('${home.path}/release');
     server = Directory('${home.path}/server')..createSync();
-    putSampleBuild(build);
-    manifest = assembleSample(build: build, into: release);
+    putSampleBuilds(home);
+    manifest = assembleSample(home: home, into: release);
   });
 
   tearDown(() => home.delete(recursive: true));
@@ -94,10 +94,11 @@ void main() {
       expect((await upload(environment)).exitCode, 0);
       expect(calls.readAsLinesSync(), [
         'find',
-        'app',
+        'apps',
         'files',
         'pages',
         'rules',
+        'home',
         'manifest',
         'delete',
       ]);
@@ -111,7 +112,7 @@ void main() {
       });
       expect(result.exitCode, 1);
       expect(result.stderr, contains('incomplete after 2 passes'));
-      const oneTry = ['find', 'app', 'files', 'pages'];
+      const oneTry = ['find', 'apps', 'files', 'pages'];
       expect(calls.readAsLinesSync(), [...oneTry, ...oneTry]);
     });
 
@@ -213,11 +214,30 @@ void main() {
       expect(onServer()['robots.txt'], manifest.files['robots.txt']);
     });
 
+    test('without the new rules, the old home page stays', () async {
+      putFiles(server, {'index.html': 'the old app', '.htaccess': 'old rules'});
+      final before = onServer();
+      final result = await upload({
+        ...environment,
+        'UPLOAD_PASSES': '1',
+        'PATH': pathWith({
+          'lftp': _lftpThatLosesTheServer(_realLftp!, before: 'rules'),
+        }, within: home),
+      });
+      expect(result.exitCode, 1);
+      final after = onServer();
+      expect(after, containsPair('index.html', before['index.html']));
+      expect(after, containsPair('pages/game.html', isNotNull));
+    });
+
     test('an upload that cannot finish leaves the old site whole', () async {
       await upload(environment);
       final before = onServer();
       putFiles(build, {'main.dart.js': 'newer app', '404.html': 'newer page'});
-      final newerApp = assembleSample(build: build, into: release).appFolder;
+      final newerApp = assembleSample(
+        home: home,
+        into: release,
+      ).appFolders.last;
       final result = await upload({
         ...environment,
         'UPLOAD_PASSES': '2',

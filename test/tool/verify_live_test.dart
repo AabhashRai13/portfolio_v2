@@ -17,12 +17,11 @@ void main() {
 
     setUp(() async {
       home = await Directory.systemTemp.createTemp('live_');
-      final build = Directory('${home.path}/build');
-      putSampleBuild(build);
+      putSampleBuilds(home);
       release = Directory('${home.path}/release');
       live = Directory('${home.path}/live');
-      manifest = assembleSample(build: build, into: release);
-      assembleSample(build: build, into: live);
+      manifest = assembleSample(home: home, into: release);
+      assembleSample(home: home, into: live);
     });
 
     tearDown(() => home.delete(recursive: true));
@@ -62,15 +61,15 @@ void main() {
 
     test('is caught with a file of the app missing', () async {
       File(
-        '${live.path}/${manifest.appFolder}/main.dart.js_1.part.js',
+        '${live.path}/${manifest.appFolders.last}/main.dart.js_1.part.js',
       ).deleteSync();
       expect((await check()).problems, [
-        '/${manifest.appFolder}/main.dart.js_1.part.js answered 404, not 200.',
+        '/${manifest.appFolders.last}/main.dart.js_1.part.js answered 404, not 200.',
       ]);
     });
 
     test('is caught with an empty file of the app', () async {
-      final part = '${manifest.appFolder}/main.dart.js_1.part.js';
+      final part = '${manifest.appFolders.last}/main.dart.js_1.part.js';
       putFiles(live, {part: ''});
       expect((await check()).problems, [
         '/$part is not the $part that was sent.',
@@ -144,7 +143,7 @@ void main() {
 
     test('is caught still being another release', () async {
       assembleSample(
-        build: Directory('${home.path}/build'),
+        home: home,
         into: live,
         builtAt: DateTime.utc(2026),
       );
@@ -154,7 +153,7 @@ void main() {
     });
 
     test('is noted when browsers would not keep the app', () async {
-      File('${live.path}/${manifest.appFolder}/.htaccess').deleteSync();
+      File('${live.path}/${manifest.appFolders.last}/.htaccess').deleteSync();
       final report = await check();
       expect(report.problems, isEmpty);
       expect(report.notes.single, contains('is not kept for a year'));

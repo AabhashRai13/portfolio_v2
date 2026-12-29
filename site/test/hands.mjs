@@ -1,32 +1,42 @@
 /** Moves a mouse, a finger or keys the way a visitor would, on a page of test/chrome.mjs. */
 export function handsOn({ command, run }) {
-  const keys = { Tab: 9, Enter: 13, ' ': 32, ArrowLeft: 37, ArrowRight: 39 };
+  const keys = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageDown: 34, ArrowLeft: 37, ArrowRight: 39, ArrowDown: 40 };
   const written = { Enter: '\r', ' ': ' ' };
   const mouse = (type, { x, y }, more = {}) =>
     command('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more });
   const touch = (type, ...touchPoints) => command('Input.dispatchTouchEvent', { type, touchPoints });
-  const path = ({ x, y }, distance) => [0.25, 0.5, 0.75, 1].map((part) => ({ x: x + distance * part, y }));
+  const path = ({ x, y }, across, down) => Array.from({ length: 20 }, (_, step) => (step + 1) / 20).map((part) => ({ x: x + across * part, y: y + down * part }));
+
+  const letGo = (at) => mouse('mouseReleased', at);
+
+  /** Leaves the button down. */
+  async function pull(from, across, down = 0) {
+    await mouse('mousePressed', from);
+    for (const at of path(from, across, down)) await mouse('mouseMoved', at);
+  }
 
   return {
+    pull,
+    letGo,
     centreOf: (selector) =>
       run(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector('${selector}').getBoundingClientRect())`),
     async press(key, modifiers = 0) {
       const event = { key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: keys[key], modifiers };
-      await command('Input.dispatchKeyEvent', { type: 'keyDown', text: written[key], ...event });
+      await command('Input.dispatchKeyEvent', { type: written[key] ? 'keyDown' : 'rawKeyDown', text: written[key], ...event });
       await command('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
     },
+    point: (at) => mouse('mouseMoved', at, { button: 'none', buttons: 0 }),
     async click(at) {
       await mouse('mousePressed', at);
-      await mouse('mouseReleased', at);
+      await letGo(at);
     },
-    async drag(from, distance) {
-      await mouse('mousePressed', from);
-      for (const at of path(from, distance)) await mouse('mouseMoved', at);
-      await mouse('mouseReleased', path(from, distance).at(-1));
+    async drag(from, across, down = 0) {
+      await pull(from, across, down);
+      await letGo({ x: from.x + across, y: from.y + down });
     },
-    async swipe(from, distance) {
+    async swipe(from, across, down = 0) {
       await touch('touchStart', from);
-      for (const at of path(from, distance)) await touch('touchMove', at);
+      for (const at of path(from, across, down)) await touch('touchMove', at);
       await touch('touchEnd');
     },
     hold: (at) => touch('touchStart', at),

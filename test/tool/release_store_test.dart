@@ -11,14 +11,12 @@ import '../helpers/stand_in_tools.dart';
 
 void main() {
   late Directory home;
-  late Directory build;
   late Directory shelf;
   late Map<String, String> environment;
 
   setUp(() async {
     home = await Directory.systemTemp.createTemp('store_');
-    build = Directory('${home.path}/build');
-    putSampleBuild(build);
+    putSampleBuilds(home);
     shelf = Directory('${home.path}/shelf')..createSync();
     environment = {
       'PATH': pathWith({'gh': githubStandIn}, within: home),
@@ -36,7 +34,7 @@ void main() {
   ReleaseManifest saveOneFrom(int day) {
     final release = Directory('${home.path}/release-$day');
     final manifest = assembleSample(
-      build: build,
+      home: home,
       into: release,
       builtAt: DateTime.utc(2026, 12, day),
     );

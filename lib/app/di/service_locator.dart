@@ -12,9 +12,6 @@ import 'package:my_portfolio/core/services/firestore_request_handler.dart';
 import 'package:my_portfolio/core/services/live_site.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
 import 'package:my_portfolio/core/services/theme_preference_store.dart';
-import 'package:my_portfolio/features/contact/data/repositories/email_js_contact_repository.dart';
-import 'package:my_portfolio/features/contact/domain/repositories/contact_repository.dart';
-import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_records_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
@@ -30,7 +27,7 @@ void setupDependencies() {
 
   final liveSite = LiveSite(Uri.base);
 
-  // Analytics waits on this; on a copy of the site it is refused.
+  // Analytics waits on this; on a copy of the site it refuses.
   Future<void> liveFirebase() async {
     liveSite.requireLive();
     await getIt.get<FirebaseBootstrap>().ensureInitialized();
@@ -79,18 +76,6 @@ void setupDependencies() {
       () => AnalyticsAppLaunchService(
         inner: const UrlLauncherAppLaunchService(),
         analytics: getIt.get<SiteAnalyticsService>(),
-      ),
-    )
-    ..registerLazySingleton<ContactRepository>(
-      () => EmailJsContactRepository(
-        analytics: getIt.get<SiteAnalyticsService>(),
-        requireLiveSite: liveSite.requireLive,
-      ),
-    )
-    ..registerFactory(
-      () => ContactController(
-        contactRepository: getIt.get<ContactRepository>(),
-        launchService: getIt.get<AppLaunchService>(),
       ),
     )
     ..registerLazySingleton<GameSettingsRepository>(

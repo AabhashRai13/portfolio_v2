@@ -1,8 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/core/services/live_site.dart';
-import 'package:my_portfolio/core/services/site_analytics_service.dart';
-import 'package:my_portfolio/features/contact/data/repositories/email_js_contact_repository.dart';
-import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
 
 LiveSite _site(String address) => LiveSite(Uri.parse(address));
 
@@ -20,24 +17,5 @@ void main() {
       _site('http://localhost/').requireLive,
       throwsA(isA<NotLiveSiteException>()),
     );
-  });
-
-  group('on a copy of the site', () {
-    final copy = _site('http://localhost/');
-
-    test('a contact message is not sent', () {
-      final contact = EmailJsContactRepository(
-        analytics: SiteAnalyticsService(
-          analytics: () => fail('Analytics was touched'),
-        ),
-        requireLiveSite: copy.requireLive,
-      );
-      expect(
-        contact.submitContactMessage(
-          const ContactMessage(name: 'A', email: 'a@b.co', message: 'Hi'),
-        ),
-        throwsA(isA<NotLiveSiteException>()),
-      );
-    });
   });
 }

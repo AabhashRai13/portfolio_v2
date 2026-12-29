@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 
+import type { ImageMetadata } from 'astro';
+
 import type { Picture } from './markdown';
 
 export interface Post {
@@ -17,7 +19,7 @@ export interface Post {
 /** What the snapshot learned about a picture. Without a size, it could not be read. */
 interface KnownPicture extends Picture {
   /** Ours, and of a kind the build can make smaller copies of. */
-  canResize: boolean;
+  file?: string;
 }
 
 interface Snapshot {
@@ -41,6 +43,16 @@ const snapshot = readSnapshot();
 /** Newest first. */
 export const posts = snapshot.posts;
 export const pictures = snapshot.pictures;
+
+const files = import.meta.glob<{ default: ImageMetadata }>('../../snapshot-pictures/*', { eager: true });
+
+/** The picture as the build can make smaller copies of it, if it can. */
+export function originalOf({ src, file }: KnownPicture): ImageMetadata | undefined {
+  if (!file) return undefined;
+  const found = files[`../../snapshot-pictures/${file}`];
+  if (!found) throw new Error(`${src} is not in snapshot-pictures. Take a new snapshot of the posts.`);
+  return found.default;
+}
 
 export const routeOf = (post: Post) => `/blog/${post.slug}`;
 

@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
 import 'package:my_portfolio/features/contact/presentation/views/contact_section_view.dart';
 import 'package:my_portfolio/features/contact/presentation/widgets/contact_chat_header.dart';
 
 /// The contact form sized for the landing phone's screen: a back header over
-/// [ContactSection]. Owns its controller.
+/// the shared form. Owns its controller.
 class PhoneContactForm extends StatefulWidget {
-  const PhoneContactForm({required this.onClose, super.key});
+  const PhoneContactForm({
+    required this.newController,
+    required this.onClose,
+    super.key,
+  });
+
+  final ContactController Function() newController;
 
   /// Restores the phone's widget grid.
   final VoidCallback onClose;
@@ -19,7 +24,7 @@ class PhoneContactForm extends StatefulWidget {
 }
 
 class _PhoneContactFormState extends State<PhoneContactForm> {
-  late final ContactController _controller = getIt<ContactController>();
+  late final ContactController _controller = widget.newController();
 
   @override
   void dispose() {

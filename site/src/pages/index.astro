@@ -1,0 +1,240 @@
+---
+import { Image } from 'astro:assets';
+
+import '../styles/pages.css';
+import ContactCall from '../components/ContactCall.astro';
+import Cover from '../components/Cover.astro';
+import Hero from '../components/Hero.astro';
+import Page from '../layouts/Page.astro';
+import { caseStudies, caseStudyRoute, serviceRoute, services } from '../lib/catalogue';
+import { person } from '../lib/people';
+import { dateOf, posts, routeOf } from '../lib/posts';
+import { addressOf, sections, site } from '../lib/site';
+
+const latest = posts.slice(0, 3);
+const data = [
+  {
+    '@type': 'WebSite',
+    '@id': `${addressOf('/')}#website`,
+    url: addressOf('/'),
+    name: site.name,
+    description: site.description,
+    inLanguage: 'en',
+    publisher: { '@id': person['@id'] },
+  },
+  {
+    '@type': 'ProfilePage',
+    '@id': `${addressOf('/')}#profile`,
+    url: addressOf('/'),
+    name: site.title,
+    isPartOf: { '@id': `${addressOf('/')}#website` },
+    mainEntity: person,
+  },
+];
+const profiles = [
+  { label: 'GitHub', address: site.profiles.github },
+  { label: 'LinkedIn', address: site.profiles.linkedin },
+  { label: 'Instagram', address: site.profiles.instagram },
+];
+---
+
+<Page route="/" title={site.title} description={site.description} data={data} hasTopBar={false}>
+  <Hero />
+
+  <div class="page">
+    <section>
+      <h2>{site.jobTitle}, Flutter and Android</h2>
+      <p class="lead">{site.description}</p>
+      <p class="more"><a href="/about">More about me</a><a href={site.resume} data-event="cv_opened">Résumé</a></p>
+    </section>
+
+    <section>
+      <h2>Selected work</h2>
+      <ul class="work">
+        {caseStudies.map(({ id, data: { name, description, poster, posterAlt } }) => (
+          <li>
+            <a href={caseStudyRoute(id)}>
+              <Image src={poster} alt={posterAlt} widths={[320, 640]} sizes="(width >= 880px) 320px, (width >= 600px) 45vw, 90vw" />
+              <strong>{name}</strong>
+            </a>
+            <p>{description}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="more"><a href="/work/all">All projects</a></p>
+    </section>
+
+    <section class="services">
+      <h2>Services</h2>
+      <ul>
+        {services.map(({ id, data: { name, description } }) => (
+          <li><a href={serviceRoute(id)}>{name}</a><p>{description}</p></li>
+        ))}
+        <li>
+          <a href="/services#app-rescue">Taking over an app</a>
+          <p>If your app already exists and needs someone new to look after it, I can take it from there.</p>
+        </li>
+      </ul>
+    </section>
+
+    {latest.length > 0 && (
+      <section>
+        <h2>Latest writing</h2>
+        <ul class="writing">
+          {latest.map((post) => (
+            <li>
+              <Cover post={post} />
+              <h3><a href={routeOf(post)}>{post.title}</a></h3>
+              <time datetime={post.publishedAt}>{dateOf(post.publishedAt)}</time>
+            </li>
+          ))}
+        </ul>
+        <p class="more"><a href="/blog">All writing</a><a href="/newsletter">Newsletter</a></p>
+      </section>
+    )}
+
+    <ContactCall title="Have an app in mind?" />
+  </div>
+
+  <footer>
+    <nav aria-label="Site">
+      {sections.map(({ label, route }) => <a href={route}>{label}</a>)}
+      <a href="/newsletter">Newsletter</a>
+    </nav>
+    <p>
+      <a href={`mailto:${site.email}`}>{site.email}</a>
+      {profiles.map(({ label, address }) => <a href={address} rel="me">{label}</a>)}
+    </p>
+  </footer>
+</Page>
+
+<style>
+  section + section {
+    margin-top: 112px;
+  }
+
+  ul {
+    margin: 40px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li p {
+    margin: 8px 0 0;
+    color: var(--home-text-secondary);
+  }
+
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+    margin: 28px 0 0;
+  }
+
+  .more a {
+    padding: 12px 0;
+    font-weight: 500;
+  }
+
+  .page a:hover,
+  footer a:hover {
+    color: var(--home-link-active);
+  }
+
+  .work,
+  .writing {
+    display: grid;
+    gap: 48px 32px;
+  }
+
+  .work a {
+    text-decoration: none;
+  }
+
+  .work img {
+    display: block;
+    width: 100%;
+    border-radius: 28px;
+    box-shadow: 0 16px 32px #00000033;
+  }
+
+  strong {
+    display: block;
+    margin-top: 24px;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  .services {
+    padding: 48px 32px;
+    border-radius: 32px;
+    background: linear-gradient(120deg, var(--home-stage-glow-1), var(--home-stage-glow-2));
+  }
+
+  .services ul {
+    display: grid;
+    gap: 32px;
+  }
+
+  .services a {
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .writing :global(.cover) {
+    aspect-ratio: 16 / 9;
+  }
+
+  h3 {
+    margin: 18px 0 6px;
+    font-size: 20px;
+    line-height: 1.25;
+  }
+
+  h3 a {
+    text-decoration: none;
+  }
+
+  time {
+    color: var(--home-text-secondary);
+    font-size: 14px;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 48px;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 32px 24px 56px;
+    border-top: 1px solid var(--blog-border-soft);
+  }
+
+  footer nav,
+  footer p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    margin: 0;
+  }
+
+  footer a {
+    padding: 12px 0;
+    text-decoration: none;
+  }
+
+  @media (width >= 600px) {
+    .work {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (width >= 880px) {
+    .work,
+    .writing,
+    .services ul {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

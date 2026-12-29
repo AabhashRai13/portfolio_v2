@@ -26,7 +26,7 @@ function startAnalytics(): void {
 }
 
 function offerThemes(): void {
-  const button = document.querySelector<HTMLButtonElement>('.top-bar .theme')!;
+  const button = document.querySelector<HTMLButtonElement>('.theme')!;
   button.hidden = false;
   button.addEventListener('click', () => {
     const root = document.documentElement;
@@ -48,15 +48,17 @@ const knownSites: Record<string, string> = {
   'youtu.be': 'youtube',
 };
 
+export function recordLeaving({ hostname }: { hostname: string }): void {
+  const host = hostname.replace(/^www\./, '');
+  record('outbound_click', { destination: knownSites[host] ?? host });
+}
+
 function recordClicks(): void {
   document.addEventListener('click', (click) => {
     const link = (click.target as Element).closest('a');
     if (!link) return;
     if (link.dataset.event) record(link.dataset.event);
-    else if (link.host && link.host !== location.host) {
-      const host = link.hostname.replace(/^www\./, '');
-      record('outbound_click', { destination: knownSites[host] ?? host });
-    }
+    else if (link.host && link.host !== location.host) recordLeaving(link);
   });
 }
 

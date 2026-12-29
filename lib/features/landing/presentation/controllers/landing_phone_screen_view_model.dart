@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 
 /// What the desktop phone's screen shows: the tile grid, or the contact
@@ -17,19 +16,6 @@ class LandingPhoneScreenViewModel extends ChangeNotifier {
 
   bool get contactOpen => _contactOpen;
 
-  /// A tile on the phone's screen: Contact opens right here, every other
-  /// tile goes to its page through [navigate].
-  void open(
-    SiteSection section, {
-    required ValueChanged<SiteSection> navigate,
-  }) {
-    if (section == SiteSection.contact) {
-      openContact();
-    } else {
-      navigate(section);
-    }
-  }
-
   void openContact() => _setContactOpen(open: true);
 
   void closeContact() => _setContactOpen(open: false);
@@ -42,7 +28,7 @@ class LandingPhoneScreenViewModel extends ChangeNotifier {
   }
 
   /// Frees the phone if the stage goes away with the form open, e.g. when
-  /// the window shrinks to the mobile layout.
+  /// the page takes its box away.
   @override
   void dispose() {
     if (_contactOpen) _motion.setLocked(isLocked: false);

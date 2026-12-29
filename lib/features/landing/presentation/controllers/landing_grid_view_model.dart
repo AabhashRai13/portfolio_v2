@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/core/services/tap_feedback.dart';
 
 /// Plays the tap sound and haptic tick, shifted by [pitch].
@@ -130,6 +130,23 @@ class LandingGridViewModel extends ChangeNotifier {
   void activate(SiteSection section) {
     // One page per tap: ignore taps while the last one is on its way.
     if (_open?.isActive ?? false) return;
+    _respondTo(section);
+    if (reduceMotion) {
+      onOpen(section);
+      return;
+    }
+    _open = Timer(openDelay, () => onOpen(section));
+  }
+
+  /// The same on a tile that is a link, which the browser opens without a
+  /// beat. Tells whether a pointer pressed it, rather than a key.
+  bool follow(SiteSection section) {
+    final byPointer = _pointerPress;
+    _respondTo(section);
+    return byPointer;
+  }
+
+  void _respondTo(SiteSection section) {
     _feedback(pitch: pitchFor(section));
     if (!_pointerPress) {
       // A key: give it the same squish a finger gets.
@@ -138,11 +155,6 @@ class LandingGridViewModel extends ChangeNotifier {
       _keyRelease = Timer(keyPressHold, () => _release(section));
     }
     _pointerPress = false;
-    if (reduceMotion) {
-      onOpen(section);
-      return;
-    }
-    _open = Timer(openDelay, () => onOpen(section));
   }
 
   void _release(SiteSection section) {

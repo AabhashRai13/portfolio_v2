@@ -5,156 +5,52 @@
     <base href="$FLUTTER_BASE_HREF">
 
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!-- CanvasKit, Firebase and fonts load from these; connect while the page parses. -->
+    <!-- CanvasKit and Firebase load from here; connect while the page parses. -->
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <title>Aabhash Rai | Senior Mobile Engineer, Flutter &amp; Android</title>
-    <meta name="description"
-        content="Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.">
-    <script type="application/ld+json">
-    {
-        "@context": "https://schema.org",
-        "@graph": [
-            {
-                "@type": "WebSite",
-                "@id": "https://aabhashrai.com/#website",
-                "url": "https://aabhashrai.com/",
-                "name": "Aabhash Rai",
-                "description": "The site of Aabhash Rai, an independent mobile engineer specialising in Flutter and native Android.",
-                "inLanguage": "en",
-                "publisher": { "@id": "https://aabhashrai.com/#person" }
-            },
-            {
-                "@type": "ProfilePage",
-                "@id": "https://aabhashrai.com/#profile",
-                "url": "https://aabhashrai.com/",
-                "name": "Aabhash Rai | Senior Mobile Engineer, Flutter & Android",
-                "isPartOf": { "@id": "https://aabhashrai.com/#website" },
-                "mainEntity": { "@id": "https://aabhashrai.com/#person" }
-            },
-            {
-                "@type": "Person",
-                "@id": "https://aabhashrai.com/#person",
-                "name": "Aabhash Rai",
-                "url": "https://aabhashrai.com/",
-                "jobTitle": "Senior Mobile Engineer",
-                "description": "Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.",
-                "email": "mailto:raiaabhash3@gmail.com",
-                "address": {
-                    "@type": "PostalAddress",
-                    "addressLocality": "Sydney",
-                    "addressCountry": "AU"
-                },
-                "knowsAbout": [
-                    "iOS", "Android", "Kotlin", "Jetpack Compose", "Flutter", "Firebase",
-                    "Stripe", "Apple Pay", "Google Pay", "Node.js", "Software testing", "CI/CD"
-                ],
-                "sameAs": [
-                    "https://github.com/AabhashRai13/",
-                    "https://linkedin.com/in/aabhashrai/",
-                    "https://www.instagram.com/_aabhash13/"
-                ]
-            }
-        ]
-    }
-    </script>
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
+    <title>Games | Aabhash Rai</title>
+    <meta name="description" content="Browser games made by Aabhash Rai with Flutter.">
     <meta name="theme-color" content="#FFF1E6">
 
-    <!-- Link previews (LinkedIn, Slack, WhatsApp, X, Upwork) -->
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://aabhashrai.com/">
-    <meta property="og:title" content="Aabhash Rai | Senior Mobile Engineer, Flutter &amp; Android">
-    <meta property="og:description"
-        content="Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.">
-    <meta property="og:image" content="https://aabhashrai.com/og-image.png">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta name="twitter:card" content="summary_large_image">
-
-    <!-- Favicon for Web -->
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
-
-    <!-- Apple Touch Icons -->
     <link rel="apple-touch-icon" sizes="120x120" href="icons/apple-touch-icon.png">
-
-    <!-- PWA Manifest -->
     <link rel="manifest" href="manifest.json">
     <style>
         body {
             margin: 0;
             background: #FFF1E6;
+            color: #5C4033;
+            font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
         }
 
-        /* Plain-HTML placeholder shown until Flutter paints its first frame. */
+        /* Shown until Flutter paints its first frame. */
         #loader {
             position: fixed;
             inset: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 8px;
-            background: #FFF1E6;
-            color: #5C4033;
-            font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
-            text-align: center;
+            display: grid;
+            place-items: center;
             animation: pulse 1.6s ease-in-out infinite;
-        }
-
-        #loader h1 {
-            margin: 0;
-            font-family: Georgia, 'Times New Roman', serif;
-            font-size: 40px;
-        }
-
-        #loader p {
-            margin: 0;
-            font-size: 16px;
-            opacity: 0.8;
         }
 
         @keyframes pulse {
             50% { opacity: 0.55; }
         }
 
-        #static-profile {
-            max-width: 640px;
-            margin: 0 auto;
+        noscript {
+            position: relative;
+            display: block;
             padding: 48px 24px;
-            color: #5C4033;
-            font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
-            line-height: 1.5;
-        }
-
-        #static-profile a {
-            color: inherit;
         }
 
         @media (prefers-color-scheme: dark) {
-            body, #loader {
+            body {
                 background: #1C1512;
-                color: #F3E3D3;
-            }
-
-            #static-profile {
                 color: #F3E3D3;
             }
         }
     </style>
-    <noscript>
-        <style>
-            #loader {
-                display: none;
-            }
-        </style>
-    </noscript>
     <script>
         // Early versions of this site installed a service worker, which would go on
         // serving old files to anyone who has not been back since. This stays.
@@ -172,38 +68,11 @@
 </head>
 
 <body>
-    <div id="loader">
-        <h1>Aabhash Rai</h1>
-        <p>Senior mobile engineer · Flutter &amp; Android</p>
-    </div>
-    <!-- The app needs JavaScript; this is the page for readers and agents without it. -->
-    <noscript>
-        <main id="static-profile">
-            <h1>Aabhash Rai</h1>
-            <p>Independent mobile engineer based in Australia, specialising in Flutter and native Android. I help founders and engineering teams build, rescue and scale production mobile applications.</p>
-            <nav aria-label="Site">
-                <ul>
-                    <li><a href="/about">About</a></li>
-                    <li><a href="/work">Work</a></li>
-                    <li><a href="/services">Services</a></li>
-                    <li><a href="/blog">Blog</a></li>
-                    <li><a href="/newsletter">Newsletter</a></li>
-                    <li><a href="/contact">Contact</a></li>
-                    <li><a href="/resume.pdf">Resume (PDF)</a></li>
-                    <li><a href="/index.md">Full profile as plain text</a></li>
-                </ul>
-            </nav>
-            <p>Email: <a href="mailto:raiaabhash3@gmail.com">raiaabhash3@gmail.com</a></p>
-            <p>
-                <a href="https://linkedin.com/in/aabhashrai/" rel="me">LinkedIn</a> ·
-                <a href="https://github.com/AabhashRai13/" rel="me">GitHub</a>
-            </p>
-        </main>
-    </noscript>
+    <noscript>The games need JavaScript. <a href="/">Back to Aabhash Rai's home page</a></noscript>
+    <div id="loader">Loading the game…</div>
     <script>
         window.addEventListener('flutter-first-frame', function () {
-            var loader = document.getElementById('loader');
-            if (loader) loader.remove();
+            document.getElementById('loader').remove();
         });
     </script>
     <script>
@@ -213,6 +82,12 @@
     </script>
     <!-- Inlined at build time, saving a round trip before main.dart.js can start. -->
     <script>{{flutter_bootstrap_js}}</script>
+    <script>
+        const appFolder = "/";
+        _flutter.loader.load({
+            config: { entrypointBaseUrl: appFolder, assetBase: appFolder },
+        });
+    </script>
 </body>
 
 </html>

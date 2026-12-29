@@ -42,10 +42,9 @@ void main() {
     shelf = Directory('${home.path}/shelf')..createSync();
     exported = File('${home.path}/exported')..createSync();
     Link('${home.path}/tool').createSync(Directory('tool').absolute.path);
-    final build = Directory('${home.path}/build/web');
-    putSampleBuild(build);
+    putSampleBuilds(home);
     manifest = assembleSample(
-      build: build,
+      home: home,
       into: Directory('${home.path}/build/release'),
     );
     environment = {

@@ -38,9 +38,6 @@ jobs:
       - name: Create keys.dart
         run: |
           cat > lib/keys.dart <<EOF
-          const String emailJsServiceId = '';
-          const String emailJsTemplateId = '';
-          const String emailJsPublicKey = '';
           const String firebaseAppCheckWebSiteKey = '';
           EOF
 
@@ -78,4 +75,9 @@ jobs:
       - name: Build and assemble a release
         run: |
           flutter build web --release
-          dart run tool/assemble_site.dart --build build/web --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)"
+          flutter build web --release -t lib/main_phone.dart -o build/phone
+          dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)"
+
+      - name: Use the real phone on the home page
+        working-directory: site
+        run: npm run test:phone

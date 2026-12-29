@@ -14,12 +14,12 @@ const site = JSON.parse(fs.readFileSync(new URL('../../shared/site.json', import
 const { posts, pictures } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
 const served = new URL('../../web/', import.meta.url).pathname;
 const rules = fs.readFileSync(path.join(served, '.htaccess'), 'utf8');
-const appRoutes = [...rules.matchAll(/RewriteRule (\S+) \/index\.html \[L\]/g)].map(([, pattern]) => new RegExp(pattern));
+const appRoutes = [...rules.matchAll(/RewriteRule (\S+) \/pages\/game\.html \[L\]/g)].map(([, pattern]) => new RegExp(pattern));
 
 const files = fs.readdirSync(root, { recursive: true }).map(String);
 const pages = files
   .filter((file) => file.endsWith('.html'))
-  .map((file) => ({ route: `/${file.slice(0, -'.html'.length)}`, html: fs.readFileSync(path.join(root, file), 'utf8') }));
+  .map((file) => ({ route: file === 'index.html' ? '/' : `/${file.slice(0, -'.html'.length)}`, html: fs.readFileSync(path.join(root, file), 'utf8') }));
 
 const one = (html, pattern) => {
   const found = [...html.matchAll(pattern)].map((match) => match[1]);
@@ -36,6 +36,7 @@ const namesIn = (folder) => fs.readdirSync(new URL(`../src/content/${folder}/`, 
 
 test('there is a page for every post, case study and service', () => {
   const expected = [
+    '/',
     '/about',
     '/contact',
     '/newsletter',
@@ -52,7 +53,7 @@ test('there is a page for every post, case study and service', () => {
 
 test('the server has a rule for every page', () => {
   const pageRules = [...rules.matchAll(/RewriteRule (\S+) \/pages\/\$1\.html \[L\]/g)].map(([, pattern]) => new RegExp(pattern));
-  for (const { route } of pages) assert.ok(pageRules.some((pattern) => pattern.test(route.slice(1))), route);
+  for (const { route } of pages.filter(({ route }) => route !== '/')) assert.ok(pageRules.some((pattern) => pattern.test(route.slice(1))), route);
 });
 
 for (const { route, html } of pages) {
@@ -74,8 +75,7 @@ for (const { route, html } of pages) {
     const linksIn = (part) => new Set([...part.matchAll(/ (?:href|src)="(\/(?!\/)[^"#?]*)/g)].map(([, link]) => link));
     const exists = (link) =>
       !link.endsWith('.html') &&
-      (link === '/' ||
-        pages.some((page) => page.route === link) ||
+      (pages.some((page) => page.route === link) ||
         appRoutes.some((pattern) => pattern.test(link.slice(1))) ||
         [root, served].some((folder) => fs.existsSync(path.join(folder, link))));
     const written = html.match(article)?.[0] ?? '';
@@ -100,6 +100,14 @@ for (const { route, html } of pages) {
     levels.forEach((level, index) => assert.ok(!index || level <= levels[index - 1] + 1, `h${level} after h${levels[index - 1]}`));
   });
 }
+
+test('home introduces its owner to search engines, and has one phone to fill', () => {
+  const { html } = pages.find(({ route }) => route === '/');
+  const graph = JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))['@graph'];
+  assert.deepEqual(graph.map((thing) => thing['@type']), ['WebSite', 'ProfilePage']);
+  assert.equal(graph[1].mainEntity.jobTitle, site.jobTitle);
+  assert.equal(html.split('data-phone-app="/"').length, 2, 'the release writes the folder of the phone here');
+});
 
 test('a service recommends the posts it names, and leaves out one that is not published', () => {
   for (const name of namesIn('services')) {
@@ -140,10 +148,10 @@ test('the fonts at the top of a page are asked for before its styles are read', 
 
 test('the guides for crawlers know every page that is not a post', () => {
   const guides = ['llms.txt', 'index.md'].map((name) => fs.readFileSync(path.join(served, name), 'utf8'));
-  const home = fs.readFileSync(path.join(served, 'index.html'), 'utf8');
-  for (const { route } of pages.filter(({ route }) => !isPost(route))) {
+  const home = pages.find(({ route }) => route === '/').html;
+  for (const { route } of pages.filter(({ route }) => route !== '/' && !isPost(route))) {
     for (const guide of guides) assert.ok(guide.includes(`(${site.url}${route})`), route);
-    if (route.lastIndexOf('/') === 0) assert.ok(home.includes(`<a href="${route}">`), `${route} is not on the home page`);
+    if (route.lastIndexOf('/') === 0) assert.ok(home.includes(` href="${route}"`), `${route} is not on the home page`);
   }
 });
 
@@ -177,8 +185,8 @@ test('each post is in its page, readable without JavaScript', () => {
   }
 });
 
-test('the sitemap lists the home page and every HTML page, without .html', () => {
+test('the sitemap lists every page, without .html', () => {
   const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
   const listed = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
-  assert.deepEqual(listed.sort(), [`${site.url}/`, ...pages.map(({ route }) => site.url + route)].sort());
+  assert.deepEqual(listed.sort(), pages.map(({ route }) => site.url + route).sort());
 });

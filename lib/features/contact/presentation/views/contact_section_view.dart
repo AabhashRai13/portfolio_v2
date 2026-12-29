@@ -15,7 +15,7 @@ import 'package:my_portfolio/features/contact/presentation/controllers/contact_c
 /// The contact form, styled as a chat: a greeting bubble, topic chips, the
 /// message, then where to reply. Message first, details second: once someone
 /// has written, giving an email finishes a conversation instead of starting
-/// paperwork. Its host provides the header and the scrolling.
+/// paperwork. The phone provides the header and the scrolling.
 class ContactSection extends StatefulWidget {
   const ContactSection({required this.controller, super.key});
 
@@ -31,18 +31,27 @@ class ContactSection extends StatefulWidget {
 
 class _ContactSectionState extends State<ContactSection> {
   late final ContactController _controller;
+  final FocusNode _confirmation = FocusNode(debugLabel: 'message sent');
 
   @override
   void initState() {
     super.initState();
     _controller = widget.controller;
     _controller.submitCommand.addListener(_showSubmitError);
+    _controller.sentTo.addListener(_focusConfirmation);
   }
 
   @override
   void dispose() {
     _controller.submitCommand.removeListener(_showSubmitError);
+    _controller.sentTo.removeListener(_focusConfirmation);
+    _confirmation.dispose();
     super.dispose();
+  }
+
+  /// The Send button that had the focus is gone, and keys would go nowhere.
+  void _focusConfirmation() {
+    if (_controller.sentTo.value != null) _confirmation.requestFocus();
   }
 
   /// Success has its own state; only failures surface as a snackbar.
@@ -158,8 +167,14 @@ class _ContactSectionState extends State<ContactSection> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Bubble(
-          text: "Got it. I'll reply to $email within one business day.",
+        Focus(
+          focusNode: _confirmation,
+          child: Semantics(
+            liveRegion: true,
+            child: _Bubble(
+              text: "Got it. I'll reply to $email within one business day.",
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         SiteTextLink(

@@ -7,6 +7,7 @@ import Page from '../layouts/Page.astro';
 import { education, experience } from '../data/experience';
 import { skills } from '../data/skills';
 import introVideo from '../images/intro-video.jpg';
+import { person } from '../lib/people';
 import { addressOf, site } from '../lib/site';
 
 const title = `About ${site.name}, senior mobile engineer`;
@@ -29,17 +30,7 @@ const data = [
     url: addressOf('/about'),
     name: title,
     description,
-    mainEntity: {
-      '@type': 'Person',
-      '@id': `${site.url}/#person`,
-      name: site.name,
-      jobTitle: site.jobTitle,
-      url: addressOf('/'),
-      email: `mailto:${site.email}`,
-      image: new URL(introVideo.src, site.url).href,
-      knowsAbout: skills.map(({ name }) => name),
-      sameAs: Object.values(site.profiles),
-    },
+    mainEntity: person,
   },
 ];
 ---
