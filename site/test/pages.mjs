@@ -112,6 +112,15 @@ test('a case study is about an app, and the app is what the stores list', () => 
   }
 });
 
+test('the fonts at the top of a page are asked for before its styles are read', () => {
+  const styles = files.filter((file) => file.endsWith('.css')).map((file) => fs.readFileSync(path.join(root, file), 'utf8')).join();
+  for (const { route, html } of pages) {
+    const fonts = [...html.matchAll(/<link rel="preload" href="([^"]+)" as="font"[^>]* crossorigin/g)].map(([, font]) => font);
+    assert.equal(fonts.length, 3, route);
+    for (const font of fonts) assert.ok(styles.includes(font), `${font} is not the file the styles use`);
+  }
+});
+
 test('no two pages share a title or a description, posts aside', () => {
   for (const pattern of [/<title>(.*?)<\/title>/g, /<meta name="description" content="(.*?)"/g]) {
     const all = pages.filter(({ route }) => !isPost(route)).map(({ html }) => one(html, pattern));
