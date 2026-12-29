@@ -121,6 +121,15 @@ test('the fonts at the top of a page are asked for before its styles are read', 
   }
 });
 
+test('the guides for crawlers know every page that is not a post', () => {
+  const guides = ['llms.txt', 'index.md'].map((name) => fs.readFileSync(path.join(served, name), 'utf8'));
+  const home = fs.readFileSync(path.join(served, 'index.html'), 'utf8');
+  for (const { route } of pages.filter(({ route }) => !isPost(route))) {
+    for (const guide of guides) assert.ok(guide.includes(`(${site.url}${route})`), route);
+    if (route.lastIndexOf('/') === 0) assert.ok(home.includes(`<a href="${route}">`), `${route} is not on the home page`);
+  }
+});
+
 test('no two pages share a title or a description, posts aside', () => {
   for (const pattern of [/<title>(.*?)<\/title>/g, /<meta name="description" content="(.*?)"/g]) {
     const all = pages.filter(({ route }) => !isPost(route)).map(({ html }) => one(html, pattern));
