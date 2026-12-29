@@ -297,6 +297,11 @@ void main() {
     expect(ReleaseManifest.fromJson(json).appFolders, ['app/0123456789ab']);
   });
 
+  test('the tools from before the split can read a release', () {
+    final json = assemble().toJson();
+    expect(json['appFolder'], startsWith('game-app/'));
+  });
+
   test('a folder that is not a web build stops the release', () {
     File('${build.path}/.htaccess').deleteSync();
     expect(assemble, stopsWith('not a finished web build'));

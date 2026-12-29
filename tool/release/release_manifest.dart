@@ -124,6 +124,9 @@ class ReleaseManifest {
     'commit': commit,
     'builtAt': builtAt.toUtc().toIso8601String(),
     'appFolders': appFolders,
+    // The tools from before the split read only this. Without it, taking the
+    // split back could not be deployed.
+    'appFolder': appFolders.last,
     'carriedFolders': carriedFolders,
     'carriedAssets': carriedAssets,
     'posts': [
