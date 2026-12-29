@@ -499,8 +499,9 @@ class HunterBrain {
     } else {
       _wonderAbout(latest, hunter);
     }
-    if (_onlyWatches(hunter, latest.position))
+    if (_onlyWatches(hunter, latest.position)) {
       return _watch(hunter, latest.position);
+    }
     _search(hunter, latest.position);
   }
 

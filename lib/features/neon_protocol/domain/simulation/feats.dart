@@ -123,8 +123,8 @@ class Feats {
       return false;
     }
     final gap = hunter.position.distanceTo(player.position);
-    final escape = _escapes[profile] ??= _Escape();
-    escape.gain(gap - hunter.position.distanceTo(before));
+    final escape = (_escapes[profile] ??= _Escape())
+      ..gain(gap - hunter.position.distanceTo(before));
     if (escape.sinceNearest < _groundGained || gap < _awayAgain) return false;
     _escapes.remove(profile);
     return _outdoes(profile);

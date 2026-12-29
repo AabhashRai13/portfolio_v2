@@ -341,6 +341,37 @@ void main() {
       expect(intent().throwBall, isFalse);
     });
 
+    testWidgets('Z puts the ball away again, and letting go then throws '
+        'nothing', (tester) async {
+      controller.startNewGame();
+      input.onPointerDown(press());
+      expect(intent().aim, isTrue);
+      expect(
+        input.onKeyEvent(keyDown(LogicalKeyboardKey.keyZ)),
+        KeyEventResult.handled,
+      );
+      expect(intent().aim, isFalse);
+      input.onPointerUp(lift());
+      expect(intent().throwBall, isFalse);
+
+      input
+        ..onPointerDown(press(pointer: 2))
+        ..onPointerUp(lift(pointer: 2));
+      expect(intent().throwBall, isTrue, reason: 'the next press is a new one');
+    });
+
+    testWidgets('a press that is taken away throws nothing', (tester) async {
+      controller.startNewGame();
+      input
+        ..onPointerDown(press())
+        ..onPointerCancel(const PointerCancelEvent(pointer: 1));
+      expect((intent().aim, intent().throwBall), (false, false));
+      input.onPointerMove(drag(100));
+      expect(intent().turn, 0);
+      input.onPointerDown(press(pointer: 2));
+      expect(intent().aim, isTrue);
+    });
+
     testWidgets('a refused lock is asked for once more, 2 seconds later', (
       tester,
     ) async {

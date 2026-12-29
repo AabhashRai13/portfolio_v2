@@ -79,6 +79,7 @@ class GameInput {
     LogicalKeyboardKey.keyR: spillMarbles,
     LogicalKeyboardKey.keyG: throwDuster,
     LogicalKeyboardKey.keyF: shove,
+    LogicalKeyboardKey.keyZ: stopAiming,
     LogicalKeyboardKey.keyM: toggleMinimap,
     LogicalKeyboardKey.escape: controller.pause,
   };
@@ -150,6 +151,12 @@ class GameInput {
     if (event.pointer == _lookPointer) _lookPointer = null;
   }
 
+  /// A press that was taken away is not one that he let go of.
+  void onPointerCancel(PointerCancelEvent event) {
+    if (event.pointer == _mousePointer) stopAiming();
+    onPointerUp(event);
+  }
+
   /// Keeps [action] going until [control], the key, button or finger behind
   /// it, is released.
   void hold(Object control, HeldAction action) {
@@ -175,7 +182,13 @@ class GameInput {
     if (_isPlaying) _intent.aim = true;
   }
 
+  /// Puts the ball away again.
   void stopAiming() => _intent.aim = false;
+
+  /// For a finger that holds something else and turns the view meanwhile.
+  void lookBy(Offset pixels) {
+    if (_isPlaying) _look(pixels);
+  }
 
   /// Throws what he has taken aim with.
   void throwBall() {

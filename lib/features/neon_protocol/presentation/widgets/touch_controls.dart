@@ -11,6 +11,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/pix
 abstract final class TouchIcons {
   static const IconData pause = Icons.pause_sharp;
   static const IconData throwBall = Icons.sports_soccer_sharp;
+  static const IconData putAway = Icons.close_sharp;
   static const IconData marbles = Icons.scatter_plot_sharp;
   static const IconData duster = Icons.cloud_sharp;
   static const IconData shove = Icons.back_hand_sharp;
@@ -58,7 +59,7 @@ class TouchControls extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              _Stick(onPush: input.moveStick),
+              _leftThumb(),
               const SizedBox(width: _gap),
               Expanded(child: _buttons()),
             ],
@@ -66,6 +67,28 @@ class TouchControls extends StatelessWidget {
         ),
       ],
     ),
+  );
+
+  /// The other thumb puts the ball away, since the one that takes aim goes
+  /// all over the view. Off to the right it leaves room for Pause on a very
+  /// low screen.
+  Widget _leftThumb() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    spacing: _gap,
+    children: [
+      ValueListenableBuilder<HudState?>(
+        valueListenable: controller.hud,
+        builder: (context, hud, _) => hud?.aim == null
+            ? const SizedBox.shrink()
+            : _TouchButton(
+                label: 'Put it away',
+                face: const _Glyph(TouchIcons.putAway),
+                onPress: (_) => input.stopAiming(),
+              ),
+      ),
+      _Stick(onPush: input.moveStick),
+    ],
   );
 
   Widget _buttons() => Column(
@@ -100,7 +123,8 @@ class TouchControls extends StatelessWidget {
           face: const _Glyph(TouchIcons.throwBall),
           onPress: (_) => input.aim(),
           onRelease: (_) => input.throwBall(),
-          onLeave: (_) => input.stopAiming(),
+          onDrag: input.lookBy,
+          onTakenAway: (_) => input.stopAiming(),
         ),
       if ((hud?.marbles ?? 0) > 0)
         _TouchButton(
@@ -174,7 +198,8 @@ class _TouchButton extends StatefulWidget {
     required this.face,
     required this.onPress,
     this.onRelease,
-    this.onLeave,
+    this.onDrag,
+    this.onTakenAway,
     this.size = TouchControls.buttonSize,
   });
 
@@ -184,9 +209,12 @@ class _TouchButton extends StatefulWidget {
   final ValueChanged<int> onPress;
   final ValueChanged<int>? onRelease;
 
-  /// For a finger that slides off it or is taken away, where that is not the
-  /// same as letting go.
-  final ValueChanged<int>? onLeave;
+  /// For a finger that may go anywhere once it is down. It lets go of any
+  /// other button by sliding off it.
+  final ValueChanged<Offset>? onDrag;
+
+  /// For a touch that is cancelled, where that is not the same as letting go.
+  final ValueChanged<int>? onTakenAway;
 
   @override
   State<_TouchButton> createState() => _TouchButtonState();
@@ -201,13 +229,15 @@ class _TouchButtonState extends State<_TouchButton> {
     widget.onPress(event.pointer);
   }
 
-  void _leaveIfOutside(PointerMoveEvent event) {
+  void _follow(PointerMoveEvent event) {
+    if (event.pointer != _pointer) return;
+    if (widget.onDrag case final onDrag?) return onDrag(event.delta);
     final area = Offset.zero & Size.square(widget.size);
-    if (!area.contains(event.localPosition)) _leave(event);
+    if (!area.contains(event.localPosition)) _release(event);
   }
 
-  void _leave(PointerEvent event) =>
-      _letGo(event, tell: widget.onLeave ?? widget.onRelease);
+  void _takeAway(PointerEvent event) =>
+      _letGo(event, tell: widget.onTakenAway ?? widget.onRelease);
 
   void _release(PointerEvent event) => _letGo(event, tell: widget.onRelease);
 
@@ -227,9 +257,9 @@ class _TouchButtonState extends State<_TouchButton> {
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: _press,
-        onPointerMove: _leaveIfOutside,
+        onPointerMove: _follow,
         onPointerUp: _release,
-        onPointerCancel: _leave,
+        onPointerCancel: _takeAway,
         child: DecoratedBox(
           decoration: _plate(
             shape: BeveledRectangleBorder(

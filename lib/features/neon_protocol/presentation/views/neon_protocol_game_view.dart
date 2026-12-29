@@ -197,7 +197,7 @@ class _NeonProtocolGameViewState extends State<NeonProtocolGameView> {
           onPointerDown: _onPointerDown,
           onPointerMove: _input.onPointerMove,
           onPointerUp: _input.onPointerUp,
-          onPointerCancel: _input.onPointerUp,
+          onPointerCancel: _input.onPointerCancel,
           child: _gameWidget,
         ),
         ListenableBuilder(
