@@ -106,6 +106,11 @@ npm run snapshot -- --nothing-live   # reads the published posts
 npm run dev
 ```
 
+`npm test` checks the parts. After `npm run build`, `npm run test:pages` checks every page and
+`npm run test:browser` looks at them in Chrome, where nothing can reach the real Firebase.
+`npm run test:odd-posts` does all of that with posts that are written oddly, and leaves those
+in `snapshot.json`.
+
 **How to jump in:**
 
 1. Open an issue (or just a draft PR) — even half-formed ideas are great.

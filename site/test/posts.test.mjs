@@ -2,37 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { publicationHash, readPublishedPosts, reconcile, PublishingError } from '../tools/posts.mjs';
-
-const document = (id, fields = {}) => ({
-  document: {
-    name: `projects/p/databases/(default)/documents/posts/${id}`,
-    updateTime: '2026-04-27T10:00:00Z',
-    fields: {
-      isPublished: { booleanValue: true },
-      slug: { stringValue: id.toLowerCase() },
-      title: { stringValue: `Title of ${id}` },
-      summary: { stringValue: 'A summary' },
-      contentMarkdown: { stringValue: '# Title\n\nWords' },
-      publishedAt: { timestampValue: '2026-04-23T06:40:44Z' },
-      tags: { arrayValue: { values: [{ stringValue: 'Flutter' }] } },
-      coverImageUrl: { stringValue: 'https://aabhashrai.com/blog-media/a.jpg' },
-      ...fields,
-    },
-  },
-  readTime: '2026-12-29T04:14:52.061283Z',
-});
-
-/** Answers as Firestore would, noting what was asked. */
-const firestore = (documents, count = documents.length) => {
-  const asked = [];
-  const ask = async (method, body) => {
-    asked.push({ method, body });
-    return method === 'runQuery'
-      ? documents.length ? documents : [{ readTime: '2026-12-29T04:14:52.061283Z' }]
-      : [{ result: { aggregateFields: { n: { integerValue: String(count) } } } }];
-  };
-  return { ask, asked };
-};
+import { document, firestore } from './stand_ins.mjs';
 
 const read = (documents, count) => readPublishedPosts(firestore(documents, count).ask);
 const stopsWith = (pattern) => (error) => error instanceof PublishingError && pattern.test(error.message);
@@ -93,6 +63,16 @@ test('a post may go without tags or a cover', async () => {
   assert.deepEqual([post.tags, post.cover], [[], null]);
 });
 
+test('a cover may be named by its path on this site', async () => {
+  const [post] = await read([document('a', { coverImageUrl: { stringValue: '/blog-media/a.jpg' } })]);
+  assert.equal(post.cover, 'https://aabhashrai.com/blog-media/a.jpg');
+});
+
+test('a title or summary over several lines becomes one line', async () => {
+  const [post] = await read([document('a', { title: { stringValue: 'A\ntitle' }, summary: { stringValue: 'One\r\n\r\ntwo' } })]);
+  assert.deepEqual([post.title, post.summary], ['A title', 'One two']);
+});
+
 test('two posts at one address stop the build', () =>
   assert.rejects(
     read([document('one'), document('two', { slug: { stringValue: 'one' } })]),
@@ -146,4 +126,10 @@ test('only what readers see counts as a change', async () => {
   assert.equal(publicationHash(await read([touched])), publicationHash(before));
   const edited = await read([document('a', { title: { stringValue: 'Another title' } })]);
   assert.notEqual(publicationHash(edited), publicationHash(before));
+});
+
+test('a picture replaced under the same name counts as a change', async () => {
+  const posts = await read([document('a')]);
+  const hashWith = (src) => publicationHash(posts, { 'a.jpg': { src } });
+  assert.notEqual(hashWith('https://aabhashrai.com/a.jpg?v=1'), hashWith('https://aabhashrai.com/a.jpg?v=2'));
 });

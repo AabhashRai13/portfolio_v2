@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
 
       - name: Compare the posts with the live ones
         env:
@@ -32,7 +34,7 @@ jobs:
             echo "A rollback is live. Nothing is published until the next deploy of main."
             exit 0
           fi
-          (cd site && node tools/snapshot.mjs --live ../live-manifest.json)
+          (cd site && npm ci && node tools/snapshot.mjs --live ../live-manifest.json)
           if [ "$(jq -r .hash site/snapshot.json)" = "$(jq -r .postsHash live-manifest.json)" ]; then
             echo "The live posts are up to date."
           else

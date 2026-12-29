@@ -59,12 +59,16 @@ class ReleaseManifest {
     if (!file.existsSync()) {
       throw ReleaseException('${release.path} has no $fileName');
     }
+    return ReleaseManifest.readFile(file);
+  }
+
+  factory ReleaseManifest.readFile(File file) {
     try {
       return ReleaseManifest.fromJson(
         jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
       );
     } on Object catch (error) {
-      throw ReleaseException('$fileName in ${release.path} is broken: $error');
+      throw ReleaseException('${file.path} is broken: $error');
     }
   }
 
@@ -97,13 +101,14 @@ class ReleaseManifest {
     Map<String, String>? files,
     List<String>? carriedFolders,
     List<String>? carriedAssets,
+    List<LivePost>? posts,
     bool? isRollback,
   }) => ReleaseManifest(
     id: id,
     commit: commit,
     builtAt: builtAt,
     appFolder: appFolder,
-    posts: posts,
+    posts: posts ?? this.posts,
     postsHash: postsHash,
     files: files ?? this.files,
     carriedFolders: carriedFolders ?? this.carriedFolders,

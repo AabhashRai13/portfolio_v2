@@ -28,7 +28,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 14px;
-  color: var(--blog-text-muted);
+  color: var(--blog-text-secondary);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.4px;

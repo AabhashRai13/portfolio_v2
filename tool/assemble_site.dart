@@ -6,7 +6,7 @@ import 'release/release_manifest.dart';
 
 const _usage = '''
 dart run tool/assemble_site.dart --build <folder> --html <folder> --snapshot <file> --output <folder> --commit <sha> [--previous <folder>]
-dart run tool/assemble_site.dart --rollback <folder> [--previous <folder>] [--accept-post-changes true]''';
+dart run tool/assemble_site.dart --rollback <folder> [--previous <folder>] [--live <deploy-manifest.json>] [--accept-post-changes true]''';
 
 void main(List<String> arguments) {
   final options = _read(arguments);
@@ -19,6 +19,9 @@ void main(List<String> arguments) {
         ? prepareRollback(
             release: rollback,
             replaced: folder('previous'),
+            live: options['live'] == null
+                ? null
+                : ReleaseManifest.readFile(File(options['live']!)),
             acceptPostChanges: options['accept-post-changes'] == 'true',
           )
         : assembleSite(

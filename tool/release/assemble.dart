@@ -108,24 +108,51 @@ ReleaseManifest assembleSite({
 /// still need from the release it replaces.
 ///
 /// The posts go back too, so one that was unpublished since would return. That
-/// takes [acceptPostChanges].
+/// takes [acceptPostChanges]. [live] is what the site says it is now, which is
+/// known even when the release itself, [replaced], is no longer stored.
 ReleaseManifest prepareRollback({
   required Directory release,
   Directory? replaced,
+  ReleaseManifest? live,
   bool acceptPostChanges = false,
 }) {
   final stored = ReleaseManifest.readFrom(release);
-  if (replaced != null && !acceptPostChanges) {
-    _refusePostChanges(stored, ReleaseManifest.readFrom(replaced));
-  }
+  if (!acceptPostChanges) _refusePostChanges(stored, live);
   return _finish(
     release,
-    stored.copyWith(isRollback: true),
+    stored.copyWith(
+      isRollback: true,
+      posts: _withAddressesSince(stored.posts, live?.posts ?? []),
+    ),
     previous: replaced,
   );
 }
 
-void _refusePostChanges(ReleaseManifest stored, ReleaseManifest live) {
+/// The next deploy redirects from every address a post has ever had, and knows
+/// them only from the manifest that is live by then.
+List<LivePost> _withAddressesSince(List<LivePost> posts, List<LivePost> live) {
+  final now = {for (final post in live) post.id: post};
+  return [
+    for (final (:id, :slug, :formerSlugs) in posts)
+      (
+        id: id,
+        slug: slug,
+        formerSlugs: {
+          ...formerSlugs,
+          ...?now[id]?.formerSlugs,
+          ?now[id]?.slug,
+        }.where((former) => former != slug).toList(),
+      ),
+  ];
+}
+
+void _refusePostChanges(ReleaseManifest stored, ReleaseManifest? live) {
+  if (live == null) {
+    throw const ReleaseException(
+      'It is not known which posts are up, so this rollback may change them. '
+      'If that is right, run it again and accept the post changes.',
+    );
+  }
   final before = {for (final post in stored.posts) post.slug};
   final now = {for (final post in live.posts) post.slug};
   final returning = before.difference(now);
@@ -198,6 +225,12 @@ String _pointedAt(String appFolder, String page) {
   );
 }
 
+/// Code only: a post may well explain service workers.
+final _scripts = RegExp(
+  r'<script\b(?![^>]*application/ld\+json)[^>]*>(.*?)</script>',
+  dotAll: true,
+);
+
 /// A worker would take over every page of the site, HTML ones included.
 /// Flutter's own loader knows how to register one, so its code is set aside.
 void _refuseServiceWorkers(Directory output, Directory flutterBuild) {
@@ -209,7 +242,8 @@ void _refuseServiceWorkers(Directory output, Directory flutterBuild) {
     if (!path.endsWith('.html')) continue;
     var page = file.readAsStringSync();
     if (loaderCode.isNotEmpty) page = page.replaceAll(loaderCode, '');
-    if (page.contains(
+    final code = _scripts.allMatches(page).map((script) => script[1]).join();
+    if (code.contains(
       RegExp(r'serviceWorker\.register|serviceWorkerSettings'),
     )) {
       throw ReleaseException('$path would install a service worker');

@@ -1,6 +1,6 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
 
-/// Site-wide GA4 events. Blog-specific events live in BlogAnalyticsService.
+/// GA4 events of the app. The HTML pages record their own, in `site/`.
 class SiteAnalyticsService {
   const SiteAnalyticsService({
     required FirebaseAnalytics Function() analytics,
