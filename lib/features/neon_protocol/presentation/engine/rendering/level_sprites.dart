@@ -179,6 +179,7 @@ class LevelSprites {
       sheet: _art.player(WalkerLook.postureOf(player), look.view),
       stretch: _stretchOfThrow(_secondsSinceHisArmWent(player)),
       lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
+      isNeverHidden: true,
     );
     if (_secondsSinceHisArmWent(player) < _swooshSeconds) _addSwoosh(player);
     if (player.secondsSinceHurt < _burstSeconds) {
@@ -360,6 +361,7 @@ class LevelSprites {
     required Paint sheet,
     double stretch = 1,
     double lift = 0,
+    bool isNeverHidden = false,
   }) {
     final frame = look.frame;
     _addStanding(
@@ -371,6 +373,7 @@ class LevelSprites {
       foot: lift - look.footRoom * _cellsPerPixel * stretch,
       isMirrored: look.isMirrored,
       sheet: sheet,
+      isNeverHidden: isNeverHidden,
     );
   }
 
@@ -552,12 +555,14 @@ class LevelSprites {
     bool isLit = false,
     double? depthSlack,
     Paint? sheet,
+    bool isNeverHidden = false,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
     _nextBillboard(x, y)
       ..sheet = sheet
       ..isProp = depthSlack != null
+      ..isNeverHidden = isNeverHidden
       ..depthSlack = depthSlack ?? 0
       ..frame = frame
       ..depth = depth
@@ -589,6 +594,7 @@ class LevelSprites {
     _nextBillboard(x, y)
       ..sheet = null
       ..isProp = false
+      ..isNeverHidden = false
       ..depthSlack = 0
       ..frame = _items[item.index]
       ..depth = depth
@@ -604,9 +610,9 @@ class LevelSprites {
       );
   }
 
-  /// Neither behind the player nor lost in the haze.
+  /// Neither behind the eye, cut away, nor lost in the haze.
   bool _isInSight(double depth) =>
-      depth >= nearestDepth && depth <= _viewDistance;
+      depth >= math.max(nearestDepth, _camera.cut) && depth <= _viewDistance;
 
   Billboard _nextBillboard(double x, double y) {
     if (_inSight.length == _pool.length) _pool.add(Billboard());

@@ -18,6 +18,9 @@ class Billboard {
   /// How far behind it a wall may begin without hiding it. A prop against a
   /// wall would otherwise lose the side of it that turns into the wall.
   double depthSlack = 0;
+
+  /// The player shows whatever wall the eye sees him past.
+  bool isNeverHidden = false;
   Rect frame = Rect.zero;
   double depth = 0;
   double left = 0;

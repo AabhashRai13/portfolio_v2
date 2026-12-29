@@ -52,6 +52,7 @@ class SceneRenderer {
   final Map<_Surface, _Rows> _ground = {};
   final Paint _hazePaint = Paint();
   final RayHit _hit = RayHit();
+  final RayHit _sightHit = RayHit();
   final _WallFace _face = _WallFace();
   final _Row _row = _Row();
 
@@ -273,15 +274,7 @@ class SceneRenderer {
           camera.planeHalfWidth * (2 * (column + 0.5) / rayCount - 1);
       final dirX = camera.forwardX + camera.rightX * across;
       final dirY = camera.forwardY + camera.rightY * across;
-      final isWall = castRay(
-        _grid!,
-        camera.x,
-        camera.y,
-        dirX,
-        dirY,
-        _hit,
-        maxDistance: _fog.viewDistance,
-      );
+      final isWall = _castFrom(camera, dirX, dirY);
       _depth[column] = isWall ? _hit.distance : double.infinity;
       if (!isWall) continue;
       _face.lookAt(_hit, dirX, dirY, _grid!);
@@ -295,6 +288,41 @@ class SceneRenderer {
       );
     }
   }
+
+  bool _castFrom(CameraView camera, double dirX, double dirY) {
+    if (camera.cut <= 0) {
+      return castRay(
+        _grid!,
+        camera.x,
+        camera.y,
+        dirX,
+        dirY,
+        _hit,
+        maxDistance: _fog.viewDistance,
+      );
+    }
+    return castRayPastCut(
+      _grid!,
+      camera.x,
+      camera.y,
+      dirX,
+      dirY,
+      _hit,
+      cut: camera.cut,
+      isOnThisSide: (x, y) => _isInHisSight(camera, x, y),
+      maxDistance: _fog.viewDistance,
+    );
+  }
+
+  bool _isInHisSight(CameraView camera, double x, double y) => !castRay(
+    _grid!,
+    camera.playerX,
+    camera.playerY,
+    x - camera.playerX,
+    y - camera.playerY,
+    _sightHit,
+    maxDistance: 1,
+  );
 
   void _addWallColumn(
     double left,

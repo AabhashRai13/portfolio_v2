@@ -104,4 +104,38 @@ void main() {
     expect(hit.tile, TileType.brickWall);
     expect((hit.cellX, hit.cellY), (1, 4));
   });
+
+  group('past a cut', () {
+    // A room of two cells, a wall one cell thick and another room.
+    final rooms = LevelGrid.parse(['########', '#P.#...#', '########']);
+    final hit = RayHit();
+
+    bool cast({required double cut, required bool isSeenBeyond}) =>
+        castRayPastCut(
+          rooms,
+          2.5,
+          1.5,
+          1,
+          0,
+          hit,
+          cut: cut,
+          isOnThisSide: (_, _) => isSeenBeyond,
+        );
+
+    test('a wall nearer than it is not there', () {
+      expect(cast(cut: 1.6, isSeenBeyond: true), isTrue);
+      expect(hit.distance, closeTo(4.5, 1e-6));
+    });
+
+    test('a ray that comes out of the wall into the room goes on', () {
+      expect(cast(cut: 1, isSeenBeyond: true), isTrue);
+      expect(hit.distance, closeTo(4.5, 1e-6));
+    });
+
+    test('one that comes out anywhere else meets the wall at the cut', () {
+      expect(cast(cut: 1, isSeenBeyond: false), isTrue);
+      expect(hit.distance, 1);
+      expect((hit.cellX, hit.cellY), (3, 1));
+    });
+  });
 }

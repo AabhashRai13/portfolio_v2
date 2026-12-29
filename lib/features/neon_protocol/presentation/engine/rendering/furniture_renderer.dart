@@ -31,6 +31,9 @@ class FurnitureRenderer {
   static const int _cutsUpClose = 4;
   static const double _upClose = 3;
 
+  /// How much of what is in front of the player is left once it has faded.
+  static const double _leftOfAVeil = 0.45;
+
   final GameArt _art;
   final WallColumns _near = _roomForALayer();
   final WallColumns _far = _roomForALayer();
@@ -231,9 +234,14 @@ class FurnitureRenderer {
       _daylight.colorAt(
         _camera.x + piece.dirX * distance,
         _camera.y + piece.dirY * distance,
-        alpha: 1,
+        alpha: _isInFrontOfHim(piece)
+            ? 1 - _camera.veil * (1 - _leftOfAVeil)
+            : 1,
         brightness: brightness,
       );
+
+  bool _isInFrontOfHim(_Piece piece) =>
+      _camera.veil > 0 && piece.entry < _camera.playerDepth;
 
   int _hazeAt(_Piece piece, double distance) {
     final haze = _grid.isRoofed(piece.cellX, piece.cellY)

@@ -63,12 +63,18 @@ void main() {
   });
 
   group('where walls are in its way, the eye', () {
-    test('comes in from a wall at his back and climbs over his head', () {
+    test('comes in from a wall at his back, but not into his head', () {
       final open = settledBehind(Player(position: Vector2(6.5, 5.5)));
-      final player = Player(position: Vector2(1.4, 5.5));
-      final eye = settledBehind(player);
-      expect(eye.x, inExclusiveRange(1, player.position.x + 1e-9));
+      final eye = settledBehind(Player(position: Vector2(1.4, 5.5)));
+      expect(eye.back, ShoulderEye.nearestBack);
       expect(eye.height, greaterThan(open.height));
+    });
+
+    test('cuts away the wall that it is then behind, and no more', () {
+      final eye = settledBehind(Player(position: Vector2(1.4, 5.5)));
+      expect(eye.x + eye.cut, inExclusiveRange(1, 1.1));
+      final open = settledBehind(Player(position: Vector2(6.5, 5.5)));
+      expect(open.cut, 0);
     });
 
     const doorway = [
@@ -111,38 +117,60 @@ void main() {
       expect(eye.y, inInclusiveRange(1.35, 1.65));
     });
 
-    test('never ends up inside a wall, wherever he stands and looks', () {
-      final rooms = LevelGrid.parse(doorway);
-      final eye = ShoulderEye();
-      for (var y = 1.3; y < 7; y += 0.35) {
-        for (var x = 1.3; x < 8; x += 0.35) {
-          if (rooms.blocks(x.floor(), y.floor())) continue;
-          for (var turn = 0; turn < 16; turn++) {
-            final player = Player(
-              position: Vector2(x, y),
-              angle: turn * math.pi / 8,
-            );
-            eye.follow(player, rooms, 1 / 60);
-            expect(
-              rooms.blocks(eye.x.floor(), eye.y.floor()),
-              isFalse,
-              reason: 'from $x, $y at turn $turn',
-            );
+    test(
+      'never looks into the inside of a wall, wherever he stands and looks',
+      () {
+        final rooms = LevelGrid.parse(doorway);
+        final eye = ShoulderEye();
+        for (var y = 1.3; y < 7; y += 0.35) {
+          for (var x = 1.3; x < 8; x += 0.35) {
+            if (rooms.blocks(x.floor(), y.floor())) continue;
+            for (var turn = 0; turn < 16; turn++) {
+              final player = Player(
+                position: Vector2(x, y),
+                angle: turn * math.pi / 8,
+              );
+              eye.follow(player, rooms, 1 / 60);
+              final fromX = eye.x + math.cos(player.angle) * eye.cut;
+              final fromY = eye.y + math.sin(player.angle) * eye.cut;
+              expect(
+                rooms.tileAt(fromX.floor(), fromY.floor()).isWall,
+                isFalse,
+                reason: 'from $x, $y at turn $turn',
+              );
+            }
           }
         }
-      }
-    });
+      },
+    );
 
     test('goes back out slowly once there is room again', () {
       final player = Player(position: Vector2(1.4, 5.5));
       final eye = settledBehind(player);
       player.position = Vector2(6.5, 5.5);
       eye.follow(player, yard, 1 / 60);
-      expect(eye.back, lessThan(0.5));
+      expect(eye.back, lessThan(ShoulderEye.nearestBack + 0.1));
       for (var i = 0; i < 120; i++) {
         eye.follow(player, yard, 1 / 60);
       }
       expect(eye.back, closeTo(ShoulderEye.furthestBack, 1e-6));
+    });
+  });
+
+  group('furniture between the two of them', () {
+    final hall = LevelGrid.parse(['########', '#..t.P.#', '########']);
+
+    test('fades while it is in front of him, and not at once', () {
+      final player = Player(position: Vector2(2.5, 1.5));
+      final eye = settledBehind(player, hall);
+      expect(eye.veil, 0);
+      player.position = Vector2(4.4, 1.5);
+      eye.follow(player, hall, 1 / 60);
+      expect(eye.veil, inExclusiveRange(0, 0.5));
+      for (var i = 0; i < 60; i++) {
+        eye.follow(player, hall, 1 / 60);
+      }
+      expect(eye.veil, 1);
     });
   });
 
