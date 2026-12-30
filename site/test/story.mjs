@@ -366,9 +366,10 @@ for (const route of ['/work', '/services']) {
       for (let step = 0; step < count; step++) {
         await page.run(`scrollTo({ top: ${step} * innerHeight, behavior: 'instant' })`);
         await wait(300);
-        // The page skips to how each step ends, and the phone hangs still.
-        await page.run(`document.getAnimations().forEach((one) => one.finish()), document.querySelector('.swinging').style.transform = ''`);
+        // The page skips to how each step ends. The phone swings again in the next frame, so it is measured in this one.
         const { drawings, words, bar } = await page.run(`(() => {
+          document.getAnimations().forEach((one) => one.finish());
+          document.querySelector('.swinging').style.transform = '';
           const boxOf = (part) => { const { left, right, top, bottom } = part.getBoundingClientRect(); return { left, right, top, bottom }; };
           const range = document.createRange();
           const inkOf = (part) => (range.selectNodeContents(part), boxOf(range));
