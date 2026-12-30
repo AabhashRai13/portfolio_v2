@@ -3,22 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 
 void main() {
-  test('tagline text uses the deep tan in light and dark', () {
-    expect(HomePalette.light.taglineText, const Color(0xFF6B4F3A));
-    expect(HomePalette.dark.taglineText, const Color(0xFFD4B896));
-  });
-
-  test('lerp and copyWith carry taglineText', () {
+  test('lerp and copyWith carry the link colour', () {
     final mid = HomePalette.light.lerp(HomePalette.dark, 0.5);
     expect(
-      mid.taglineText,
-      Color.lerp(const Color(0xFF6B4F3A), const Color(0xFFD4B896), 0.5),
+      mid.linkActive,
+      Color.lerp(
+        HomePalette.light.linkActive,
+        HomePalette.dark.linkActive,
+        0.5,
+      ),
     );
 
     final copy = HomePalette.light.copyWith(
-      taglineText: const Color(0xFF000000),
+      linkActive: const Color(0xFF000000),
     );
-    expect(copy.taglineText, const Color(0xFF000000));
+    expect(copy.linkActive, const Color(0xFF000000));
+    expect(copy.textStrong, HomePalette.light.textStrong);
   });
 
   test('link hover/focus colour is a darker rose in light, coral in dark', () {

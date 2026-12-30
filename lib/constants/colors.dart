@@ -16,10 +16,8 @@ class CustomColor {
   // Accent Colors
   static const Color accent = Color(0xFFE6A4A4); // Muted Coral
   static const Color grey = Color(0xFFD3D3D3); // Light Gray
-  static const Color yellow = Color(0xFFFFF9DB); // Dusty Yellow
 
   // Text Colors
   static const Color textPrimary = Color(0xFF5C4033); // Dark Brown
   static const Color textSecondary = Color(0xFF6B4F3A); // Medium Brown
-  static const Color textLight = Color(0xFFFFFFFF);
 }

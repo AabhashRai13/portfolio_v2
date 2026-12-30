@@ -8,7 +8,6 @@ import 'package:my_portfolio/core/services/analytics_app_launch_service.dart';
 import 'package:my_portfolio/core/services/app_launch_service.dart';
 import 'package:my_portfolio/core/services/firebase_app_check_service.dart';
 import 'package:my_portfolio/core/services/firebase_bootstrap.dart';
-import 'package:my_portfolio/core/services/firestore_request_handler.dart';
 import 'package:my_portfolio/core/services/live_site.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
 import 'package:my_portfolio/core/services/theme_preference_store.dart';
@@ -59,11 +58,6 @@ void setupDependencies() {
           );
           await getIt.get<FirebaseAppCheckService>().activate();
         },
-      ),
-    )
-    ..registerLazySingleton<FirestoreRequestHandler>(
-      () => FirestoreRequestHandler(
-        ready: getIt.get<FirebaseBootstrap>().ensureInitialized,
       ),
     )
     ..registerLazySingleton<SiteAnalyticsService>(

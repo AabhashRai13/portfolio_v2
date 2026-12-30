@@ -16,15 +16,10 @@
       "glassHighlightSoft": "#FFFFFF0D",
       "textStrong": "#5C4033",
       "textSecondary": "#6B4F3A",
-      "onAccent": "#FFFFFF",
       "primaryAccent": "#BFA181",
       "secondaryAccent": "#E6A4A4",
       "accentGradient": [
         "#BFA181",
-        "#E6A4A4"
-      ],
-      "nameGradient": [
-        "#5C4033",
         "#E6A4A4"
       ],
       "shadowColor": "#000000",
@@ -52,15 +47,10 @@
       "glassHighlightSoft": "#FFFFFF05",
       "textStrong": "#F2E4D1",
       "textSecondary": "#B8A896",
-      "onAccent": "#FFFFFF",
       "primaryAccent": "#D4B896",
       "secondaryAccent": "#E6A4A4",
       "accentGradient": [
         "#D4B896",
-        "#E6A4A4"
-      ],
-      "nameGradient": [
-        "#F2E4D1",
         "#E6A4A4"
       ],
       "shadowColor": "#000000",
@@ -87,10 +77,8 @@
       "textStrong": "#2D241E",
       "textSecondary": "#7A6757",
       "textMuted": "#9A8C80",
-      "metaAccent": "#BFA181",
       "tagChipBackground": "#F4EEEA",
       "tagChipForeground": "#75685E",
-      "tagChipBorder": "#BFA18129",
       "headerGradient": [
         "#FFFCF8",
         "#FFF5EB"
@@ -122,10 +110,8 @@
       "textStrong": "#F2E4D1",
       "textSecondary": "#C4B3A0",
       "textMuted": "#8A7868",
-      "metaAccent": "#D4B896",
       "tagChipBackground": "#332820",
       "tagChipForeground": "#C4B3A0",
-      "tagChipBorder": "#D4B8963D",
       "headerGradient": [
         "#2A2118",
         "#1F1811"

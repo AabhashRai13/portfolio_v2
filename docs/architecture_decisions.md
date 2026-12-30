@@ -20,11 +20,6 @@ Dependencies are passed through constructors. The service locator is read where 
 app is put together, mainly the router. Controllers are registered as factories, so
 a form never keeps old text between visits.
 
-## Errors are values above the data layer
-
-Firestore calls in the app go through `FirestoreRequestHandler`, which returns
-`Either<Failure, T>`: exceptions become typed failures in the data layer.
-
 ## Pages are HTML, and Flutter is for what moves
 
 Every page is HTML from `site/`, for the same reason as the blog. Flutter draws two
@@ -81,7 +76,7 @@ under the same name reaches readers who have the old one. Another site's picture
 where it is. One that cannot be read is shown without a size, with a warning in the run.
 
 What the app and the HTML pages share, such as colours and contact details, is in
-`shared/`. A test fails when the app differs from it.
+`shared/`. The app keeps its own copy of what it uses, and a test fails when the two differ.
 
 ## Path URLs on Hostinger
 
