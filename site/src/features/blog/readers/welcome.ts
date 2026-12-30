@@ -6,9 +6,9 @@ import { countView } from './views';
 async function welcomeReaders(): Promise<void> {
   try {
     await (await import('../../../shared/firebase')).checkApp();
-    const readers = await import('./readers');
-    offerComments(readers);
-    await Promise.allSettled([showComments(readers), countView(readers), offerLikes(readers)]);
+    const database = await import('./database');
+    offerComments(database);
+    await Promise.allSettled([showComments(database), countView(database), offerLikes(database)]);
   } catch {
     sayCommentsAreMissing();
   }

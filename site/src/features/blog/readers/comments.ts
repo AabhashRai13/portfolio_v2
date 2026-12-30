@@ -1,7 +1,9 @@
 import { record } from '../../../shared/analytics';
+import { find } from '../../../shared/find';
 import { offerForm, text } from '../../../shared/forms/forms';
-import { find, plural, post, slug, type Readers } from './reading';
-import type { Comment } from './readers';
+import { plural } from '../../../shared/plural';
+import type { Comment, Database } from './database';
+import { post, slug } from './post-on-page';
 
 function commentCard({ name, message, at }: Comment): HTMLElement {
   const card = document.createElement('article');
@@ -30,10 +32,10 @@ function note(text: string): HTMLElement {
 export const sayCommentsAreMissing = () =>
   find('[data-comments]').replaceChildren(note('Unable to load comments right now. Please try again shortly.'));
 
-export async function showComments(readers: Readers): Promise<void> {
+export async function showComments(database: Database): Promise<void> {
   const list = find('[data-comments]');
   try {
-    const comments = await readers.readComments(post);
+    const comments = await database.readComments(post);
     list.replaceChildren(
       ...(comments.length ? comments.map(commentCard) : [note('Feel free to leave the first comment. Your engagement means a lot.')]),
     );
@@ -45,13 +47,13 @@ export async function showComments(readers: Readers): Promise<void> {
   }
 }
 
-export function offerComments(readers: Readers): void {
+export function offerComments(database: Database): void {
   offerForm(
     find('[data-comment-form]'),
     'Sending...',
     () => 'Unable to post your comment right now. Please try again later.',
     async (values) => {
-      await readers.addComment(post, text(values, 'name'), text(values, 'message'));
+      await database.addComment(post, text(values, 'name'), text(values, 'message'));
       record('blog_comment_submitted', { slug });
       return 'Comment submitted for review. It will appear once approved.';
     },

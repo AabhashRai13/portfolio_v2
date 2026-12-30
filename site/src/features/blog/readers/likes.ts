@@ -1,11 +1,13 @@
 import { record } from '../../../shared/analytics';
+import { find } from '../../../shared/find';
 import { copyNotice } from '../../../shared/forms/forms';
 import { isLive } from '../../../shared/live';
+import type { Database } from './database';
 import { browserId, hasLiked, rememberLike } from './memory';
-import { find, post, slug, type Readers } from './reading';
+import { post, slug } from './post-on-page';
 
-export async function offerLikes(readers: Readers): Promise<void> {
-  let likes = await readers.countLikes(post);
+export async function offerLikes(database: Database): Promise<void> {
+  let likes = await database.countLikes(post);
   const button = find<HTMLButtonElement>('[data-like]');
   const feedback = find('[data-like-feedback]');
   const show = () => {
@@ -21,7 +23,7 @@ export async function offerLikes(readers: Readers): Promise<void> {
     }
     button.disabled = true;
     try {
-      await readers.addLike(post, browserId());
+      await database.addLike(post, browserId());
       rememberLike(slug);
       likes++;
       record('blog_post_liked', { slug });

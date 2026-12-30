@@ -1,23 +1,26 @@
 import { record } from '../../../shared/analytics';
+import { find } from '../../../shared/find';
 import { isLive } from '../../../shared/live';
+import { plural } from '../../../shared/plural';
+import type { Database } from './database';
 import { hasViewed, rememberView, sessionId } from './memory';
-import { find, plural, post, slug, type Readers } from './reading';
+import { post, slug } from './post-on-page';
 
-export async function countView(readers: Readers): Promise<void> {
-  const views = await readers.countViews(post);
+export async function countView(database: Database): Promise<void> {
+  const views = await database.countViews(post);
   const label = find('[data-views]');
   const show = (count: number) => {
     label.textContent = plural(count, 'read');
     label.hidden = false;
   };
-  if (await addView(readers)) show(views + 1);
+  if (await addView(database)) show(views + 1);
   else show(views);
 }
 
-async function addView(readers: Readers): Promise<boolean> {
+async function addView(database: Database): Promise<boolean> {
   if (!isLive || hasViewed(slug)) return false;
   try {
-    await readers.addView(post, sessionId());
+    await database.addView(post, sessionId());
   } catch {
     return false;
   }

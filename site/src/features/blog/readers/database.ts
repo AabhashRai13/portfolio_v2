@@ -15,15 +15,17 @@ import {
 
 import { app } from '../../../shared/firebase';
 
+export type Database = typeof import('./database');
+
 export interface Comment {
   name: string;
   message: string;
   at: Date | null;
 }
 
-const database = getFirestore(app);
+const firestore = getFirestore(app);
 const approved = where('status', '==', 'approved');
-const part = (post: string, name: 'comments' | 'likes' | 'views') => collection(database, 'posts', post, name);
+const part = (post: string, name: 'comments' | 'likes' | 'views') => collection(firestore, 'posts', post, name);
 const counted = async (source: Parameters<typeof getCount>[0]) => (await getCount(source)).data().count;
 
 export const countLikes = (post: string) => counted(part(post, 'likes'));
