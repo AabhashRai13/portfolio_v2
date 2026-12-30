@@ -1,0 +1,31 @@
+---
+import { site } from '../../shared/site';
+import RollingLink from '../../shared/ui/RollingLink.astro';
+---
+
+<section class="part end">
+  <h2>Sound like you?</h2>
+  <RollingLink class="call" href="/contact">Tell me what you're building</RollingLink>
+  <p class="label">I reply within one business day.</p>
+  <a href={site.resume} data-event="cv_opened">Or grab my résumé (PDF) ↓</a>
+  <a href="/newsletter">Get an email when I publish a new post</a>
+</section>
+
+<style>
+  .end {
+    --size: clamp(28px, 6vw, 56px);
+
+    display: grid;
+    justify-items: center;
+    gap: 20px;
+    text-align: center;
+  }
+
+  .end > a {
+    color: var(--home-link-active);
+  }
+
+  .end :global(.call:hover) {
+    background: var(--home-link-active);
+  }
+</style>

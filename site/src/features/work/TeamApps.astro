@@ -1,0 +1,74 @@
+---
+import { Image } from 'astro:assets';
+
+import { teamApps } from './apps';
+---
+
+<section>
+  <h2>Built with a team</h2>
+  <ul>
+    {teamApps.map(({ name, about, icon, address }) => (
+      <li>
+        <a href={address}>
+          <Image src={icon} alt="" width={56} height={56} densities={[1, 2, 3]} />
+          <strong>{name}</strong>
+          <span>{about}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  ul {
+    display: grid;
+    gap: 0 48px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    align-items: center;
+    gap: 0 20px;
+    padding: 16px 0;
+    border-top: 1px solid color-mix(in srgb, var(--home-primary-accent) 40%, transparent);
+    text-decoration: none;
+  }
+
+  img {
+    grid-row: span 2;
+    border-radius: 13px;
+    transition: scale 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  a:hover img {
+    scale: 1.08;
+  }
+
+  strong {
+    align-self: end;
+    line-height: 1.4;
+  }
+
+  span {
+    align-self: start;
+    color: var(--home-text-secondary);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  @media (width >= 700px) {
+    ul {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    img {
+      transition: none;
+    }
+  }
+</style>

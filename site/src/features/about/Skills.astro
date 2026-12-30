@@ -1,0 +1,51 @@
+---
+import { skills } from './skills';
+---
+
+<section class="part">
+  <h2>Skills</h2>
+  <ul class="skills" data-reveals>
+    {skills.map(({ name, path }) => (
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>{name}</li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .skills {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .skills li {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 12px;
+    min-height: 116px;
+    padding: 12px 6px;
+    border: 1px solid var(--home-glass-border);
+    border-radius: 20px;
+    background: var(--home-surface-card);
+    font-size: 13px;
+    line-height: 1.3;
+    text-align: center;
+  }
+
+  .skills svg {
+    width: 30px;
+    height: 30px;
+    fill: currentColor;
+    stroke: none;
+  }
+
+  @media (width >= 700px) {
+    .skills {
+      grid-template-columns: repeat(6, 1fr);
+    }
+  }
+</style>

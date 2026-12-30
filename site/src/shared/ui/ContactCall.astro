@@ -1,0 +1,19 @@
+---
+import RollingLink from './RollingLink.astro';
+---
+
+<section class="call">
+  <h2>Have an app in mind?</h2>
+  <RollingLink href="/contact">Tell me what you're building</RollingLink>
+</section>
+
+<style>
+  .call {
+    --size: clamp(26px, 5.5vw, 56px);
+
+    display: grid;
+    justify-items: center;
+    gap: 24px;
+    text-align: center;
+  }
+</style>

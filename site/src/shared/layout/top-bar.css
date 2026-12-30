@@ -1,0 +1,107 @@
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1180px;
+  min-height: 48px;
+  margin: 0 auto;
+  padding: 28px 24px 0;
+}
+
+.top-bar .name {
+  margin-right: auto;
+  font: 900 28px/0.92 Display, 'Arial Narrow', sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.top-bar nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 6px;
+  text-decoration: none;
+}
+
+.top-bar nav a:hover,
+.top-bar nav a[aria-current] {
+  color: var(--home-link-active);
+}
+
+.top-bar nav a[aria-current]::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.top-bar summary,
+.theme {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: none;
+  color: var(--home-text-secondary);
+  font-size: 22px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.top-bar summary::-webkit-details-marker,
+:root[data-theme='dark'] .sun,
+:root:not([data-theme='dark']) .moon {
+  display: none;
+}
+
+.menu {
+  order: 1;
+}
+
+.menu[open] nav {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  right: 16px;
+  display: grid;
+  padding: 12px 20px;
+  border: 1px solid var(--blog-border-soft);
+  border-radius: 24px;
+  background: var(--home-section-background);
+  box-shadow: 0 16px 32px var(--blog-shadow-color);
+  font-size: 18px;
+}
+
+/* Only a browser that can show the links of a closed menu may lose its button. */
+@supports selector(::details-content) {
+  @media (width >= 1000px) {
+    .menu {
+      order: 0;
+    }
+
+    .menu > summary {
+      display: none;
+    }
+
+    .menu::details-content {
+      content-visibility: visible;
+      display: contents;
+    }
+
+    .menu nav,
+    .menu[open] nav {
+      position: static;
+      display: flex;
+      gap: 12px;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      font-size: inherit;
+    }
+  }
+}

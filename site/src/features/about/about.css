@@ -1,0 +1,32 @@
+.about {
+  max-width: 928px;
+}
+
+.about .part {
+  margin-top: clamp(64px, 10vw, 96px);
+}
+
+.about .label {
+  margin: 10px 0 0;
+  color: var(--home-text-secondary);
+  font: 500 13px/1.5 'IBM Plex Mono', monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Headings rise as they are scrolled to, where the browser can tie the two. */
+  @supports (animation-timeline: view()) {
+    .about .part h2 {
+      animation: rise-into-view linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+
+@keyframes rise-into-view {
+  from {
+    transform: translateY(20px);
+  }
+}

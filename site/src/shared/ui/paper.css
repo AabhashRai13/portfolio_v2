@@ -1,0 +1,11 @@
+/* Pages that read like paper: a soft sheet with cards on it. */
+body {
+  background: linear-gradient(var(--blog-page-gradient-1), var(--blog-page-gradient-2), var(--blog-page-gradient-3)) no-repeat;
+  color: var(--blog-text-strong);
+}
+
+.card {
+  border: 1px solid var(--blog-border-soft);
+  background: var(--blog-surface-elevated);
+  box-shadow: 0 14px 24px var(--blog-shadow-color);
+}
