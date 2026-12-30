@@ -1,4 +1,5 @@
 ---
+import '../styles/phone-on-wide-screens.css';
 import { site } from '../lib/site';
 import ThemeButton from './ThemeButton.astro';
 import Tiles from './Tiles.astro';
@@ -15,8 +16,9 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       <span>{site.country}</span><span aria-hidden="true">·</span><a href={`mailto:${site.email}`}>{site.email}</a>
     </p>
     <h1>{name.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</h1>
+    <p class="role">{site.jobTitle} <span aria-hidden="true">·</span> Flutter &amp; Android</p>
     <div class="phone">
-      <div class="frame"><div class="case"><Tiles /></div></div>
+      <div class="phone-frame"><div class="phone-case"><Tiles /></div></div>
     </div>
     <p class="tagline">{tagline.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</p>
     <p class="hint">Explore the tiles</p>
@@ -76,6 +78,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
   }
 
   .meta,
+  .role,
   .hint {
     margin: 0;
     color: var(--home-text-secondary);
@@ -112,6 +115,11 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     white-space: nowrap;
   }
 
+  .role {
+    margin-top: 12px;
+    color: var(--home-text-strong);
+  }
+
   .tagline {
     max-width: 1000px;
     margin: 16px 0 24px;
@@ -121,15 +129,18 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     text-wrap: balance;
   }
 
+  /* It takes the room a tall window has left. */
   .phone {
     order: 1;
+    display: grid;
+    flex: 1 0 254px;
     width: min(560px, 100%);
-    height: 254px;
+    max-height: min(125vw, 620px);
   }
 
-  .frame,
-  .case {
-    height: 100%;
+  .phone > div,
+  .phone > div > div {
+    display: grid;
   }
 
   .hint {
@@ -155,9 +166,16 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     }
   }
 
+  @media (width < 500px) {
+    .role {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+  }
+
   @media (width >= 500px) {
     .phone {
-      height: 360px;
+      flex-basis: 360px;
     }
   }
 
@@ -165,8 +183,8 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     .hero {
       --tall: max(100svh, 480px);
       /* What the phone and its margins can have: 85.3% of the height is left by
-         the name and the tagline, which follow it, less 121 px that never shrink. */
-      --u: min(1px, (0.853 * var(--tall) - 121px) / 714);
+         the name and the tagline, which follow it, less 150 px that never shrink. */
+      --u: min(1px, (0.853 * var(--tall) - 150px) / 714);
 
       height: var(--tall);
       min-height: 0;
@@ -191,9 +209,11 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       position: relative;
       z-index: 2;
       order: 0;
+      display: block;
       flex: none;
       width: calc(300 * var(--u));
       height: calc(550 * var(--u));
+      max-height: none;
       margin: calc(68 * var(--u)) 0 calc(84 * var(--u));
     }
 
@@ -209,13 +229,14 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
     h1,
     .meta,
+    .role,
     .tagline,
     .hint {
       transition: transform 0.42s cubic-bezier(0.33, 1, 0.68, 1);
     }
 
     /* The phone came forward, so the words step back. */
-    .forward :is(h1, .meta, .tagline, .hint) {
+    .forward :is(h1, .meta, .role, .tagline, .hint) {
       transform: scale(0.84);
     }
 
@@ -241,10 +262,6 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     }
 
     .phone {
-      --rim-dark: color-mix(in srgb, var(--home-primary-accent) 40%, var(--home-shadow-color));
-      --rim-middle: color-mix(in srgb, var(--home-primary-accent) 58%, var(--home-shadow-color));
-      --rim-light: color-mix(in srgb, var(--home-media-foreground) 16%, var(--home-primary-accent));
-
       transition: opacity 0.2s, visibility 0.2s;
       animation: arrive 1.008s 0.36s var(--elastic) backwards;
     }
@@ -260,60 +277,8 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       }
     }
 
-    /* The phone at rest, as Flutter will draw it. */
-    .frame {
-      position: relative;
-      padding: calc(1.5 * var(--u));
-      border-radius: calc(40 * var(--u));
-      background: linear-gradient(135deg, var(--rim-middle), var(--rim-light) 12%, var(--rim-dark) 65%, var(--rim-middle));
-      box-shadow:
-        calc(-2.5 * var(--u)) calc(0.5 * var(--u)) 0 var(--rim-dark),
-        calc(5 * var(--u)) calc(20 * var(--u)) calc(32 * var(--u)) color-mix(in srgb, var(--home-shadow-color) 35%, transparent);
+    .phone-frame {
       transform: perspective(calc(1250 * var(--u))) rotateX(4deg) rotateY(-1.43deg) rotateZ(-5deg);
-    }
-
-    .frame::before,
-    .frame::after {
-      content: '';
-      position: absolute;
-      width: calc(3 * var(--u));
-      border-radius: calc(2 * var(--u));
-      background: var(--rim-middle);
-    }
-
-    .frame::before {
-      top: calc(90 * var(--u));
-      left: calc(-3.5 * var(--u));
-      height: calc(108 * var(--u));
-      background: linear-gradient(var(--rim-middle) 18.5%, transparent 0 26.9%, var(--rim-middle) 0 60.2%, transparent 0 66.7%, var(--rim-middle) 0);
-    }
-
-    .frame::after {
-      top: calc(130 * var(--u));
-      right: calc(-2 * var(--u));
-      height: calc(43 * var(--u));
-    }
-
-    .case {
-      position: relative;
-      padding: calc(40 * var(--u)) calc(15 * var(--u)) calc(20 * var(--u));
-      border-radius: calc(38.5 * var(--u));
-      background: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--home-media-foreground) 7.5%, var(--home-shadow-color)),
-        color-mix(in srgb, var(--home-media-foreground) 3.5%, var(--home-shadow-color))
-      );
-    }
-
-    .case::before {
-      content: '';
-      position: absolute;
-      top: calc(13 * var(--u));
-      left: calc(125 * var(--u));
-      right: calc(125 * var(--u));
-      height: calc(5 * var(--u));
-      border-radius: calc(8 * var(--u));
-      background: color-mix(in srgb, var(--home-primary-accent) 45%, transparent);
     }
   }
 
@@ -325,6 +290,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
     h1,
     .meta,
+    .role,
     .tagline,
     .hint {
       transition: none;
