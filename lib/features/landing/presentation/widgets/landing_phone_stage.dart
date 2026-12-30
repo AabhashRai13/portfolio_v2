@@ -36,11 +36,16 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
     super.dispose();
   }
 
-  void _open(HomeTile tile) => switch (tile) {
-    HomeTile.contact => _screen.openContact(),
-    HomeTile.games => _screen.openGames(),
-    HomeTile.work || HomeTile.about || HomeTile.writing => null,
-  };
+  void _open(HomeTile tile) {
+    switch (tile) {
+      case HomeTile.contact:
+        _screen.openContact();
+      case HomeTile.games:
+        _screen.openGames();
+      case HomeTile.work || HomeTile.about || HomeTile.writing:
+        throw ArgumentError('${tile.label} is a link to its page');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -16,9 +16,9 @@ void main() {
     return viewModel;
   }
 
-  void press(LandingGridViewModel viewModel, HomeTile section) =>
+  void press(LandingGridViewModel viewModel, HomeTile tile) =>
       viewModel.pointerDown(
-        section,
+        tile,
         position: Offset.zero,
         buttons: kPrimaryButton,
       );
