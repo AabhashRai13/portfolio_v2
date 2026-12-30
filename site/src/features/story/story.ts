@@ -8,6 +8,19 @@ import { followSwipes } from './swipes';
 import { watchVisitor } from './visitor';
 import { followWheel } from './wheel';
 
+/**
+ * While a page loads, the browser makes its own jumps to the address, and lands beside
+ * the step. Whoever has moved on by then stays where they are.
+ */
+function goAgainOnceLoaded(goToAddress: () => void): void {
+  const waiting = new AbortController();
+  const { signal } = waiting;
+  addEventListener('load', goToAddress, { signal });
+  for (const hand of ['wheel', 'pointerdown', 'keydown']) {
+    addEventListener(hand, () => waiting.abort(), { signal, passive: true });
+  }
+}
+
 function followLinks(story: HTMLElement, stage: Stage, journey: Journey): void {
   const goToAddress = () => {
     const named = stage.stepNamed(location.hash);
@@ -15,6 +28,7 @@ function followLinks(story: HTMLElement, stage: Stage, journey: Journey): void {
   };
   goToAddress();
   addEventListener('hashchange', goToAddress);
+  goAgainOnceLoaded(goToAddress);
   story.addEventListener('click', (click) => {
     const hash = iconClicked(click);
     if (!hash) return;
