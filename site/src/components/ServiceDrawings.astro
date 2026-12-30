@@ -49,11 +49,19 @@ const list = ['Ice', 'Reef-safe sunscreen', 'Zinc stick', 'Corona'];
     position: absolute;
     inset: 0;
     color: #3b2720;
+  }
+
+  .drawing:not([data-opens]) {
+    display: none;
+  }
+
+  :global(.staged) .drawing {
+    display: block;
     opacity: 0;
     transition: opacity 0.25s;
   }
 
-  .drawing:global(.on) {
+  :global(.staged) .drawing:global(.on) {
     opacity: 1;
     transition: opacity 0.35s 0.12s;
   }
@@ -338,7 +346,7 @@ const list = ['Ice', 'Reef-safe sunscreen', 'Zinc stick', 'Corona'];
     transition: transform 0.9s calc(0.75s + var(--turn) * 90ms) var(--out);
   }
 
-  @media (width < 800px) and (orientation: portrait) {
+  @media (width < 1100px) and (orientation: portrait) {
     .flutter {
       --apart: 34%;
       --size: 0.66;

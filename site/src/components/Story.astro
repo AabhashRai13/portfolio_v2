@@ -24,6 +24,12 @@ const { route, title, words, steps } = Astro.props;
 const rolling = (name: string) => name.split(' ');
 ---
 
+<!-- Without this, in a browser that cannot nest styles, or when the page's script never comes, the steps stand below each other. -->
+<script is:inline>
+  document.documentElement.classList.toggle('staged', CSS.supports('selector(&)'));
+  addEventListener('error', ({ target }) => target.type === 'module' && document.documentElement.classList.remove('staged'), true);
+</script>
+
 <!-- The phone of the first screen stays on a stage while the words and the room around it change. -->
 <div class="story" style={`--steps:${steps.length}`}>
   <div class="stage">
@@ -57,7 +63,7 @@ const rolling = (name: string) => name.split(' ');
 <script>
   import { startStory } from '../scripts/story';
 
-  if (matchMedia('(scripting: enabled)').matches) startStory(document.querySelector('.story')!);
+  if (document.documentElement.classList.contains('staged')) startStory(document.querySelector('.story')!);
 </script>
 
 <style>
@@ -147,8 +153,7 @@ const rolling = (name: string) => name.split(' ');
     will-change: transform;
   }
 
-  /* Without a script the steps stand below each other, and the phone after them. */
-  @media (scripting: enabled) {
+  :global(.staged) {
     .story {
       height: calc((var(--steps) + 1) * 100svh);
     }
@@ -210,6 +215,14 @@ const rolling = (name: string) => name.split(' ');
 
     .stage :global(.menu[open] nav) {
       color: var(--home-text-strong);
+      touch-action: pan-y;
+    }
+
+    @media (width < 1000px) {
+      .stage :global(.menu[open] nav) {
+        overflow-y: auto;
+        max-height: calc(100svh - 92px);
+      }
     }
 
     .step {
@@ -233,7 +246,7 @@ const rolling = (name: string) => name.split(' ');
     }
 
     /* Each word rises out of its own line. */
-    :is(h1, h2) > span {
+    .step :is(h1, h2) > span {
       display: inline-block;
       overflow: hidden;
       margin-bottom: -0.1em;
@@ -241,7 +254,7 @@ const rolling = (name: string) => name.split(' ');
       vertical-align: top;
     }
 
-    :is(h1, h2) > span > span {
+    .step :is(h1, h2) > span > span {
       display: inline-block;
       transform: translateY(108%);
       transition: transform 0.3s ease-in;
@@ -268,11 +281,11 @@ const rolling = (name: string) => name.split(' ');
       position: absolute;
       z-index: 1;
       top: calc(50% + 16px - 275 * var(--u));
-      right: max(9vw, 50vw - 480px);
+      right: max(11vw, 50vw - 480px);
       margin: 0;
     }
 
-    @media (width < 800px) and (orientation: portrait) {
+    @media (width < 1100px) and (orientation: portrait) {
       .story {
         --tall: min(56svh, 100svh - 330px, 128vw, 520px);
       }
@@ -284,27 +297,27 @@ const rolling = (name: string) => name.split(' ');
         width: auto;
       }
 
-      h1,
-      h2 {
+      .step h1,
+      .step h2 {
         font-size: clamp(34px, 11.4vw, 72px);
       }
 
-      p {
+      .step p {
         margin-top: 10px;
         line-height: 1.4;
       }
 
-      .details {
+      .step .details {
         margin-top: 2px;
         font-size: 14px;
       }
 
-      .stores {
+      .step .stores {
         gap: 8px;
         margin-top: 14px;
       }
 
-      .stores a {
+      .step .stores a {
         min-height: 44px;
         padding: 0 18px;
         font-size: 15px;
@@ -314,6 +327,35 @@ const rolling = (name: string) => name.split(' ');
         top: auto;
         right: calc(50% - 150 * var(--u));
         bottom: 28px;
+      }
+    }
+
+    @media (height < 380px) and (orientation: landscape) {
+      .step {
+        top: calc(50% + 34px);
+      }
+
+      .step h1,
+      .step h2 {
+        font-size: 32px;
+      }
+
+      .step p {
+        margin-top: 8px;
+        font-size: 15px;
+      }
+
+      .step .details {
+        margin-top: 0;
+        font-size: 13px;
+      }
+
+      .step .stores {
+        margin-top: 10px;
+      }
+
+      .step .stores a {
+        min-height: 44px;
       }
     }
   }

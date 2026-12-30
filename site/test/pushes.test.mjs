@@ -45,6 +45,11 @@ test('a flick after a rest is a push, however soft', () => {
   assert.equal(read(3, 5000), 'new');
 });
 
+test('a last twitch after a silent end of a flick is no push', () => {
+  const readings = reading([...flick(300), ...Array(12).fill(0), 1]);
+  assert.equal(readings.at(-1), undefined);
+});
+
 test('a mouse wheel that keeps turning keeps pushing', () => {
   const readings = reading(Array(20).fill(100), 50);
   assert.equal(readings[0], 'new');

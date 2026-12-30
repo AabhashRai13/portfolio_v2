@@ -174,7 +174,6 @@ void main() {
     ];
     expect(pitches.toSet(), hasLength(SiteSection.values.length));
     expect(pitches, [...pitches]..sort((a, b) => b.compareTo(a)));
-    // Contact keeps the Work carousel arrows' own note.
     expect(LandingGridViewModel.pitchFor(SiteSection.contact), 1);
   });
 }

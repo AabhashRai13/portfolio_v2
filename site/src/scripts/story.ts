@@ -5,6 +5,8 @@ import { hang } from './swing';
 /** How long a step has the stage before a push that is held down moves on. */
 const timeOfStep = 850;
 const reachOfSwipe = 32;
+/** How long the page may go on moving after a finger has left it. */
+const longestCoast = 2500;
 const pixelsPerLine = 32;
 const keys: Record<string, number> = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 };
 
@@ -26,8 +28,8 @@ function shrinkOntoIcons(story: HTMLElement): void {
 /**
  * Tells a story on a stage that stays put. One push of a wheel, a trackpad, a finger
  * or a key moves one step, however hard it is, and the step plays on its own clock.
- * The page still has its length, so the scroll bar and a search in the page work too:
- * while the stage is pinned, nobody sees the page jump to where a step belongs.
+ * The page still has its length, so the scroll bar works too: while the stage is
+ * pinned, nobody sees the page jump to where a step belongs.
  */
 export function startStory(story: HTMLElement): void {
   const stage = story.querySelector<HTMLElement>('.stage')!;
@@ -70,17 +72,26 @@ export function startStory(story: HTMLElement): void {
   const isBusy = () => performance.now() < busyUntil;
 
   function goTo(next: number): void {
+    clearTimeout(waiting);
+    wasBelow = false;
     jump(placeOf(next));
     if (next !== step) busyUntil = performance.now() + timeOfStep;
     show(next);
   }
 
-  let lastTurn = 0;
+  let wasBelow = isBelow();
+  let lastTurn = -Infinity;
+  let lastTouch = -Infinity;
+  const isMovedByHand = () => performance.now() - lastTurn < 200 || performance.now() - lastTouch < longestCoast;
+  const isZoomedIn = () => (visualViewport?.scale ?? 1) > 1.01;
+  /** Zoomed in, a visitor moves around the page, and an open menu scrolls by itself. */
+  const isForThePage = ({ target }: Event) => !isZoomedIn() && !(target as Element).closest('.menu[open] nav');
   /** From a push until the next one, the rest of its flick is not for the page. */
   let isDyingOut = false;
   const glider = pageGlider(() => !isDyingOut || performance.now() - lastTurn > 90);
 
   function enterFromBelow(): void {
+    clearTimeout(waiting);
     busyUntil = performance.now() + timeOfStep;
     show(lastStep);
     glider.glideTo(endOfStage());
@@ -98,7 +109,7 @@ export function startStory(story: HTMLElement): void {
   const readPush = watchPushes();
   function onWheel(event: WheelEvent): void {
     const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-    if (event.ctrlKey || isSideways || !event.deltaY) return;
+    if (event.ctrlKey || isSideways || !isForThePage(event)) return;
     const turn = pixelsOf(event);
     lastTurn = performance.now();
     const push = readPush(turn, lastTurn);
@@ -123,8 +134,9 @@ export function startStory(story: HTMLElement): void {
   }
 
   let start: number | undefined;
-  function onTouchStart({ touches }: TouchEvent): void {
-    start = touches.length === 1 ? touches[0].clientY : undefined;
+  function onTouchStart(event: TouchEvent): void {
+    const isSwipe = event.touches.length === 1 && isForThePage(event);
+    start = isSwipe ? event.touches[0].clientY : undefined;
   }
   function onTouchMove({ touches }: TouchEvent): void {
     if (start === undefined || Math.abs(start - touches[0].clientY) < reachOfSwipe) return;
@@ -132,14 +144,13 @@ export function startStory(story: HTMLElement): void {
     start = undefined;
   }
 
-  let wasBelow = isBelow();
   let settling: ReturnType<typeof setTimeout> | undefined;
-  /** For what else scrolls: the scroll bar, a search in the page, a finger from below. */
+  /** For what else scrolls: the scroll bar, the Home key, a finger from below. */
   function onScroll(): void {
     const isEntering = wasBelow && !isBelow();
     wasBelow = isBelow();
     if (glider.isGliding() || wasBelow) return;
-    if (isEntering) return enterFromBelow();
+    if (isEntering && isMovedByHand()) return enterFromBelow();
     if (scrollY <= endOfStage() + 1) show(nearestStep());
     clearTimeout(settling);
     settling = setTimeout(leaveNothingHalfWay, 160);
@@ -147,6 +158,12 @@ export function startStory(story: HTMLElement): void {
   function leaveNothingHalfWay(): void {
     if (glider.isGliding() || isBelow() || scrollY <= endOfStage() + 1) return;
     glider.glideTo(scrollY - endOfStage() < innerHeight / 2 ? endOfStage() : endOfStory());
+  }
+
+  function onResize(): void {
+    shrinkOntoIcons(story);
+    const place = wasBelow ? Math.max(scrollY, endOfStory()) : placeOf(step);
+    if (scrollY !== place) jump(place);
   }
 
   function goToAddress(): void {
@@ -165,12 +182,9 @@ export function startStory(story: HTMLElement): void {
   show(nearestStep());
   goToAddress();
   addEventListener('hashchange', goToAddress);
-  addEventListener('resize', () => {
-    shrinkOntoIcons(story);
-    if (scrollY <= endOfStage()) jump(placeOf(step));
-  });
+  addEventListener('resize', onResize);
   story.addEventListener('click', onClick);
-  steps.forEach((one, index) => one.addEventListener('focusin', () => index !== step && goTo(index)));
+  steps.forEach((one, index) => one.addEventListener('focusin', () => (index !== step || isBelow()) && goTo(index)));
   // Decoded before it opens, or the first opening would wait for it.
   for (const screen of story.querySelectorAll<HTMLImageElement>('.app img')) screen.decode().catch(() => {});
 
@@ -178,6 +192,8 @@ export function startStory(story: HTMLElement): void {
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('wheel', onWheel, { passive: false });
   addEventListener('keydown', onKey);
+  addEventListener('touchmove', () => (lastTouch = performance.now()), { passive: true });
+  visualViewport?.addEventListener('resize', () => stage.classList.toggle('by-push', !isZoomedIn()));
   stage.classList.add('by-push');
   stage.addEventListener('touchstart', onTouchStart, { passive: true });
   stage.addEventListener('touchmove', onTouchMove, { passive: true });

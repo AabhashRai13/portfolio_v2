@@ -34,8 +34,8 @@ class LandingGridViewModel extends ChangeNotifier {
   static const double pressedScale = 0.95;
 
   /// Each tile plays the shared tap sound on its own note of a major
-  /// pentatonic scale, rising from Contact (the Work carousel arrows' own
-  /// note) to Work, so the grid sounds like one instrument.
+  /// pentatonic scale, rising from Contact to Work, so the grid sounds like
+  /// one instrument.
   static double pitchFor(SiteSection section) {
     final semitones = switch (section) {
       SiteSection.work => 7,

@@ -26,7 +26,7 @@ async function open(t, { route = '/work', width = 1440, height = 900, touch = fa
   if (touch) await page.command('Emulation.setTouchEmulationEnabled', { enabled: true });
   await prepare(page);
   await page.open(live + route);
-  await page.until(`document.querySelector('.rooms .on') || !matchMedia('(scripting: enabled)').matches`);
+  await page.until(`document.querySelector('.rooms .on') || !document.documentElement.classList.contains('staged')`);
   const hands = handsOn(page);
   const wheel = (turn) => hands.scroll({ x: 300, y: 450 }, 0, turn);
   return {
@@ -127,18 +127,78 @@ test('the keys move too, and the scroll bar shows where it stops', async (t) => 
   await page.until(`${shown} === 'Public IDPoor'`);
 });
 
-test('whoever tabs to a store sees its app', async (t) => {
+test('whoever tabs to a store sees its app, from below the stage too', async (t) => {
   const page = await open(t);
   await page.run(`document.querySelector('#sadaqa .stores a').focus({ preventScroll: true })`);
   await page.shows('Sadaqa');
+  await page.run(`document.querySelector('.after-story a').focus()`);
+  await page.until(isBelow);
+  await page.press('Tab', 8);
+  await wait(1000);
+  assert.equal(await page.run('document.activeElement.closest(".step").id'), 'sadaqa');
+  await page.shows('Sadaqa');
+});
+
+test('Home goes to the top from below the stage', async (t) => {
+  const page = await open(t);
+  await page.run(`scrollTo({ top: 1e6, behavior: 'instant' })`);
+  await page.until(isBelow);
+  await page.press('Home');
+  await page.until(`scrollY === 0 && ${shown} === 'Selected work'`);
+});
+
+test('a push that waits is forgotten when the visitor goes elsewhere', async (t) => {
+  const page = await open(t);
+  await page.press('ArrowDown');
+  await page.press('ArrowDown');
+  await page.run(`location.hash = '#idpoor'`);
+  await wait(1200);
+  await page.shows('Public IDPoor');
+});
+
+test('a new size of the window keeps the step, and keeps whoever is below there', async (t) => {
+  const page = await open(t);
+  await page.run(`location.hash = '#idpoor'`);
+  await page.until(`${shown} === 'Public IDPoor'`);
+  const topOfStage = `Math.round(document.querySelector('.stage').getBoundingClientRect().top)`;
+  for (const size of [{ width: 1440, height: 600 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.resize(size);
+    await wait(500);
+    await page.shows('Public IDPoor');
+    assert.equal(await page.run(topOfStage), 0, `the stage left at ${size.width} × ${size.height}`);
+  }
+  await page.run(`scrollTo({ top: 1e6, behavior: 'instant' })`);
+  await page.resize({ width: 844, height: 700 });
+  await wait(900);
+  assert.ok(await page.run(isBelow));
+});
+
+test('zoomed in, a finger moves around the page instead of the story', async (t) => {
+  const page = await open(t, { width: 390, height: 844, touch: true });
+  await page.command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await page.command('Emulation.setPageScaleFactor', { pageScaleFactor: 2.5 });
+  await page.until('visualViewport.scale > 2');
+  await page.swipe({ x: 200, y: 600 }, 0, -300);
+  await wait(500);
+  await page.shows('Selected work');
+  assert.ok((await page.run('visualViewport.offsetTop')) > 50);
+});
+
+test('the menu scrolls by itself on a phone held sideways', async (t) => {
+  const page = await open(t, { width: 568, height: 320, touch: true });
+  await page.run(`document.querySelector('.menu summary').click()`);
+  const menu = await page.centreOf('.menu nav');
+  await page.swipe({ x: menu.x, y: 260 }, 0, -180);
+  await page.until(`document.querySelector('.menu nav').scrollTop > 40`);
+  await page.shows('Selected work');
 });
 
 test('an icon on the phone opens its app, and the address of an app shows it', async (t) => {
   const page = await open(t);
   await page.click(await page.centreOf('.home a[href="#sadaqa"] img'));
   await page.until(`${shown} === 'Sadaqa'`);
-  const other = await open(t, { route: '/work#idpoor' }).catch(() => undefined);
-  await other?.until(`${shown} === 'Public IDPoor'`);
+  const other = await open(t, { route: '/work#idpoor' });
+  await other.until(`${shown} === 'Public IDPoor'`);
 });
 
 test('an app opens out of its icon and fills the screen of the phone', async (t) => {
@@ -165,13 +225,23 @@ test('for less motion the page scrolls by itself, and nothing moves on the stage
   assert.equal(await page.run(`document.querySelector('.swinging').style.transform`), '');
 });
 
-for (const route of ['/work', '/services']) {
-  test(`${route} can be read without JavaScript`, async (t) => {
-    const page = await open(t, { route, prepare: (page) => page.command('Emulation.setScriptExecutionDisabled', { value: true }) });
+const withoutJavaScript = (page) => page.command('Emulation.setScriptExecutionDisabled', { value: true });
+const withoutItsScripts = (page) => page.command('Network.enable').then(() => page.command('Network.setBlockedURLs', { urls: ['*.js'] }));
+
+for (const [route, way, prepare] of [
+  ['/work', 'without JavaScript', withoutJavaScript],
+  ['/services', 'without JavaScript', withoutJavaScript],
+  ['/work', 'when its script never comes', withoutItsScripts],
+]) {
+  test(`${route} can be read ${way}`, async (t) => {
+    const page = await open(t, { route, prepare });
     const tops = await page.run(`[...document.querySelectorAll('.step')].map((step) => step.checkVisibility({ opacityProperty: true }) && step.getBoundingClientRect().top)`);
     assert.ok(tops.every((top, index) => top !== false && (!index || top > tops[index - 1])), tops.join());
+    assert.ok(await page.run(`document.querySelector('.place .phone-frame').checkVisibility({ opacityProperty: true })`));
   });
+}
 
+for (const route of ['/work', '/services']) {
   test(`the words on ${route} can be read in every room and theme`, async (t) => {
     const page = await open(t, { route });
     for (const theme of ['light', 'dark']) {
@@ -188,22 +258,39 @@ for (const route of ['/work', '/services']) {
     }
   });
 
-  for (const [width, height] of [[360, 640], [390, 844], [768, 1024], [844, 390], [1000, 700], [1440, 900], [1920, 1080]]) {
-    test(`on ${route} no words touch the phone at ${width} × ${height}`, async (t) => {
+  for (const [width, height] of [[360, 640], [390, 844], [568, 320], [768, 1024], [820, 1180], [844, 390], [800, 600], [1000, 700], [1440, 900], [1920, 1080]]) {
+    test(`on ${route} no words touch the drawings at ${width} × ${height}`, async (t) => {
       const page = await open(t, { route, width, height });
-      const { phone, words, bar } = await page.run(`(() => {
-        const boxOf = (part) => { const { left, right, top, bottom } = part.getBoundingClientRect(); return { left, right, top, bottom }; };
-        const range = document.createRange();
-        const inkOf = (part) => (range.selectNodeContents(part), boxOf(range));
-        const place = document.querySelector('.place');
-        return { phone: boxOf(place), bar: boxOf(document.querySelector('.top-bar')).bottom, words: [...document.querySelectorAll('.step :is(h1, h2, p)')].map((part) => ({ said: part.textContent, ...inkOf(part) })) };
-      })()`);
-      for (const { said, left, right, top, bottom } of words) {
-        assert.ok(left >= 0 && right <= width && top >= bar - 14 && bottom <= height, `"${said}" is cut off`);
-        assert.ok(right <= phone.left || bottom <= phone.top + 14, `"${said}" is on the phone`);
+      const count = await page.run(`document.querySelectorAll('.step').length`);
+      for (let step = 0; step < count; step++) {
+        await page.run(`scrollTo({ top: ${step} * innerHeight, behavior: 'instant' })`);
+        await wait(300);
+        // The page skips to how each step ends, and the phone hangs still.
+        await page.run(`document.getAnimations().forEach((one) => one.finish()), document.querySelector('.swinging').style.transform = ''`);
+        const { drawings, words, bar } = await page.run(`(() => {
+          const boxOf = (part) => { const { left, right, top, bottom } = part.getBoundingClientRect(); return { left, right, top, bottom }; };
+          const range = document.createRange();
+          const inkOf = (part) => (range.selectNodeContents(part), boxOf(range));
+          const isShown = (part) => part.checkVisibility({ opacityProperty: true });
+          return {
+            drawings: [...document.querySelectorAll('.place :is(.phone-frame, .browser, .layer)')].filter(isShown).map(boxOf),
+            words: [...document.querySelectorAll('.step.on :is(h1, h2, p)')].map((part) => ({ said: part.textContent, ...inkOf(part) })),
+            bar: boxOf(document.querySelector('.top-bar .name')).bottom,
+          };
+        })()`);
+        assert.ok(drawings.length > 0);
+        for (const { said, left, right, top, bottom } of words) {
+          assert.ok(left >= 0 && right <= width && top >= bar - 2 && bottom <= height, `"${said}" is cut off, or on the menu`);
+          for (const drawing of drawings) {
+            const isApart = right <= drawing.left || bottom <= drawing.top + 2;
+            assert.ok(isApart, `"${said}" is on a drawing`);
+          }
+        }
+        for (const { left, right, top, bottom } of drawings) {
+          assert.ok(left >= 0 && right <= width && top >= 0 && bottom <= height, `a drawing of step ${step} is cut off: ${[left, right, top, bottom].map(Math.round)}`);
+        }
       }
-      assert.ok(phone.top >= bar && phone.bottom <= height, 'the phone is cut off, or on the menu');
-      assert.equal(await page.run('document.documentElement.scrollWidth <= innerWidth'), true);
+      assert.ok(await page.run('document.documentElement.scrollWidth <= innerWidth'));
     });
   }
 }

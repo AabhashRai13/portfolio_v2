@@ -60,9 +60,10 @@ hard it is, and the step plays on its own clock. Only `transform` and `opacity` 
 Browsers do not tell a push from what a trackpad goes on sending afterwards.
 `site/src/scripts/pushes.ts` tells them apart, because the rest of a flick only gets weaker.
 
-The page still has its full length, so the scroll bar, a search in the page and an address
-such as `/work#sadaqa` work. Without JavaScript the steps stand below each other, and for
-someone who asked for less motion the page scrolls as usual and the steps change at once.
+The page still has its full length, so the scroll bar and an address such as `/work#sadaqa`
+work. A search in the page finds the words of a step but does not show it. Without
+JavaScript, or when the script never arrives, the steps stand below each other. For someone
+who asked for less motion the page scrolls as usual and the steps change at once.
 
 ## The newsletter key stays on the server
 

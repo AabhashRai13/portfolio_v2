@@ -18,6 +18,7 @@ export function watchPushes(): (turn: number, now: number) => Push {
     const size = Math.abs(turn);
     const isRested = now - last > rest;
     last = now;
+    if (!size) return undefined;
     if (isRested) {
       sizes = [size];
       return 'new';
