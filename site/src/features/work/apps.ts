@@ -19,7 +19,7 @@ interface App {
   icon: ImageMetadata;
 }
 
-export interface Store {
+interface Store {
   name: string;
   address: string;
 }

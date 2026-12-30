@@ -3,15 +3,19 @@ import '../../shared/ui/phone.css';
 import './story.css';
 import './stage.css';
 import TopBar from '../../shared/layout/TopBar.astro';
-import type { Store } from '../work/apps';
 import RisingWords from './RisingWords.astro';
+
+interface Link {
+  name: string;
+  address: string;
+}
 
 interface Step {
   id: string;
   title: string;
   words: string;
   details?: string;
-  stores?: Store[];
+  stores?: Link[];
   room: string;
   ink: string;
 }
