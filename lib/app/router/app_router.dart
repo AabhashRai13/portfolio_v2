@@ -5,7 +5,7 @@ import 'package:my_portfolio/app/di/service_locator.dart';
 import 'package:my_portfolio/app/router/app_routes.dart';
 import 'package:my_portfolio/core/presentation/widgets/app_theme_scope.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
+import 'package:my_portfolio/features/bunk/presentation/views/bunk_page.dart';
 
 class AppRouter {
   static final GoRouter router = createRouter(
@@ -28,7 +28,7 @@ class AppRouter {
           path: AppRoutes.bunk,
           pageBuilder: (context, state) => _sitePage(
             state,
-            const AppThemeScope(child: NeonProtocolPage()),
+            const AppThemeScope(child: BunkPage()),
           ),
         ),
       ],

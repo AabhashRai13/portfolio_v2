@@ -50,7 +50,7 @@ void main() {
 
   test('the phone leaves behind what only the games need', () {
     final [phone, games] = assemble().appFolders;
-    const sound = 'assets/assets/audio/neon_protocol/step.mp3';
+    const sound = 'assets/assets/audio/bunk/step.mp3';
     expect(exists('$games/$sound'), isTrue);
     expect(exists('$phone/$sound'), isFalse);
     expect(read('$games/assets/FontManifest.json'), contains('BunkPixel'));

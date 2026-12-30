@@ -6,10 +6,10 @@ import 'package:my_portfolio/core/controllers/app_theme_controller.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
 import 'package:my_portfolio/core/services/app_launch_service.dart';
 import 'package:my_portfolio/core/services/theme_preference_store.dart';
-import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_records_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
+import 'package:my_portfolio/features/bunk/data/repositories/local_game_records_repository.dart';
+import 'package:my_portfolio/features/bunk/data/repositories/local_game_settings_repository.dart';
+import 'package:my_portfolio/features/bunk/domain/repositories/game_records_repository.dart';
+import 'package:my_portfolio/features/bunk/domain/repositories/game_settings_repository.dart';
 
 class FakeLaunchService implements AppLaunchService {
   final List<String> opened = <String>[];

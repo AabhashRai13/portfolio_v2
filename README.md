@@ -48,7 +48,7 @@ lib/
 └── features/
     ├── landing/         # the phone, its tiles and how it moves
     ├── contact/
-    └── neon_protocol/
+    └── bunk/
         ├── data/         # the school's map, story, saved settings
         ├── domain/       # game rules in pure Dart
         └── presentation/ # controllers, engine (Flame), views, widgets
@@ -73,7 +73,7 @@ dart run tool/assemble_site.dart --games build/web --phone build/phone --html si
 ```
 
 The game's sounds are CC0 recordings, credited in
-[CREDITS.md](assets/audio/neon_protocol/CREDITS.md). To download and cut them again (needs
+[CREDITS.md](assets/audio/bunk/CREDITS.md). To download and cut them again (needs
 ffmpeg):
 
 ```bash
@@ -88,7 +88,7 @@ dart run tool/generate_bunk_font.dart
 
 Its characters are walk sheets drawn in Claude Design, one PNG for each side a
 character is seen from: `<name>_<front|front_diag|side|back_diag|back>.png` in
-`assets/images/neon_protocol/`.
+`assets/images/bunk/`.
 
 The player's crouching and crawling sheets, `rice_crouch_*.png` and
 `rice_crawl_*.png`, are drawn by a script that poses the same jointed figure. After changing a pose, draw them again (needs Chrome):
