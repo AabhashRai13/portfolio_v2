@@ -13,7 +13,7 @@ class LandingGameLink extends StatefulWidget {
   const LandingGameLink({
     required this.game,
     required this.onFollowByKey,
-    this.autofocus = false,
+    this.focusNode,
     super.key,
   });
 
@@ -21,7 +21,7 @@ class LandingGameLink extends StatefulWidget {
 
   /// Opens the game for a key press. `Link` would open it in a new tab.
   final ValueChanged<String> onFollowByKey;
-  final bool autofocus;
+  final FocusNode? focusNode;
 
   static const double iconSize = 52;
 
@@ -36,6 +36,20 @@ class _LandingGameLinkState extends State<LandingGameLink> {
   bool _pointerPress = false;
   bool _pressed = false;
   bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_redrawFocus);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_redrawFocus);
+    super.dispose();
+  }
+
+  void _redrawFocus(FocusHighlightMode _) => setState(() {});
 
   void _follow(VoidCallback? followLink) {
     tapFeedback(pitch: _note);
@@ -62,53 +76,51 @@ class _LandingGameLinkState extends State<LandingGameLink> {
       builder: (context, followLink) => Semantics(
         container: true,
         label: 'Open ${widget.game.label}',
-        child: Listener(
-          onPointerDown: (_) => _pointerPress = true,
-          onPointerCancel: (_) => _pointerPress = false,
-          child: AnimatedScale(
-            scale: _pressed ? 0.92 : 1,
-            duration: reduceMotion
-                ? Duration.zero
-                : Duration(milliseconds: _pressed ? 90 : 320),
-            curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
-            child: InkWell(
-              autofocus: widget.autofocus,
-              onTap: () => _follow(followLink),
-              onHighlightChanged: (value) => setState(() => _pressed = value),
-              onFocusChange: (value) => setState(() => _focused = value),
-              splashFactory: NoSplash.splashFactory,
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-              child: ExcludeSemantics(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    Container(
-                      width: LandingGameLink.iconSize,
-                      height: LandingGameLink.iconSize,
-                      foregroundDecoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(
-                          color: _showsFocus ? words : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(13),
-                        child: LandingGameIcon(game: widget.game),
+        child: AnimatedScale(
+          scale: _pressed ? 0.92 : 1,
+          duration: reduceMotion
+              ? Duration.zero
+              : Duration(milliseconds: _pressed ? 90 : 320),
+          curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+          child: InkWell(
+            focusNode: widget.focusNode,
+            onTapDown: (_) => _pointerPress = true,
+            onTapCancel: () => _pointerPress = false,
+            onTap: () => _follow(followLink),
+            onHighlightChanged: (value) => setState(() => _pressed = value),
+            onFocusChange: (value) => setState(() => _focused = value),
+            splashFactory: NoSplash.splashFactory,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            child: ExcludeSemantics(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  Container(
+                    width: LandingGameLink.iconSize,
+                    height: LandingGameLink.iconSize,
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: _showsFocus ? words : Colors.transparent,
+                        width: 2,
                       ),
                     ),
-                    Text(
-                      widget.game.label,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        height: 1.2,
-                        color: words,
-                      ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(13),
+                      child: LandingGameIcon(game: widget.game),
                     ),
-                  ],
-                ),
+                  ),
+                  Text(
+                    widget.game.label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                      color: words,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -1,3 +1,5 @@
+import 'dart:ui' show ViewFocusDirection, ViewFocusEvent, ViewFocusState;
+
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerScrollEvent;
 import 'package:flutter/material.dart';
@@ -11,7 +13,10 @@ import 'package:my_portfolio/features/contact/domain/models/contact_message.dart
 import 'package:my_portfolio/features/contact/presentation/views/contact_section_view.dart';
 import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_icon.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_link.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
 import 'package:my_portfolio/phone/phone_app.dart';
 import 'package:my_portfolio/phone/phone_host.dart';
@@ -101,7 +106,7 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
-  testWidgets('every tile but Contact is a link to its page', (tester) async {
+  testWidgets('a tile with a page of its own is a link to it', (tester) async {
     await showPhone(tester);
     final links = tester.widgetList<Link>(find.byType(Link));
     expect(links.map((link) => link.uri!.path), ['/work', '/about', '/blog']);
@@ -109,8 +114,8 @@ void main() {
 
   testWidgets('each tile is read out once, by what it opens', (tester) async {
     await showPhone(tester);
-    for (final section in HomeTile.values) {
-      expect(find.bySemanticsLabel('Open ${section.label}'), findsOne);
+    for (final tile in HomeTile.values) {
+      expect(find.bySemanticsLabel('Open ${tile.label}'), findsOne);
     }
   });
 
@@ -121,23 +126,25 @@ void main() {
     for (final isDark in [false, true]) {
       host.setting.value = _setting(isDark: isDark);
       await tester.pumpAndSettle();
-      for (final section in [
+      for (final tile in [
         HomeTile.work,
         HomeTile.writing,
         HomeTile.contact,
         HomeTile.games,
       ]) {
-        final tile = find.byKey(LandingWidgetGrid.keyFor(section));
         final words = tester.widget<Text>(
-          find.text(section.label.toUpperCase()),
+          find.text(tile.label.toUpperCase()),
         );
         final behind = tester.widget<Material>(
-          find.descendant(of: tile, matching: find.byType(Material)),
+          find.descendant(
+            of: find.byKey(LandingWidgetGrid.keyFor(tile)),
+            matching: find.byType(Material),
+          ),
         );
         expect(
           _contrast(words.style!.color!, behind.color!),
           greaterThanOrEqualTo(4.5),
-          reason: '${section.label}, ${isDark ? 'dark' : 'light'}',
+          reason: '${tile.label}, ${isDark ? 'dark' : 'light'}',
         );
       }
     }
@@ -452,6 +459,13 @@ void main() {
     Finder tileOf(HomeTile tile) => find.byKey(LandingWidgetGrid.keyFor(tile));
     Finder bunk() => find.bySemanticsLabel('Open Bunk');
 
+    Offset besideTheGames(WidgetTester tester) =>
+        tester.getCenter(find.byType(LandingWidgetGrid)) - const Offset(0, 190);
+
+    HomeTile? tileInFocus() => FocusManager.instance.primaryFocus!.context!
+        .findAncestorWidgetOfExactType<LandingTile>()
+        ?.tile;
+
     Future<void> settleFolder(WidgetTester tester) async {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
@@ -515,24 +529,75 @@ void main() {
       for (var step = 0; step < 4; step++) {
         FocusManager.instance.primaryFocus!.nextFocus();
         await tester.pump();
-        expect(
-          find.descendant(
-            of: find.byType(LandingWidgetGrid),
-            matching: find.byWidgetPredicate(
-              (widget) =>
-                  widget is Focus && (widget.focusNode?.hasFocus ?? false),
-            ),
-          ),
-          findsNothing,
-        );
+        expect(tileInFocus(), isNull);
       }
+    });
+
+    testWidgets('the focus that comes back from the page finds Bunk, not a '
+        'tile behind it', (tester) async {
+      await openGames(tester);
+      final view = tester.view.viewId;
+      for (final (state, direction) in [
+        (ViewFocusState.unfocused, ViewFocusDirection.forward),
+        (ViewFocusState.focused, ViewFocusDirection.backward),
+      ]) {
+        tester.binding.handleViewFocusChanged(
+          ViewFocusEvent(viewId: view, state: state, direction: direction),
+        );
+        await tester.pump();
+      }
+      expect(tileInFocus(), isNull);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleFolder(tester);
+      expect(find.text('Bunk'), findsNothing);
+    });
+
+    testWidgets(
+      'Enter opens Bunk by key after a press that was pulled off it',
+      (
+        tester,
+      ) async {
+        final host = await openGames(tester);
+        final press = await tester.startGesture(tester.getCenter(bunk()));
+        await tester.pump(const Duration(milliseconds: 200));
+        await press.moveBy(const Offset(0, -150));
+        await press.up();
+        await tester.pump();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(host.opened, ['/game/bunk']);
+      },
+    );
+
+    testWidgets('Bunk shows its focus from the first key on', (tester) async {
+      await openGames(tester);
+      Color ring() {
+        final icon = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.descendant(
+                  of: find.byType(LandingGameLink),
+                  matching: find.byType(LandingGameIcon),
+                ),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final decoration = icon.foregroundDecoration! as BoxDecoration;
+        return (decoration.border! as Border).top.color;
+      }
+
+      expect(ring(), Colors.transparent);
+      await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(ring(), isNot(Colors.transparent));
     });
 
     testWidgets('a tap beside the games closes the folder', (tester) async {
       final host = await openGames(tester);
-      await tester.tapAt(
-        tester.getCenter(find.byType(LandingWidgetGrid)) - const Offset(0, 190),
-      );
+      await tester.tapAt(besideTheGames(tester));
       await settleFolder(tester);
       expect(find.text('Bunk'), findsNothing);
       expect(find.semantics.byLabel('Open Work'), findsOne);
@@ -544,6 +609,18 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleFolder(tester);
       expect(find.text('Bunk'), findsNothing);
+      expect(tileInFocus(), HomeTile.games);
+    });
+
+    testWidgets('a closing folder starts no game', (tester) async {
+      final host = await openGames(tester);
+      await tester.tapAt(besideTheGames(tester));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Bunk'), findsOne);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settleFolder(tester);
+      expect(host.opened, isEmpty);
     });
 
     testWidgets('a key that opened the folder gets its tile back', (
@@ -571,6 +648,23 @@ void main() {
       await settleFolder(tester);
       expect(bunk(), findsOne);
       expect(host.opened, isEmpty);
+    });
+
+    testWidgets('a folder opened again while it closes can be closed again', (
+      tester,
+    ) async {
+      await openGames(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(LandingGridViewModel.openDelay);
+      await settleFolder(tester);
+      expect(bunk(), findsOne);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleFolder(tester);
+      expect(find.text('Bunk'), findsNothing);
     });
   });
 

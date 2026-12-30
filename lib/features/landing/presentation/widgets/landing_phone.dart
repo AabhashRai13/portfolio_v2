@@ -71,6 +71,9 @@ class LandingPhone extends StatelessWidget {
         onExit: (_) => motion.setHovered(isHovered: false),
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
+          // It would come and go with [interactive]. The web engine then moves
+          // the elements inside, and the browser takes the focus off them.
+          excludeFromSemantics: true,
           onPanStart: interactive
               ? (details) => motion.onPanStart(
                   details,

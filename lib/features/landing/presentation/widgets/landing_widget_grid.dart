@@ -14,6 +14,7 @@ class LandingWidgetGrid extends StatefulWidget {
   const LandingWidgetGrid({
     required this.onOpen,
     required this.onFollowByKey,
+    required this.gamesFocus,
     super.key,
   });
 
@@ -22,6 +23,9 @@ class LandingWidgetGrid extends StatefulWidget {
 
   /// Opens a page for a key press. `Link` would open it in a new tab.
   final ValueChanged<String> onFollowByKey;
+
+  /// The Games tile's, for whoever closes its folder.
+  final FocusNode gamesFocus;
 
   static Key keyFor(HomeTile tile) =>
       ValueKey<String>('landing-widget-${tile.name}');
@@ -98,6 +102,7 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
     active: _viewModel.isActive(tile),
     focused: _viewModel.isFocused(tile),
     isLink: isLink,
+    focusNode: tile == HomeTile.games ? widget.gamesFocus : null,
     onHover: (value) => _viewModel.setHovered(tile, isHovered: value),
     onFocusChange: (value) {
       _viewModel.setFocused(tile, isFocused: value);

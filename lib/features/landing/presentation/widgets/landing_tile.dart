@@ -13,6 +13,7 @@ class LandingTile extends StatelessWidget {
     required this.onFocusChange,
     required this.onTap,
     this.isLink = false,
+    this.focusNode,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class LandingTile extends StatelessWidget {
   final ValueChanged<bool> onFocusChange;
   final VoidCallback onTap;
   final bool isLink;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +54,7 @@ class LandingTile extends StatelessWidget {
             child: Material(
               color: background,
               child: InkWell(
+                focusNode: focusNode,
                 onTap: onTap,
                 onHover: onHover,
                 onFocusChange: onFocusChange,
