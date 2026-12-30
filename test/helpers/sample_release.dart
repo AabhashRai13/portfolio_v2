@@ -46,7 +46,7 @@ final Map<String, String> _sampleBuild = {
     ])
       {'family': family, 'fonts': <Object>[]},
   ]),
-  'assets/assets/audio/neon_protocol/step.mp3': 'a step',
+  'assets/assets/audio/bunk/step.mp3': 'a step',
   'canvaskit/canvaskit.wasm': 'unused',
   'flutter.js': '$loaderCode\n',
   'flutter_bootstrap.js': 'the loader',

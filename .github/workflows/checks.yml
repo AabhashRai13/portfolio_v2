@@ -47,7 +47,7 @@ jobs:
 
       - name: Test what only a browser can show
         timeout-minutes: 10
-        run: flutter test --platform chrome test/features/neon_protocol/presentation/engine/sound_address_test.dart
+        run: flutter test --platform chrome test/features/bunk/presentation/engine/sound_address_test.dart
 
       - name: Rehearse the upload over encrypted FTP
         run: |

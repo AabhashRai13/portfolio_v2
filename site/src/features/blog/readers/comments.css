@@ -1,0 +1,39 @@
+.comments {
+  display: grid;
+  gap: 16px;
+}
+
+.comments h2 {
+  margin: 8px 0 0;
+  font-size: 24px;
+}
+
+.comments h3 {
+  margin: 0;
+  font-size: 24px;
+}
+
+[data-comments] {
+  display: grid;
+  gap: 16px;
+}
+
+.comment {
+  padding: 20px;
+  border-radius: 28px;
+}
+
+.comment p {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--blog-surface-subtle);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.comment time {
+  display: block;
+  color: var(--blog-text-secondary);
+  font-size: 13px;
+}

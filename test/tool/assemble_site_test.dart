@@ -50,7 +50,7 @@ void main() {
 
   test('the phone leaves behind what only the games need', () {
     final [phone, games] = assemble().appFolders;
-    const sound = 'assets/assets/audio/neon_protocol/step.mp3';
+    const sound = 'assets/assets/audio/bunk/step.mp3';
     expect(exists('$games/$sound'), isTrue);
     expect(exists('$phone/$sound'), isFalse);
     expect(read('$games/assets/FontManifest.json'), contains('BunkPixel'));
@@ -258,8 +258,8 @@ void main() {
   });
 
   test('two files at one path stop the release', () {
-    final folder = ReleaseFolder(output..createSync());
-    folder.addText('about.html', 'one');
+    final folder = ReleaseFolder(output..createSync())
+      ..addText('about.html', 'one');
     expect(() => folder.addText('about.html', 'two'), stopsWith('about.html'));
   });
 

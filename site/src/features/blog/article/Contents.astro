@@ -1,0 +1,35 @@
+---
+import './contents.css';
+import type { Heading } from '../markdown';
+
+interface Props {
+  headings: Heading[];
+  /** Beside the article where the window has room, or folded above it. */
+  isWide: boolean;
+}
+
+const { headings, isWide } = Astro.props;
+const links = headings.map(({ id, text, level }) => ({ text, address: `#${id}`, name: `level-${level}` }));
+const hasContents = headings.length > 1;
+---
+
+{
+  hasContents && !isWide && (
+    <details class="contents narrow">
+      <summary>Table of Contents</summary>
+      <nav aria-label="Table of contents">
+        {links.map(({ text, address, name }) => <a class={name} href={address}>{text}</a>)}
+      </nav>
+    </details>
+  )
+}
+{
+  hasContents && isWide && (
+    <aside class="contents wide">
+      <p>On this page</p>
+      <nav aria-label="On this page">
+        {links.map(({ text, address, name }) => <a class={name} href={address}>{text}</a>)}
+      </nav>
+    </aside>
+  )
+}

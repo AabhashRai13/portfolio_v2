@@ -2,10 +2,10 @@
 
 # Aabhash Rai — Portfolio
 
-**My personal site, built in Flutter Web.**
+**My personal site: HTML pages written by Astro, with Flutter for what moves.**
 
+[![Astro](https://img.shields.io/badge/Astro-7-BC52EE?logo=astro&logoColor=white)](https://astro.build)
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![Dart](https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Firebase](https://img.shields.io/badge/Firebase-backed-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
 [![Live](https://img.shields.io/badge/live-aabhashrai.com-1f6feb)](https://aabhashrai.com)
 
@@ -15,125 +15,156 @@
 
 ---
 
-## What's inside
+## How it fits together
 
-Plain HTML pages, written by Astro in `site/`: home, work, services,
-about, contact, the newsletter, and a blog whose posts come from Firestore. Flutter Web
-draws what moves: the phone you can pick up on the home page, and Bunk, a third-person
-stealth game, not linked from the site yet, in which you sneak out of school past three
-rivals and two teachers. Backend is Firebase
-(Firestore + Analytics + App Check). Deploys automatically to Hostinger on every PR merged to
-`main`.
+| Part | What it does | Where |
+| --- | --- | --- |
+| **The pages** | Home, Work, Services, About, Contact, Newsletter and the blog, as plain HTML | `site/` (Astro, TypeScript) |
+| **The phone** | The phone you can pick up on the home page | `lib/main_phone.dart` (Flutter) |
+| **Bunk** | A stealth game about sneaking out of school, at [`/game/bunk`](https://aabhashrai.com/game/bunk) | `lib/main.dart` (Flutter, Flame) |
+| **The backend** | Posts, comments, likes and views in Firestore, and a function for newsletter sign-ups | `functions/`, `firestore.rules` |
 
-## Stack
-
-Flutter · Dart · `go_router` · `get_it` · Firebase · `flame` · Astro
-
-## Architecture in a nutshell
-
-Feature-first Clean Architecture — each feature owns its own `data / domain /
-presentation` slice. Domain is pure Dart, and UI state
-is driven by a small custom `Command<T>` primitive over `ChangeNotifier` (no global state
-framework needed). The reasons are in
-[Architecture decisions](docs/architecture_decisions.md).
+A deploy builds the pages, the phone and the game separately and puts them together into one
+release. The pages work without Flutter, and without JavaScript apart from the forms and
+comments. The reasons are in [Architecture decisions](docs/architecture_decisions.md).
 
 ## Folder structure
 
 ```
-lib/
-├── app/             # Composition root: routing, DI, root widget
-├── core/            # Shared primitives: Command<T>, theme, services
-├── constants/       # Colors, sizes, breakpoints
-├── phone/           # The phone on the home page, and what it tells the page
+site/                    # The HTML pages
+├── src/
+│   ├── pages/           # One small file for each address
+│   ├── features/        # What each part of the site needs, in one folder
+│   │   ├── home/        #   the first screen, and phone/ which brings in Flutter
+│   │   ├── story/       #   the stage that Work and Services share
+│   │   ├── work/
+│   │   ├── services/
+│   │   ├── about/
+│   │   ├── blog/        #   the list, article/ and readers/ (comments, likes, views)
+│   │   ├── contact/
+│   │   └── newsletter/
+│   ├── shared/          # Layout, forms, analytics, and pieces several pages use
+│   └── assets/          # Fonts and pictures
+├── tools/               # Reads the posts from Firestore before a build
+└── test/
+
+lib/                     # The Flutter code
+├── app/                 # Routing, dependencies and the game's root widget
+├── constants/           # Colours, breakpoints, social links
+├── core/                # Command<T>, theme, services
+├── phone/               # The phone, and what it tells the page around it
 └── features/
-    ├── landing/         # the phone, its tiles and how it moves
-    ├── contact/
-    └── neon_protocol/
-        ├── data/         # the school's map, story, saved settings
-        ├── domain/       # game rules in pure Dart
-        └── presentation/ # controllers, engine (Flame), views, widgets
+    ├── landing/         # The phone's tiles, and how it moves
+    ├── contact/         # The contact form inside the phone
+    └── bunk/            # data / domain / presentation
+
+shared/                  # Colours and contact details, for the pages and the app
+tool/                    # Assembles, uploads and checks a release; draws the game's art
+web/                     # Server rules, icons and guides for crawlers
+functions/               # The newsletter sign-up
 ```
+
+To change the apps on Work, edit `site/src/features/work/apps.ts`. For Services, edit
+`site/src/features/services/services.ts`.
 
 ## Run it locally
 
+You need [Node](https://nodejs.org) 24 and [Flutter](https://flutter.dev) 3.47.7.
+
+**The pages:**
+
 ```bash
-flutter pub get
-flutter run -d chrome    # the games
-cd site && npm install && npm run snapshot -- --nothing-live && npm run dev    # the pages
+cd site
+npm install
+npm run snapshot -- --nothing-live   # reads the published posts
+npm run dev
 ```
 
-The home page shows its drawn phone there. The real one needs a whole release:
+**The game:**
+
+```bash
+echo "const String firebaseAppCheckWebSiteKey = '';" > lib/keys.dart   # the real key is only in CI
+flutter pub get
+flutter run -d chrome
+```
+
+Chrome opens on "Page Not Found", because the app has no home page. Add `/game/bunk` to the
+address.
+
+**The whole site**, with the real phone on the home page. It ends up in `build/release`:
 
 ```bash
 flutter build web --release
 flutter build web --release -t lib/main_phone.dart -o build/phone
 (cd site && npm run build)
-dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)"
-(cd site && npm run test:phone)    # uses it in Chrome
+dart run tool/assemble_site.dart --games build/web --phone build/phone \
+  --html site/dist --snapshot site/snapshot.json \
+  --output build/release --commit "$(git rev-parse HEAD)"
 ```
 
-The game's sounds are CC0 recordings, credited in
-[CREDITS.md](assets/audio/neon_protocol/CREDITS.md). To download and cut them again (needs
-ffmpeg):
+A copy that does not run on `aabhashrai.com` records no visits, likes or comments and sends no
+mail, so nothing you try locally touches real data.
 
-```bash
-tool/fetch_game_audio.sh
-```
+## Test it
 
-Its pixel font is drawn in a script too. After changing a letter, rebuild the font file:
+| Command | What it checks |
+| --- | --- |
+| `flutter test` | The phone, the game, and the release and deploy tools |
+| `npm test` | The parts of the pages: posts, Markdown, pictures, colours, swipes |
+| `npm run check` | The types |
+| `npm run test:pages` | Every finished page: links, titles, structured data, headings |
+| `npm run test:browser` | The pages in Chrome, with stand-ins for Firebase |
+| `npm run test:phone` | The real phone in Chrome |
+| `npm run test:odd-posts` | The pages again, with oddly written posts. It replaces `snapshot.json` |
 
-```bash
-dart run tool/generate_bunk_font.dart
-```
+Run the `npm` ones in `site/`. `test:pages` and `test:browser` look at the last `npm run build`,
+and `test:phone` at the last whole site. Every pull request runs all of them.
 
-Its characters are walk sheets drawn in Claude Design, one PNG for each side a
-character is seen from: `<name>_<front|front_diag|side|back_diag|back>.png` in
-`assets/images/neon_protocol/`.
+## Release it
 
-The player's crouching and crawling sheets, `rice_crouch_*.png` and
-`rice_crawl_*.png`, are drawn by a script that poses the same jointed figure. After changing a pose, draw them again (needs Chrome):
+1. Open a pull request into `development`. The checks run there.
+2. Merge `development` into `main`. That deploys to Hostinger, and then compares every file on
+   the live site with what was sent.
 
-```bash
-dart run tool/generate_player_sheets.dart
-```
+**A new or changed post** needs no release. A daily check deploys when the published posts have
+changed. To publish at once, run **Deploy the live site** from the Actions tab.
 
-## Contributing — blog contributions are *very* welcome 🎉
+**To take a post down**, unpublish it and run the same workflow with its slug in `removed_posts`.
 
-If you've ever wanted to contribute to an open-source project, **the blog is the perfect
-place to start.** I'd genuinely love your help here — whether it's a typo fix, better
-Markdown rendering, nicer typography, dark-mode polish, accessibility, code-block
-themes… all of it.
+**To go back**, run it with `rollback_to` set to a release id. The last five are on the
+`site-releases` pre-release.
 
-The blog code lives under:
+The function and the Firestore rules are not part of a deploy. After changing them, run
+`firebase deploy --only functions` or `firebase deploy --only firestore`.
 
-- `site/src/pages/blog.astro` — the blog index
-- `site/src/pages/blog/[slug].astro` — the post, with `site/src/lib/markdown.ts`
+## The game's art and sound
 
-```bash
-cd site && npm install
-npm run snapshot -- --nothing-live   # reads the published posts
-npm run dev
-```
+The sounds are CC0 recordings, credited in [CREDITS.md](assets/audio/bunk/CREDITS.md). The
+characters are walk sheets drawn in Claude Design, one PNG for each side a character is seen
+from: `<name>_<front|front_diag|side|back_diag|back>.png` in `assets/images/bunk/`. Scripts make
+the rest:
 
-`npm test` checks the parts. After `npm run build`, `npm run test:pages` checks every page and
-`npm run test:browser` looks at them in Chrome, where nothing can reach the real Firebase.
-`npm run test:odd-posts` does all of that with posts that are written oddly, and leaves those
-in `snapshot.json`.
+| Command | What it makes |
+| --- | --- |
+| `tool/fetch_game_audio.sh` | Downloads and cuts the sounds. Needs ffmpeg |
+| `dart run tool/generate_bunk_font.dart` | The pixel font |
+| `dart run tool/generate_player_sheets.dart` | The player's crouching and crawling sheets. Needs Chrome |
 
-**How to jump in:**
+## Contributing
 
-1. Open an issue (or just a draft PR) — even half-formed ideas are great.
-2. Don't stress about matching the style perfectly. We'll iterate together in the PR.
-3. First-time contributors especially welcome — happy to walk through the
-   code with you.
+**The blog is the best place to start**, whether it's a typo, better Markdown, nicer typography,
+dark mode or accessibility. Its code is in `site/src/features/blog/`.
 
-For non-blog parts of the site, please open an issue first so we can chat before you
-put real time in.
+1. Open an issue or a draft pull request into `development`. Half-formed ideas are welcome.
+2. Don't worry about matching the style perfectly. We'll work it out in the pull request.
+3. If it's your first contribution, I'm happy to walk you through the code.
+
+For anything else, please open an issue first so we can talk before you put real time in.
 
 ## License
 
-Personal portfolio. Read it, learn from it, borrow patterns — just please don't
-redeploy it as-is under your own name.
+Personal portfolio. Read it, learn from it, borrow patterns. Just please don't redeploy it as-is
+under your own name.
 
 ---
 

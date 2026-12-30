@@ -1,0 +1,24 @@
+---
+import DrawnPhone from './DrawnPhone.astro';
+
+/** Where the parts of a neglected app lie: across, down and turned. */
+const mess = [[90, -30, 24], [-42, 40, -13], [70, 60, 34], [44, -80, -28], [-70, 26, 11], [60, 44, -9], [-40, -26, 19], [46, 24, -15]];
+const messy = ([across, down, turned]: number[], turn: number) =>
+  `--across:${across};--down:${down};--turned:${turned}deg;--turn:${turn}`;
+---
+
+<!-- An app in pieces, put in order. -->
+<div class="drawing rescue" data-step="4">
+  <DrawnPhone><div class="screen shapes">{mess.map((part, turn) => <b style={messy(part, turn)} />)}</div></DrawnPhone>
+</div>
+
+<style>
+  .rescue b {
+    transform: translate(calc(var(--across) * var(--u)), calc(var(--down) * var(--u))) rotate(var(--turned));
+  }
+
+  .rescue:global(.playing) b {
+    transform: none;
+    transition: transform 0.9s calc(0.75s + var(--turn) * 90ms) var(--out);
+  }
+</style>

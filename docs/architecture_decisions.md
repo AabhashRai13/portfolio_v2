@@ -4,9 +4,14 @@ The choices that shape this codebase, and why they were made.
 
 ## Feature-first Clean Architecture
 
-Each feature owns its `data`, `domain` and `presentation` folders. Domain is pure
-Dart, and presentation never talks to Firestore directly. A backend can change
-without touching a screen, and controllers can be tested without Firebase.
+Each feature of the Flutter code in `lib/` owns the `data`, `domain` and `presentation`
+folders it needs. Domain is pure Dart, and presentation reaches saved data and the backend
+only through the interfaces in `domain`. A backend can change without touching a screen,
+and controllers can be tested without one.
+
+The HTML pages in `site/` are grouped the same way, without the layers: a folder in
+`site/src/features/` holds everything one part of the site needs, from its markup to its
+scripts, styles and data. The files in `site/src/pages/` only give each address its feature.
 
 ## `Command<T>` instead of a state management package
 
@@ -28,7 +33,7 @@ code, `lib/main_phone.dart` and `lib/main.dart`, so the phone brings no game and
 Firebase with it.
 
 The home page arrives with a phone drawn in CSS, whose tiles are ordinary links. On a
-window at least 1000 px wide, `site/src/scripts/phone.ts` loads Flutter and swaps the real
+window at least 1000 px wide, `site/src/features/home/phone/phone.ts` loads Flutter and swaps the real
 phone in. If that fails the drawing stays, and a narrower window never downloads Flutter.
 The page owns the address, the theme, analytics and the contact service; the phone tells
 it what happened through `lib/phone/phone_host.dart`.
@@ -48,7 +53,7 @@ otherwise.
 ## Project data lives in the code
 
 Projects change a few times a year, and every merge already deploys. The apps are in
-`site/src/data/apps.ts` and the services in `site/src/data/services.ts`.
+`site/src/features/work/apps.ts` and the services in `site/src/features/services/services.ts`.
 
 ## One push moves one step
 
@@ -58,7 +63,7 @@ past two apps. So a push of the wheel, a trackpad, a finger or a key moves one s
 hard it is, and the step plays on its own clock. Only `transform` and `opacity` change.
 
 Browsers do not tell a push from what a trackpad goes on sending afterwards.
-`site/src/scripts/pushes.ts` tells them apart by speed, which only falls once the fingers
+`site/src/features/story/pushes.ts` tells them apart by speed, which only falls once the fingers
 have left. Real swipes are uneven, and a tidy curve in a test hides that, so its tests use
 thousands of uneven ones from `site/test/gestures.mjs`.
 

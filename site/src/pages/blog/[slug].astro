@@ -1,18 +1,9 @@
 ---
-import '@fontsource-variable/lora/wght.css';
-import '@fontsource/jetbrains-mono/latin-500.css';
-import '../../styles/blog.css';
-import '../../styles/article.css';
-import '../../styles/forms.css';
-import { getImage } from 'astro:assets';
-
-import Comments from '../../components/Comments.astro';
-import CoverPicture from '../../components/CoverPicture.astro';
-import Newsletter from '../../components/Newsletter.astro';
-import Page from '../../layouts/Page.astro';
-import { renderArticle, type Picture } from '../../lib/markdown';
-import { dateOf, originalOf, pictures, posts, readTimeOf, routeOf, type Post } from '../../lib/posts';
-import { addressOf, site } from '../../lib/site';
+import Article from '../../features/blog/article/Article.astro';
+import { postPage } from '../../features/blog/page-info';
+import { posts, type Post } from '../../features/blog/posts';
+import Page from '../../shared/layout/Page.astro';
+import { addressOf } from '../../shared/site';
 
 export const getStaticPaths = () => posts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
 
@@ -21,59 +12,9 @@ interface Props {
 }
 
 const { post } = Astro.props;
-
-/** Twice the width of the text, for sharp screens. */
-const widestPicture = 1344;
-
-async function prepare(address: string): Promise<Picture> {
-  const picture = pictures[address];
-  const original = originalOf(picture);
-  if (!original) return picture;
-  const width = Math.min(picture.width!, widestPicture);
-  const height = Math.round((picture.height! * width) / picture.width!);
-  const { src } = await getImage({ src: original, width, height, format: 'webp' });
-  return { src, width, height };
-}
-
-const { html, headings } = await renderArticle(post.markdown, post.title, prepare);
-const address = addressOf(routeOf(post));
-const author = { '@type': 'Person', '@id': `${site.url}/#person`, name: site.name, url: addressOf('/'), jobTitle: site.jobTitle };
-const data = [
-  {
-    '@type': 'BlogPosting',
-    '@id': `${address}#article`,
-    mainEntityOfPage: address,
-    url: address,
-    headline: post.title,
-    description: post.summary,
-    image: post.cover ?? new URL(site.socialImage, site.url).href,
-    datePublished: post.publishedAt,
-    dateModified: post.modifiedAt,
-    keywords: post.tags,
-    inLanguage: 'en',
-    author,
-    publisher: author,
-  },
-  {
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Writing', item: addressOf('/blog') },
-      { '@type': 'ListItem', position: 2, name: post.title, item: address },
-    ],
-  },
-];
 ---
 
-<Page
-  route={routeOf(post)}
-  title={`${post.title} | ${site.name}`}
-  description={post.summary}
-  image={post.cover ?? undefined}
-  imageAlt={post.title}
-  type="article"
-  screen="/blog/:slug"
-  data={data}
->
+<Page {...postPage(post)}>
   <Fragment slot="head">
     <meta property="article:published_time" content={post.publishedAt} />
     <meta property="article:modified_time" content={post.modifiedAt} />
@@ -81,76 +22,5 @@ const data = [
     {post.tags.map((tag) => <meta property="article:tag" content={tag} />)}
   </Fragment>
 
-  <div class="progress" aria-hidden="true"></div>
-  <div class="reading" data-post={post.id} data-slug={post.slug}>
-    <div class="column">
-      <header class="card heading">
-        <ul class="chips">
-          {post.tags.map((tag) => <li>{tag}</li>)}
-        </ul>
-        <h1>{post.title}</h1>
-        <p>{post.summary}</p>
-        <div class="meta">
-          <span>By <a href="/about" rel="author">{site.name}</a></span>
-          <time datetime={post.publishedAt}>{dateOf(post.publishedAt)}</time>
-          <span>{readTimeOf(post)}</span>
-          <span data-views hidden></span>
-          <a data-comment-count href="#comments" hidden></a>
-        </div>
-      </header>
-
-      {
-        post.cover && (
-          <CoverPicture
-            class="hero"
-            cover={post.cover}
-            alt={`Cover picture for “${post.title}”`}
-            widths={[480, 800, 1440]}
-            sizes="(width >= 768px) 720px, 94vw"
-            loading="eager"
-            fetchpriority="high"
-          />
-        )
-      }
-
-      {
-        headings.length > 1 && (
-          <details class="contents narrow">
-            <summary>Table of Contents</summary>
-            <nav aria-label="Table of contents">
-              {headings.map(({ id, text, level }) => (
-                <a class={`level-${level}`} href={`#${id}`}>
-                  {text}
-                </a>
-              ))}
-            </nav>
-          </details>
-        )
-      }
-
-      <article class="card prose" set:html={html} />
-      <Comments />
-      <Newsletter />
-      <p class="more"><a href="/blog">← All writing</a></p>
-    </div>
-
-    {
-      headings.length > 1 && (
-        <aside class="contents wide">
-          <p>On this page</p>
-          <nav aria-label="On this page">
-            {headings.map(({ id, text, level }) => (
-              <a class={`level-${level}`} href={`#${id}`}>
-                {text}
-              </a>
-            ))}
-          </nav>
-        </aside>
-      )
-    }
-  </div>
+  <Article post={post} />
 </Page>
-
-<script>
-  import '../../scripts/article';
-</script>

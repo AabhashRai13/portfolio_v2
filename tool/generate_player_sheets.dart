@@ -77,7 +77,7 @@ Future<void> _makeSheet(_Sheet sheet, View view, Directory scratch) async {
       '${height * _drawnLarger}">${_figuresOn(sheet, view)}</svg>',
     );
   final picture =
-      '${Directory.current.path}/assets/images/neon_protocol/rice_$name.png';
+      '${Directory.current.path}/assets/images/bunk/rice_$name.png';
   final result = await Process.run(_chrome, [
     '--headless=new',
     '--user-data-dir=${scratch.path}/$name',

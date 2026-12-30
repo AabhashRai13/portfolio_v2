@@ -144,6 +144,7 @@ class _FakeContactRepository implements ContactRepository {
     await gate;
     if (shouldThrow) {
       // The page rejects with whatever JavaScript threw, not an Exception.
+      // ignore: only_throw_errors
       throw 'boom';
     }
   }
