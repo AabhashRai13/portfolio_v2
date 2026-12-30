@@ -4,10 +4,10 @@ The choices that shape this codebase, and why they were made.
 
 ## Feature-first Clean Architecture
 
-Each feature of the Flutter code in `lib/` owns its `data`, `domain` and `presentation`
-folders. Domain is pure Dart, and presentation never talks to storage or a service
-directly. A backend can change without touching a screen, and controllers can be tested
-without one.
+Each feature of the Flutter code in `lib/` owns the `data`, `domain` and `presentation`
+folders it needs. Domain is pure Dart, and presentation reaches saved data and the backend
+only through the interfaces in `domain`. A backend can change without touching a screen,
+and controllers can be tested without one.
 
 The HTML pages in `site/` are grouped the same way, without the layers: a folder in
 `site/src/features/` holds everything one part of the site needs, from its markup to its
