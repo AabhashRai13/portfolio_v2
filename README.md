@@ -50,6 +50,7 @@ site/                    # The HTML pages
 
 lib/                     # The Flutter code
 ├── app/                 # Routing, dependencies and the game's root widget
+├── constants/           # Colours, breakpoints, social links
 ├── core/                # Command<T>, theme, services
 ├── phone/               # The phone, and what it tells the page around it
 └── features/
@@ -86,6 +87,9 @@ echo "const String firebaseAppCheckWebSiteKey = '';" > lib/keys.dart   # the rea
 flutter pub get
 flutter run -d chrome
 ```
+
+Chrome opens on "Page Not Found", because the app has no home page. Add `/game/bunk` to the
+address.
 
 **The whole site**, with the real phone on the home page. It ends up in `build/release`:
 
