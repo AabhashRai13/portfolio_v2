@@ -1,0 +1,100 @@
+import { record, recordLeaving } from '../../../shared/analytics';
+import { copyNotice } from '../../../shared/forms/forms';
+import { isLive } from '../../../shared/live';
+import { sendMessage } from '../../contact/send-message';
+import { startFlutter, type FlutterApp } from './flutter';
+import { handPressesOver } from './presses';
+
+/** What the phone is told, as lib/phone/page_host.dart reads it. */
+interface Setting {
+  isDark: boolean;
+  isInView: boolean;
+  left: number;
+  top: number;
+  scale: number;
+}
+
+const hasRoom = matchMedia('(width >= 1000px)');
+const widthOfPhone = 300;
+
+/**
+ * Swaps the drawn phone for the real one while the window has room for it. If
+ * that never works, the drawn one stays, and its tiles are ordinary links.
+ */
+export function offerPhone(hero: HTMLElement): void {
+  const drawing = hero.querySelector<HTMLElement>('.phone')!;
+  const box = hero.querySelector('.box')!;
+  let app: Promise<FlutterApp> | undefined;
+  let view: number | undefined;
+  let tell: ((setting: Setting) => void) | undefined;
+  let isInView = true;
+
+  function setting(): Setting {
+    const around = hero.getBoundingClientRect();
+    return {
+      isDark: document.documentElement.dataset.theme === 'dark',
+      isInView,
+      left: drawing.offsetLeft,
+      top: drawing.offsetTop,
+      scale: around.width && drawing.offsetWidth / widthOfPhone,
+    };
+  }
+
+  const update = () => tell?.(setting());
+
+  /** The drawing springs in first, and whoever is on a link of it keeps it. */
+  async function showPhone(): Promise<void> {
+    await Promise.allSettled(drawing.getAnimations().map(({ finished }) => finished));
+    if (view === undefined) return;
+    if (!drawing.matches(':focus-within')) {
+      hero.classList.add('phone-ready');
+      return;
+    }
+    drawing.addEventListener('focusout', () => setTimeout(showPhone), { once: true });
+  }
+
+  const page = {
+    listen(onSetting: (setting: Setting) => void) {
+      tell = onSetting;
+      update();
+    },
+    async send(name: string, email: string, message: string) {
+      if (!isLive) throw new Error(copyNotice);
+      await sendMessage(name, email, message);
+      record('contact_submitted', { came_from: '/' });
+    },
+    open: (route: string) => location.assign(route),
+    openOutside(url: string) {
+      recordLeaving(new URL(url));
+      window.open(url, '_blank', 'noopener');
+    },
+    showForward: (isForward: boolean) => hero.classList.toggle('forward', isForward),
+    showDrawn: () => void showPhone(),
+  };
+
+  async function addPhone(): Promise<void> {
+    app ??= startFlutter(hero.dataset.phoneApp!);
+    const flutter = await app;
+    if (hasRoom.matches && view === undefined) view = flutter.addView({ hostElement: box, initialData: page });
+  }
+
+  async function removePhone(): Promise<void> {
+    if (view === undefined) return;
+    const leaving = view;
+    view = tell = undefined;
+    hero.classList.remove('phone-ready', 'forward');
+    (await app)!.removeView(leaving);
+  }
+
+  const makeRoom = () => (hasRoom.matches ? addPhone() : removePhone()).catch(() => {});
+
+  new ResizeObserver(update).observe(hero);
+  new MutationObserver(update).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  new IntersectionObserver(([{ isIntersecting }]) => {
+    isInView = isIntersecting;
+    update();
+  }).observe(hero);
+  hasRoom.addEventListener('change', makeRoom);
+  handPressesOver(box);
+  void makeRoom();
+}

@@ -1,0 +1,9 @@
+---
+interface Props {
+  kind?: 'android' | 'apple';
+}
+
+const { kind = 'android' } = Astro.props;
+---
+
+<div class={`phone-frame ${kind}`}><div class="phone-case"><slot /></div></div>

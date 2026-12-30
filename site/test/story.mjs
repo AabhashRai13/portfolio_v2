@@ -12,22 +12,26 @@ const live = 'https://aabhashrai.com';
 const apps = ['Selected work', 'Babe, Get This', 'Sadaqa', 'Public IDPoor'];
 const wait = (milliseconds) => new Promise((resume) => setTimeout(resume, milliseconds));
 
+let picturesCome = Promise.resolve();
 let chrome;
 before(async () => {
-  chrome = await openChrome(({ url }) => (new URL(url).host === 'aabhashrai.com' ? builtFile(new URL(url).pathname) : undefined));
+  chrome = await openChrome(async ({ url }) => {
+    const { host, pathname } = new URL(url);
+    if (host !== 'aabhashrai.com') return undefined;
+    if (pathname.endsWith('.webp')) await picturesCome;
+    return builtFile(pathname);
+  });
 });
 after(() => chrome.close());
 
 const shown = `document.querySelector('.step.on :is(h1, h2)').textContent.trim().replace(/\\s+/g, ' ')`;
 const isBelow = `document.querySelector('.story').getBoundingClientRect().bottom <= 1`;
 
-async function open(t, { route = '/work', width = 1440, height = 900, touch = false, prepare = async () => {} } = {}) {
+async function emptyPage(t, { width = 1440, height = 900, touch = false, prepare = async () => {} } = {}) {
   const page = await chrome.openPage({ width, height });
   t.after(page.close);
   if (touch) await page.command('Emulation.setTouchEmulationEnabled', { enabled: true });
   await prepare(page);
-  await page.open(live + route);
-  await page.until(`document.querySelector('.rooms .on') || !document.documentElement.classList.contains('staged')`);
   const hands = handsOn(page);
   const wheel = (turn) => hands.scroll({ x: 300, y: 450 }, 0, turn);
   return {
@@ -46,6 +50,37 @@ async function open(t, { route = '/work', width = 1440, height = 900, touch = fa
     },
     shows: async (title) => assert.equal(await page.run(shown), title),
   };
+}
+
+async function open(t, { route = '/work', ...kind } = {}) {
+  const page = await emptyPage(t, kind);
+  await page.open(live + route);
+  await page.until(`document.querySelector('.rooms .on') || !document.documentElement.classList.contains('staged')`);
+  return page;
+}
+
+/** Until the last picture is there, the browser makes its own jumps to the address. */
+async function openWithLatePictures(t, { route, ...kind }) {
+  const page = await emptyPage(t, kind);
+  const sendPictures = holdPictures(t);
+  await page.command('Page.navigate', { url: live + route });
+  await page.until(`document.readyState === 'interactive'`);
+  await wait(400);
+  return {
+    ...page,
+    async finishLoading() {
+      sendPictures();
+      await page.until(`document.readyState === 'complete'`);
+      await wait(300);
+    },
+  };
+}
+
+function holdPictures(t) {
+  const { promise, resolve } = Promise.withResolvers();
+  picturesCome = promise;
+  t.after(resolve);
+  return resolve;
 }
 
 for (const [kind, peak] of [['soft', 9], ['usual', 45], ['hard', 220]]) {
@@ -239,6 +274,35 @@ test('an icon on the phone opens its app, and the address of an app shows it', a
   await other.until(`${shown} === 'Public IDPoor'`);
 });
 
+const withMotion = (value) => (page) => page.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+
+for (const [motion, value] of [['less', 'reduce'], ['all the', 'no-preference']]) {
+  const toSadaqa = { route: '/work#sadaqa', prepare: withMotion(value) };
+
+  test(`the address of an app shows it when its pictures come late, with ${motion} motion`, async (t) => {
+    const page = await openWithLatePictures(t, toSadaqa);
+    await page.finishLoading();
+    await page.shows('Sadaqa');
+    assert.equal(await page.run('scrollY'), 1800);
+  });
+
+  for (const [way, move] of [
+    ['a key', (page) => page.press('Home')],
+    ['the wheel', (page) => page.wheel(-1000)],
+    ['a finger', (page) => page.swipe({ x: 200, y: 250 }, 0, 400)],
+  ]) {
+    test(`whoever moves on with ${way} before the pictures come is not taken back, with ${motion} motion`, async (t) => {
+      const page = await openWithLatePictures(t, { ...toSadaqa, touch: way === 'a finger' });
+      await move(page);
+      await wait(1000);
+      const place = await page.run('scrollY');
+      assert.notEqual(place, 1800);
+      await page.finishLoading();
+      assert.equal(await page.run('scrollY'), place);
+    });
+  }
+}
+
 test('an app opens out of its icon and fills the screen of the phone', async (t) => {
   const page = await open(t);
   const boxOf = (selector) => page.run(`document.querySelector('${selector}').getBoundingClientRect().toJSON()`);
@@ -253,8 +317,7 @@ test('an app opens out of its icon and fills the screen of the phone', async (t)
 });
 
 test('for less motion the page scrolls by itself, and nothing moves on the stage', async (t) => {
-  const prepare = (page) => page.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  const page = await open(t, { prepare });
+  const page = await open(t, { prepare: withMotion('reduce') });
   await page.wheel(300);
   await page.until('scrollY >= 250');
   await page.run(`scrollTo({ top: innerHeight * 2, behavior: 'instant' })`);
@@ -303,9 +366,10 @@ for (const route of ['/work', '/services']) {
       for (let step = 0; step < count; step++) {
         await page.run(`scrollTo({ top: ${step} * innerHeight, behavior: 'instant' })`);
         await wait(300);
-        // The page skips to how each step ends, and the phone hangs still.
-        await page.run(`document.getAnimations().forEach((one) => one.finish()), document.querySelector('.swinging').style.transform = ''`);
+        // The page skips to how each step ends. The phone swings again in the next frame, so it is measured in this one.
         const { drawings, words, bar } = await page.run(`(() => {
+          document.getAnimations().forEach((one) => one.finish());
+          document.querySelector('.swinging').style.transform = '';
           const boxOf = (part) => { const { left, right, top, bottom } = part.getBoundingClientRect(); return { left, right, top, bottom }; };
           const range = document.createRange();
           const inkOf = (part) => (range.selectNodeContents(part), boxOf(range));

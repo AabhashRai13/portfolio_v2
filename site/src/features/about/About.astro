@@ -1,0 +1,29 @@
+---
+import '../../shared/ui/sections.css';
+import '../../shared/ui/reveal.css';
+import './about.css';
+import Availability from './Availability.astro';
+import GoodFit from './GoodFit.astro';
+import HowIWork from './HowIWork.astro';
+import IntroVideo from './IntroVideo.astro';
+import Invitation from './Invitation.astro';
+import Skills from './Skills.astro';
+import Statement from './Statement.astro';
+---
+
+<div class="page about">
+  <h1>About</h1>
+  <IntroVideo />
+  <Statement />
+  <Availability />
+  <Skills />
+  <HowIWork />
+  <GoodFit />
+  <Invitation />
+</div>
+
+<script>
+  import { revealGroups } from '../../shared/ui/reveal';
+
+  revealGroups(document.querySelectorAll<HTMLElement>('[data-reveals]'));
+</script>

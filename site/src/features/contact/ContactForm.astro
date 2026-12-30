@@ -1,0 +1,83 @@
+---
+import '../../shared/forms/forms.css';
+import { site } from '../../shared/site';
+
+/** `type="email"` alone accepts ada@gmail, which no reply can reach. */
+const addressWithDot = '.+@.+\\.[^.]{2,}';
+const topics = ['New app', 'Fix my app', 'Hiring', 'Just saying hi'];
+---
+
+<form data-contact data-email={site.email} hidden>
+  <fieldset>
+    <legend class="visually-hidden">What is it about?</legend>
+    {topics.map((topic) => (
+      <label class="topic"><input type="checkbox" name="topic" value={topic} />{topic}</label>
+    ))}
+  </fieldset>
+  <label>Your message <textarea name="message" rows="5" placeholder="Tell me a bit about it…" required maxlength="5000"></textarea></label>
+  <p class="reply">Where can I reply?</p>
+  <label>Name <input name="name" autocomplete="name" required maxlength="80" /></label>
+  <label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" pattern={addressWithDot} title="An address has a dot after the @, as in name@example.com." /></label>
+  <button type="submit">Send message</button>
+  <p class="feedback" role="status" tabindex="-1"></p>
+</form>
+
+<script>
+  import { offerContact } from './contact-form';
+
+  const form = document.querySelector<HTMLFormElement>('[data-contact]')!;
+  offerContact(form, form.dataset.email!);
+</script>
+
+<style>
+  form {
+    display: grid;
+    gap: 18px;
+  }
+
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .topic {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--blog-text-muted);
+    border-radius: 999px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .topic input {
+    position: absolute;
+    width: 1px;
+    opacity: 0;
+  }
+
+  .topic:has(:checked) {
+    border-color: var(--home-text-strong);
+    background: var(--home-text-strong);
+    color: var(--home-section-background);
+  }
+
+  .topic:has(:focus-visible) {
+    outline: 3px solid var(--home-link-active);
+    outline-offset: 3px;
+  }
+
+  .reply {
+    margin: 8px 0 -8px;
+    font-weight: 700;
+  }
+
+  .feedback {
+    margin: 0;
+  }
+</style>

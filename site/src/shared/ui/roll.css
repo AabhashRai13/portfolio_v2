@@ -1,0 +1,31 @@
+/* The letters of roll.ts: each one leaves its slot, and its double comes up. */
+[aria-label] > b:has(> i[data-letter]) {
+  display: inline-block;
+  overflow: hidden;
+  padding-block: 0.06em;
+  font-weight: inherit;
+}
+
+i[data-letter] {
+  position: relative;
+  display: inline-block;
+  font-style: normal;
+  transition: transform 0.45s calc(var(--turn) * 12ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+i[data-letter]::after {
+  content: attr(data-letter);
+  position: absolute;
+  top: 120%;
+  left: 0;
+}
+
+a:is(:hover, :focus-visible) i[data-letter] {
+  transform: translateY(-120%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a:is(:hover, :focus-visible) i[data-letter] {
+    transform: none;
+  }
+}

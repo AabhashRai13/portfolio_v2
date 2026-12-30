@@ -5,7 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 
 import site from '../../shared/site.json' with { type: 'json' };
-import { pictureAddresses } from '../src/lib/markdown.ts';
+import { pictureAddresses } from '../src/features/blog/markdown.ts';
 import { patiently, Refused } from './patience.mjs';
 import { PublishingError } from './posts.mjs';
 
@@ -37,7 +37,7 @@ export async function readPictures(posts, { download = fetch, pause = 2000 } = {
   return { pictures, files, warnings };
 }
 
-/** Puts the files where src/lib/posts.ts finds them, in place of any before. */
+/** Puts the files where src/features/blog/posts.ts finds them, in place of any before. */
 export function savePictures(files) {
   const folder = new URL('../snapshot-pictures/', import.meta.url).pathname;
   fs.rmSync(folder, { recursive: true, force: true });

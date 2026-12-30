@@ -1,0 +1,41 @@
+---
+import DrawnPhone from './DrawnPhone.astro';
+import { shapes } from './shapes';
+
+const kinds = ['android', 'apple'] as const;
+---
+
+<!-- One app, and then a phone of each kind. -->
+<div class="drawing flutter" data-step="1" data-opens>
+  {kinds.map((kind) => (
+    <DrawnPhone kind={kind}><div class="screen shapes">{shapes.map(() => <b />)}</div></DrawnPhone>
+  ))}
+</div>
+
+<style>
+  .flutter {
+    --apart: 39%;
+    --size: 0.74;
+  }
+
+  .flutter :global(.phone-frame) {
+    transition: transform 1s var(--out);
+  }
+
+  .flutter:global(.playing) :global(.apple) {
+    transform: translateX(calc(-1 * var(--apart))) rotate(-5deg) scale(var(--size));
+    transition-delay: 0.25s;
+  }
+
+  .flutter:global(.playing) :global(.android) {
+    transform: translateX(var(--apart)) rotate(5deg) scale(var(--size));
+    transition-delay: 0.25s;
+  }
+
+  @media (width < 1100px) and (orientation: portrait) {
+    .flutter {
+      --apart: 34%;
+      --size: 0.66;
+    }
+  }
+</style>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { watchPushes } from '../src/scripts/pushes.ts';
+import { watchPushes } from '../src/features/story/pushes.ts';
 import { dice, restingFingers, slowDrag, swipe, swipesAfterEachOther } from './gestures.mjs';
 
 function pushesIn(events) {

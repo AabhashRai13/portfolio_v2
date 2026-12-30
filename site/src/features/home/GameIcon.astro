@@ -1,0 +1,29 @@
+---
+import type { GameId } from './games';
+
+interface Props {
+  game: GameId;
+}
+
+const { game } = Astro.props;
+---
+
+<!-- As landing_game_icon.dart paints them. -->
+{
+  game === 'bunk' && (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#E2A94B" d="M0 0h48v38H0z" />
+      <path fill="#1D1E22" d="M0 38h48v10H0z" />
+      <path fill="#F3E9CF" d="M16 9h16v29H16z" />
+      <path fill="#B9B09A" d="M16 38h16l8 10H8z" />
+      <circle fill="#1D1E22" cx="24" cy="21" r="4" />
+      <rect fill="#1D1E22" x="19" y="26" width="10" height="12" rx="4" />
+    </svg>
+  )
+}
+
+<style>
+  svg {
+    display: block;
+  }
+</style>

@@ -1,0 +1,25 @@
+<p class="label" data-clock>Sydney</p>
+<p class="label available">Open to freelance projects and full-time roles</p>
+
+<script>
+  import { showClock } from './clock';
+
+  showClock(document.querySelector('[data-clock]')!);
+</script>
+
+<style>
+  .label[data-clock] {
+    margin-top: 32px;
+  }
+
+  .available::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 6px #22c55e80;
+  }
+</style>

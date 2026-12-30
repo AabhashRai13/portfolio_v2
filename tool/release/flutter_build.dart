@@ -47,7 +47,7 @@ class FlutterApp {
     'packages/font_awesome_flutter/FontAwesomeBrands',
   };
   static final _onlyForGames = RegExp(
-    '^assets/assets/(audio/|images/neon_protocol/|fonts/(Archivo|BunkPixel))',
+    '^assets/assets/(audio/|images/bunk/|fonts/(Archivo|BunkPixel))',
   );
 
   final Map<String, List<int>> _files;

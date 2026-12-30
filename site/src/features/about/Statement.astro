@@ -1,0 +1,39 @@
+---
+const statement = [
+  "For six years I've taken mobile apps from first idea to the App Store and Google Play.",
+  'I own the whole build, from first screen to launch and every update after, so you can stay focused on the business.',
+];
+---
+
+<div class="statement">
+  {statement.map((line) => (
+    <p>{line.split(' ').map((word) => <><span>{word}</span>{' '}</>)}</p>
+  ))}
+</div>
+
+<style>
+  .statement p {
+    margin: 40px 0 0;
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Words light up as they are scrolled to, where the browser can tie the two. */
+    @supports (animation-timeline: view()) {
+      span {
+        animation: light linear both;
+        animation-timeline: view();
+        animation-range: entry 100% cover 45%;
+      }
+    }
+  }
+
+  @keyframes light {
+    from {
+      opacity: 0.55;
+    }
+  }
+</style>

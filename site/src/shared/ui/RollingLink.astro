@@ -1,0 +1,30 @@
+---
+import './roll.css';
+
+interface Props {
+  href: string;
+  class?: string;
+}
+
+const { href, class: name } = Astro.props;
+---
+
+<a class:list={['rolling', name]} href={href}><slot /></a>
+
+<script>
+  import { rollLetters } from './roll';
+
+  document.querySelectorAll<HTMLAnchorElement>('.rolling').forEach(rollLetters);
+</script>
+
+<style>
+  a {
+    padding: 28px 44px;
+    border-radius: 999px;
+    background: var(--home-text-strong);
+    color: var(--home-section-background);
+    font: 900 var(--size) / 1 Display, 'Arial Narrow', sans-serif;
+    text-decoration: none;
+    text-transform: uppercase;
+  }
+</style>

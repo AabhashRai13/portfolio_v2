@@ -1,0 +1,205 @@
+/* The stage that stays put. Story.astro turns it on, and only where styles can be nested. */
+.staged {
+  .story {
+    height: calc((var(--steps) + 1) * 100svh);
+  }
+
+  .story.switching {
+    --wait: 0.26s;
+  }
+
+  .stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+    color: var(--ink, inherit);
+  }
+
+  /* The browser would keep the touch that starts a scroll. */
+  .stage.by-push {
+    touch-action: pinch-zoom;
+  }
+
+  .rooms,
+  .rooms i {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .rooms i {
+    background: var(--room, var(--home-section-background));
+    opacity: 0;
+    transition: opacity 0.75s;
+    will-change: opacity;
+  }
+
+  .rooms i.on {
+    opacity: 1;
+  }
+
+  .stage .top-bar {
+    position: relative;
+    z-index: 3;
+    color: inherit;
+    transition: color 0.4s;
+  }
+
+  .stage .top-bar :is(summary, .theme, nav a:hover, nav a[aria-current]) {
+    color: inherit;
+  }
+
+  .stage .top-bar nav a:hover {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+
+  .stage .top-bar :focus-visible {
+    outline-color: currentColor;
+  }
+
+  .stage .menu[open] nav {
+    color: var(--home-text-strong);
+    touch-action: pan-y;
+  }
+
+  @media (width < 1000px) {
+    .stage .menu[open] nav {
+      overflow-y: auto;
+      max-height: calc(100svh - 92px);
+    }
+  }
+
+  .step {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    left: max(48px, 50vw - 580px);
+    width: min(46vw, 640px);
+    padding: 0;
+    background: none;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity 0.22s;
+  }
+
+  .step.on {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity 0.3s 0.16s;
+  }
+
+  /* Each word rises out of its own line. */
+  .step :is(h1, h2) > span {
+    display: inline-block;
+    overflow: hidden;
+    margin-bottom: -0.1em;
+    padding-bottom: 0.1em;
+    vertical-align: top;
+  }
+
+  .step :is(h1, h2) > span > span {
+    display: inline-block;
+    transform: translateY(108%);
+    transition: transform 0.3s ease-in;
+  }
+
+  .on :is(h1, h2) > span > span {
+    transform: none;
+    transition: transform 0.75s calc(0.16s + var(--turn) * 60ms) var(--out);
+  }
+
+  .told {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+
+  .on .told {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.5s 0.34s, transform 0.7s 0.34s var(--out);
+  }
+
+  .place {
+    position: absolute;
+    z-index: 1;
+    top: calc(50% + 16px - 275 * var(--u));
+    right: max(11vw, 50vw - 480px);
+    margin: 0;
+  }
+
+  @media (width < 1100px) and (orientation: portrait) {
+    .story {
+      --tall: min(56svh, 100svh - 330px, 128vw, 520px);
+    }
+
+    .step {
+      top: calc((100svh + 56px - var(--tall)) / 2);
+      left: 24px;
+      right: 24px;
+      width: auto;
+    }
+
+    .step :is(h1, h2) {
+      font-size: clamp(34px, 11.4vw, 72px);
+    }
+
+    .step p {
+      margin-top: 10px;
+      line-height: 1.4;
+    }
+
+    .step .details {
+      margin-top: 2px;
+      font-size: 14px;
+    }
+
+    .step .stores {
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .step .stores a {
+      min-height: 44px;
+      padding: 0 18px;
+      font-size: 15px;
+    }
+
+    .place {
+      top: auto;
+      right: calc(50% - 150 * var(--u));
+      bottom: 28px;
+    }
+  }
+
+  @media (height < 380px) and (orientation: landscape) {
+    .step {
+      top: calc(50% + 34px);
+    }
+
+    .step :is(h1, h2) {
+      font-size: 32px;
+    }
+
+    .step p {
+      margin-top: 8px;
+      font-size: 15px;
+    }
+
+    .step .details {
+      margin-top: 0;
+      font-size: 13px;
+    }
+
+    .step .stores {
+      margin-top: 10px;
+    }
+
+    .step .stores a {
+      min-height: 44px;
+    }
+  }
+}

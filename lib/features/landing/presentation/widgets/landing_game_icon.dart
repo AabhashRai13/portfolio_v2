@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/features/landing/domain/models/phone_game.dart';
 
 /// A game's picture, square and as large as its box. The HTML phone draws
-/// the same in `site/src/components/GameIcon.astro`.
+/// the same in `site/src/features/home/GameIcon.astro`.
 class LandingGameIcon extends StatelessWidget {
   const LandingGameIcon({required this.game, super.key});
 

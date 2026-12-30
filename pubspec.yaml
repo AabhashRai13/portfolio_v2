@@ -39,8 +39,8 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/audio/neon_protocol/
-    - assets/images/neon_protocol/
+    - assets/audio/bunk/
+    - assets/images/bunk/
 
   fonts:
     - family: ArchivoExtraCondensed

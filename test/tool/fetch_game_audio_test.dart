@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const _sounds = 'assets/audio/neon_protocol';
+const _sounds = 'assets/audio/bunk';
 
 /// Saves a page instead of the sound when the address has `gone` in it, and
 /// fails for it only when told to with `-f`, as the real one does.

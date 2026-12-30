@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:my_portfolio/app/router/app_router.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
-import 'package:my_portfolio/features/neon_protocol/presentation/views/neon_protocol_page.dart';
+import 'package:my_portfolio/features/bunk/presentation/views/bunk_page.dart';
 
 import '../../helpers/site_test_harness.dart';
 
@@ -24,24 +24,24 @@ void main() {
 
   testWidgets('/game/bunk shows the game page', (tester) async {
     await pumpAt(tester, '/game/bunk');
-    expect(find.byType(NeonProtocolPage), findsOneWidget);
+    expect(find.byType(BunkPage), findsOneWidget);
   });
 
   testWidgets('/game leads to the one game there is', (tester) async {
     final router = await pumpAt(tester, '/game');
-    expect(find.byType(NeonProtocolPage), findsOneWidget);
+    expect(find.byType(BunkPage), findsOneWidget);
     expect(router.routeInformationProvider.value.uri.path, '/game/bunk');
   });
 
   testWidgets('the game is no longer under /work', (tester) async {
     await pumpAt(tester, '/work/neon-protocol');
-    expect(find.byType(NeonProtocolPage), findsNothing);
+    expect(find.byType(BunkPage), findsNothing);
   });
 
   testWidgets('pages open without a transition', (tester) async {
     await pumpAt(tester, '/game/bunk');
     final route = ModalRoute.of(
-      tester.element(find.byType(NeonProtocolPage)),
+      tester.element(find.byType(BunkPage)),
     )!;
     expect(route.settings, isA<NoTransitionPage<void>>());
     expect(route.transitionDuration, Duration.zero);

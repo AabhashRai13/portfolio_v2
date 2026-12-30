@@ -1,0 +1,9 @@
+---
+interface Props {
+  text: string;
+}
+
+const words = Astro.props.text.split(' ');
+---
+
+{words.map((word, turn) => <Fragment><span><span style={`--turn:${turn}`}>{word}</span></span>{' '}</Fragment>)}

@@ -1,0 +1,83 @@
+---
+import CoverPicture from './CoverPicture.astro';
+import type { Post } from './posts';
+
+interface Props {
+  post: Post;
+  eager?: boolean;
+}
+
+const { post, eager = false } = Astro.props;
+const label = post.tags[0] ?? 'Essay';
+---
+
+<div class:list={['cover', `tone-${post.slug.length % 3}`]}>
+  {
+    post.cover ? (
+      <CoverPicture
+        cover={post.cover}
+        alt=""
+        widths={[400, 800, 1200]}
+        sizes="(width >= 1180px) 540px, (width >= 880px) 45vw, 90vw"
+        loading={eager ? 'eager' : 'lazy'}
+        fetchpriority={eager ? 'high' : 'auto'}
+      />
+    ) : (
+      <strong>{post.title}</strong>
+    )
+  }
+  <span>{label}</span>
+</div>
+
+<style>
+  .cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 24px;
+    color: #fff;
+  }
+
+  .tone-0 {
+    background: linear-gradient(135deg, #2a3433, #3b4745, #18211f);
+  }
+
+  .tone-1 {
+    background: linear-gradient(135deg, #ede7dc, #d8d2f5, #d2ddf8);
+    color: #2d241e;
+  }
+
+  .tone-2 {
+    background: linear-gradient(135deg, #263133, #566564, #e4ece8);
+  }
+
+  .cover :global(img) {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 40%;
+  }
+
+  strong {
+    padding: 24px;
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  span {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: #ffffffeb;
+    color: #75685e;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+  }
+</style>

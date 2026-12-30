@@ -1,0 +1,18 @@
+.newsletter {
+  text-align: center;
+}
+
+.newsletter h2 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.newsletter div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.newsletter input {
+  flex: 1 1 240px;
+}

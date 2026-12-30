@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { pictureAddresses, renderArticle } from '../src/lib/markdown.ts';
+import { pictureAddresses, renderArticle } from '../src/features/blog/markdown.ts';
 
 const render = (markdown, { title = 'The title', prepare = async (src) => ({ src }) } = {}) =>
   renderArticle(markdown, title, prepare);

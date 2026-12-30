@@ -6,7 +6,7 @@ import 'package:flutter/painting.dart';
 import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
 import 'package:my_portfolio/phone/phone_host.dart';
 
-/// The page's side of the phone, as `site/src/scripts/phone.ts` writes it.
+/// The page's side of the phone, as `site/src/features/home/phone/phone.ts` writes it.
 extension type _Page._(JSObject _) implements JSObject {
   external void listen(JSFunction onSetting);
   external JSPromise<JSAny?> send(String name, String email, String message);

@@ -1,0 +1,299 @@
+---
+import './phone-on-wide-screens.css';
+import ThemeButton from '../../shared/layout/ThemeButton.astro';
+import { site } from '../../shared/site';
+import Tiles from './Tiles.astro';
+
+const name = site.name.split(' ');
+const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
+---
+
+<!-- The release names the folder of this phone's Flutter app. -->
+<section class="hero" data-phone-app="/">
+  <div class="glass">
+    <ThemeButton />
+    <p class="meta">
+      <span>{site.country}</span><span aria-hidden="true">·</span><a href={`mailto:${site.email}`}>{site.email}</a>
+    </p>
+    <h1>{name.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</h1>
+    <p class="role">{site.jobTitle} <span aria-hidden="true">·</span> Flutter &amp; Android</p>
+    <div class="phone">
+      <div class="phone-frame"><div class="phone-case"><Tiles /></div></div>
+    </div>
+    <p class="tagline">{tagline.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</p>
+    <p class="hint">Explore the tiles</p>
+  </div>
+  <div class="box"></div>
+</section>
+
+<script>
+  import { offerPhone } from './phone/phone';
+
+  offerPhone(document.querySelector('.hero')!);
+</script>
+
+<style>
+  .hero {
+    /* One pixel of the design, which shrinks to fit a short window. */
+    --u: 1px;
+    /* The same for the words in the phone, which must stay readable. */
+    --word: max(var(--u), 0.8px);
+    /* Flutter's Curves.elasticOut. */
+    --elastic: linear(0, 0.223, 0.5, 0.772, 1, 1.161, 1.25, 1.275, 1.25, 1.194, 1.125, 1.057, 1, 0.96, 0.938, 0.931, 0.938, 0.951, 0.969, 0.986, 1, 1.01, 1.016, 1.017, 1.016, 1.012, 1.008, 1.004, 1, 0.997, 0.996, 0.996, 0.996, 0.997, 0.998, 0.999, 1, 1.001, 1.001, 1.001, 1);
+
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100svh;
+    padding: 10px;
+    overflow: clip;
+    background: radial-gradient(
+      circle 200vmin at 0 0,
+      var(--home-hero-gradient-1) 10%,
+      var(--home-hero-gradient-2) 40%,
+      var(--home-hero-gradient-3) 70%,
+      var(--home-hero-gradient-4)
+    );
+    text-align: center;
+  }
+
+  .glass {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 56px 16px 20px;
+    border: 1.2px solid var(--home-glass-border);
+    border-radius: 20px;
+    background:
+      linear-gradient(135deg, var(--home-glass-highlight-strong), var(--home-glass-highlight-soft)),
+      var(--home-glass-fill);
+  }
+
+  .hero :global(.theme) {
+    position: absolute;
+    z-index: 3;
+    top: 18px;
+    right: 18px;
+  }
+
+  .meta,
+  .role,
+  .hint {
+    margin: 0;
+    color: var(--home-text-secondary);
+    font: 500 12px/1.4 'IBM Plex Mono', monospace;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .meta {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 10px;
+  }
+
+  .meta a {
+    padding: 14px 6px;
+    color: var(--home-text-strong);
+    text-decoration: none;
+  }
+
+  .meta a:hover {
+    color: var(--home-link-active);
+  }
+
+  h1 {
+    margin: 14px 0 0;
+    font: 900 min(88px, (100vw - 52px) / 5) / 0.92 Display, 'Arial Narrow', sans-serif;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .role {
+    margin-top: 12px;
+    color: var(--home-text-strong);
+  }
+
+  .tagline {
+    max-width: 1000px;
+    margin: 16px 0 24px;
+    color: var(--home-tagline-text);
+    font: 800 30px/1.06 Tagline, 'Arial Narrow', sans-serif;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  /* It takes the room a tall window has left. The Games tile below the four pages has 104 px of it. */
+  .phone {
+    order: 1;
+    display: grid;
+    flex: 1 0 330px;
+    width: min(560px, 100%);
+    max-height: min(125vw + 104px, 724px);
+  }
+
+  .phone > div,
+  .phone > div > div {
+    display: grid;
+  }
+
+  .hint {
+    order: 2;
+    margin-top: 20px;
+    color: var(--blog-text-strong);
+    font-size: 10px;
+  }
+
+  .box {
+    display: none;
+  }
+
+  .word {
+    display: inline-block;
+    transform-origin: bottom;
+    animation: rise 0.9s calc(36ms + var(--turn) * 99ms) var(--elastic) backwards;
+  }
+
+  @keyframes rise {
+    from {
+      transform: translateY(8px) scaleY(0);
+    }
+  }
+
+  @media (width < 500px) {
+    .role {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+  }
+
+  @media (width >= 500px) {
+    .phone {
+      flex-basis: 464px;
+    }
+  }
+
+  @media (width >= 1000px) {
+    .hero {
+      --tall: max(100svh, 480px);
+      /* What the phone and its margins can have: 85.3% of the height is left by
+         the name and the tagline, which follow it, less 150 px that never shrink. */
+      --u: min(1px, (0.853 * var(--tall) - 150px) / 714);
+
+      height: var(--tall);
+      min-height: 0;
+      padding: 24px;
+    }
+
+    .glass {
+      padding: 0 32px 12px;
+    }
+
+    .hero :global(.theme) {
+      top: 32px;
+      right: 32px;
+    }
+
+    h1 {
+      margin: min(24px, 2.4vh) 0 0;
+      font-size: clamp(80 * var(--u), 9.2vh, 128px);
+    }
+
+    .phone {
+      position: relative;
+      z-index: 2;
+      order: 0;
+      display: block;
+      flex: none;
+      width: calc(300 * var(--u));
+      height: calc(550 * var(--u));
+      max-height: none;
+      margin: calc(68 * var(--u)) 0 calc(84 * var(--u));
+    }
+
+    .tagline {
+      order: 1;
+      margin: 0;
+      font-size: clamp(26 * var(--u), 3.6vh, 40px);
+    }
+
+    .hint {
+      margin-top: calc(12 * var(--u));
+    }
+
+    h1,
+    .meta,
+    .role,
+    .tagline,
+    .hint {
+      transition: transform 0.42s cubic-bezier(0.33, 1, 0.68, 1);
+    }
+
+    /* The phone came forward, so the words step back. */
+    .forward :is(h1, .meta, .role, .tagline, .hint) {
+      transform: scale(0.84);
+    }
+
+    .forward h1 {
+      transform-origin: top;
+    }
+
+    .forward .tagline {
+      transform-origin: bottom;
+    }
+
+    .box {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      display: block;
+      overflow: hidden;
+      /* It covers the first screen so that nothing cuts off a flung phone. Only
+         the phone in it takes pointers; see landing_phone.dart. */
+      pointer-events: none;
+      /* Flutter would take the centring for its own layout. */
+      text-align: start;
+    }
+
+    .phone {
+      transition: opacity 0.2s, visibility 0.2s;
+      animation: arrive 1.008s 0.36s var(--elastic) backwards;
+    }
+
+    .phone-ready .phone {
+      visibility: hidden;
+      opacity: 0;
+    }
+
+    @keyframes arrive {
+      from {
+        scale: 0;
+      }
+    }
+
+    .phone-frame {
+      transform: perspective(calc(1250 * var(--u))) rotateX(4deg) rotateY(-1.43deg) rotateZ(-5deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .word,
+    .phone {
+      animation: none;
+    }
+
+    h1,
+    .meta,
+    .role,
+    .tagline,
+    .hint {
+      transition: none;
+    }
+  }
+</style>

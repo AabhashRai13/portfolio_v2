@@ -11,10 +11,10 @@ import 'package:my_portfolio/core/services/firebase_bootstrap.dart';
 import 'package:my_portfolio/core/services/live_site.dart';
 import 'package:my_portfolio/core/services/site_analytics_service.dart';
 import 'package:my_portfolio/core/services/theme_preference_store.dart';
-import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_records_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
+import 'package:my_portfolio/features/bunk/data/repositories/local_game_records_repository.dart';
+import 'package:my_portfolio/features/bunk/data/repositories/local_game_settings_repository.dart';
+import 'package:my_portfolio/features/bunk/domain/repositories/game_records_repository.dart';
+import 'package:my_portfolio/features/bunk/domain/repositories/game_settings_repository.dart';
 import 'package:my_portfolio/firebase_options.dart';
 
 final GetIt getIt = GetIt.instance;

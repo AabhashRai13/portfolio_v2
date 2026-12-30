@@ -1,30 +1,9 @@
 ---
-import Hero from '../components/Hero.astro';
-import Page from '../layouts/Page.astro';
-import { person } from '../lib/people';
-import { addressOf, site } from '../lib/site';
-
-const data = [
-  {
-    '@type': 'WebSite',
-    '@id': `${addressOf('/')}#website`,
-    url: addressOf('/'),
-    name: site.name,
-    description: site.description,
-    inLanguage: 'en',
-    publisher: { '@id': person['@id'] },
-  },
-  {
-    '@type': 'ProfilePage',
-    '@id': `${addressOf('/')}#profile`,
-    url: addressOf('/'),
-    name: site.title,
-    isPartOf: { '@id': `${addressOf('/')}#website` },
-    mainEntity: person,
-  },
-];
+import Hero from '../features/home/Hero.astro';
+import { homePage } from '../features/home/page-info';
+import Page from '../shared/layout/Page.astro';
 ---
 
-<Page route="/" title={site.title} description={site.description} data={data} hasTopBar={false}>
+<Page {...homePage} hasTopBar={false}>
   <Hero />
 </Page>

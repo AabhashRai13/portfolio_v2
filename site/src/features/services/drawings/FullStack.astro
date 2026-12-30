@@ -1,0 +1,140 @@
+---
+import DrawnPhone from './DrawnPhone.astro';
+import { shapes } from './shapes';
+---
+
+<!-- A phone and a browser on one server. -->
+<div class="drawing full-stack" data-step="3">
+  <div class="browser"><p>React</p><div class="shapes">{shapes.slice(0, 5).map(() => <b />)}</div></div>
+  <DrawnPhone><div class="screen shapes">{shapes.map(() => <b />)}</div></DrawnPhone>
+  <div class="wire"><i></i></div>
+  <p class="layer">Node.js <span>TypeScript</span></p>
+  <p class="layer">AWS</p>
+</div>
+
+<style>
+  .full-stack :global(.phone-frame) {
+    transition: transform 0.9s 0.35s var(--out);
+  }
+
+  .full-stack:global(.playing) :global(.phone-frame) {
+    transform: translate(calc(118 * var(--u)), calc(-68 * var(--u))) rotate(4deg) scale(0.5);
+  }
+
+  .browser {
+    position: absolute;
+    top: calc(36 * var(--u));
+    left: calc(-50 * var(--u));
+    width: calc(330 * var(--u));
+    height: calc(238 * var(--u));
+    padding: calc(12 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
+    border-radius: calc(18 * var(--u));
+    background: var(--cream);
+    box-shadow: 0 calc(16 * var(--u)) calc(32 * var(--u)) #00000033;
+  }
+
+  .browser p,
+  .layer {
+    font: 500 calc(14 * var(--u)) / 1.4 'IBM Plex Mono', monospace;
+  }
+
+  .browser .shapes {
+    grid-template: 12fr 82fr 58fr / 1fr 1fr;
+    height: calc(100% - 28 * var(--u));
+    margin-top: calc(8 * var(--u));
+    padding-right: calc(76 * var(--u));
+  }
+
+  .browser .shapes b:nth-child(5) {
+    display: none;
+  }
+
+  .wire {
+    position: absolute;
+    top: calc(270 * var(--u));
+    left: calc(99 * var(--u));
+    width: calc(4 * var(--u));
+    height: calc(104 * var(--u));
+    background: var(--brown);
+  }
+
+  .wire i {
+    position: absolute;
+    top: calc(-8 * var(--u));
+    left: calc(-6 * var(--u));
+    width: calc(16 * var(--u));
+    height: calc(16 * var(--u));
+    border-radius: 50%;
+    background: var(--brown);
+  }
+
+  .layer {
+    position: absolute;
+    left: calc(-50 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(400 * var(--u));
+    height: calc(66 * var(--u));
+    padding: 0 calc(24 * var(--u));
+    border-radius: calc(18 * var(--u));
+    background: var(--brown);
+    color: var(--cream);
+    font-size: calc(17 * var(--u));
+  }
+
+  .layer:nth-last-child(2) {
+    top: calc(372 * var(--u));
+  }
+
+  .layer:last-child {
+    top: calc(450 * var(--u));
+    background: var(--pink);
+    color: #3b2720;
+  }
+
+  .browser,
+  .wire,
+  .layer {
+    opacity: 0;
+    transform: translateY(calc(40 * var(--u)));
+  }
+
+  .full-stack:global(.playing) :is(.browser, .wire, .layer) {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.4s var(--late), transform 0.8s var(--late) var(--out);
+  }
+
+  .browser {
+    --late: 0.45s;
+  }
+
+  .layer:nth-last-child(2) {
+    --late: 0.7s;
+  }
+
+  .layer:last-child {
+    --late: 0.85s;
+  }
+
+  .wire {
+    --late: 1s;
+  }
+
+  .full-stack:global(.playing) .wire i {
+    animation: ask 1.4s 1.5s 2 ease-in-out;
+  }
+
+  @keyframes ask {
+    50% {
+      transform: translateY(calc(104 * var(--u)));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wire i {
+      animation: none !important;
+    }
+  }
+</style>
