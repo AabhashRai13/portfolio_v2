@@ -25,32 +25,10 @@
   line-height: 1.5;
 }
 
-.words {
-  max-width: 720px;
-  font-size: 18px;
-}
-
-.words h2 {
-  margin: 64px 0 16px;
-}
-
-.words p,
-.words ul {
-  margin: 0 0 20px;
-}
-
-.words ul {
-  padding-left: 20px;
-}
-
-.words li {
-  margin-bottom: 8px;
-}
-
-.words li::marker {
-  color: var(--home-primary-accent);
-}
-
-.words a {
-  color: var(--home-link-active);
+/* What follows a story has a screen to itself, which the page can come to rest on. */
+.after-story {
+  display: grid;
+  align-content: center;
+  gap: 112px;
+  min-height: 100svh;
 }

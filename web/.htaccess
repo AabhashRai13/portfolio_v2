@@ -21,14 +21,15 @@ AddDefaultCharset UTF-8
   RewriteRule ^([^/].*?)/+$ /$1 [R=301,L]
 
   RewriteRule ^content$ / [R=301,L]
+  RewriteRule ^work/all$ /work [R=301,L]
   # Former blog addresses go here.
 
   RewriteCond %{HTTP_ACCEPT} text/markdown
   RewriteRule ^$ /index.md [L]
 
   # HTML pages. One that does not exist has no file, so it answers 404.
-  RewriteRule ^((?:blog|services)(?:/[a-z0-9-]+)?)$ /pages/$1.html [L]
-  RewriteRule ^(about|contact|newsletter|work(?:/(?:all|babe-get-this|idpoor|sadaqa))?)$ /pages/$1.html [L]
+  RewriteRule ^(blog(?:/[a-z0-9-]+)?)$ /pages/$1.html [L]
+  RewriteRule ^(about|contact|newsletter|services|work)$ /pages/$1.html [L]
 
   # Only the games' own routes load their app, so every other missing address
   # answers 404. A route added to the app must be added here too.

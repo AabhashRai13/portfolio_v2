@@ -12,14 +12,8 @@ Every page is plain HTML and can be read without JavaScript, except the game. Th
 ## Pages
 
 - [Home](https://aabhashrai.com/): Overview and entry point to every section
-- [Work](https://aabhashrai.com/work): Apps built end to end, each with a link to its case study
-- [All projects](https://aabhashrai.com/work/all): Every shipped app, including team projects
-- [Case study: Babe, Get This](https://aabhashrai.com/work/babe-get-this): An offline-first native Android shopping list for couples
-- [Case study: Sadaqa](https://aabhashrai.com/work/sadaqa): A Sydney charity's donation and ticketing app in Flutter
-- [Case study: Public IDPoor](https://aabhashrai.com/work/idpoor): A social support app for Cambodia's Ministry of Planning, in Flutter
-- [Services](https://aabhashrai.com/services): What I can do for you, including taking over an app
-- [Flutter development](https://aabhashrai.com/services/flutter-development): iOS and Android apps from one codebase
-- [Native Android development](https://aabhashrai.com/services/android-development): Apps in Kotlin and Jetpack Compose
+- [Work](https://aabhashrai.com/work): Apps built end to end, and the ones built with a team
+- [Services](https://aabhashrai.com/services): Flutter, native Android and full stack development, and taking over an app
 - [About](https://aabhashrai.com/about): Who I work well with, how I work and my skills
 - [Blog](https://aabhashrai.com/blog): Articles on mobile development
 - [Newsletter](https://aabhashrai.com/newsletter): Subscribe to new articles

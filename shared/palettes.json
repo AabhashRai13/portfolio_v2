@@ -25,11 +25,7 @@
       "shadowColor": "#000000",
       "taglineText": "#6B4F3A",
       "linkActive": "#9E4F52",
-      "mediaForeground": "#FFFFFF",
-      "stageGlow": [
-        "#F9D5BF",
-        "#DCCFE8"
-      ]
+      "mediaForeground": "#FFFFFF"
     },
     "dark": {
       "heroGradient": [
@@ -56,11 +52,7 @@
       "shadowColor": "#000000",
       "taglineText": "#D4B896",
       "linkActive": "#E6A4A4",
-      "mediaForeground": "#FFFFFF",
-      "stageGlow": [
-        "#3D2A20",
-        "#2E2838"
-      ]
+      "mediaForeground": "#FFFFFF"
     }
   },
   "blog": {

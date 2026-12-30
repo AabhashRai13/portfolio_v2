@@ -5,18 +5,16 @@
 // Nothing can leave this computer. Firebase and Google are stand-ins.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 
+import { builtFile } from './built_site.mjs';
 import { openChrome } from './chrome.mjs';
 import { contrast } from './contrast.mjs';
 import { handsOn } from './hands.mjs';
 
-const root = new URL('../dist/', import.meta.url).pathname;
 const { posts } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
 const live = 'https://aabhashrai.com';
 const address = `${live}/blog/${posts[0].slug}`;
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 
 /** What the stand-ins do in the test at hand. */
 let services;
@@ -34,12 +32,9 @@ function answer(request) {
 
 async function servedFile(pathname) {
   if (pathname === '/flutter_bootstrap.js' && services.flutter) return { type: 'text/javascript', body: services.flutter };
-  const file = path.join(root, path.extname(pathname) ? pathname : `${pathname === '/' ? '/index' : pathname}.html`);
-  if (!fs.existsSync(file)) return { status: 404, type: 'text/plain', body: '' };
-  const type = types[path.extname(file)];
-  const body = fs.readFileSync(file);
-  if (services.late && body.includes(services.late)) await aMoment();
-  return { type, body: services.edit && type.startsWith('text/') ? services.edit(body.toString()) : body };
+  const file = builtFile(pathname);
+  if (services.late && file.body.includes(services.late)) await aMoment();
+  return services.edit && file.type.startsWith('text/') ? { ...file, body: services.edit(file.body.toString()) } : file;
 }
 
 /** The sizes that test/odd_posts.mjs gives them. */
@@ -271,126 +266,6 @@ test('the newsletter page signs a reader up', async (t) => {
   assert.equal(sentTo('subscribeToNewsletter').length, 1);
 });
 
-test('the carousel turns by arrow, pill, key and side poster, and opens the middle one', async (t) => {
-  const page = await open(t, `${live}/work`);
-  const middle = () => page.run(`document.querySelector('[data-place=middle] strong').textContent`);
-  const click = (selector) => page.run(`document.querySelector('${selector}').click()`);
-  assert.equal(await middle(), 'Babe, Get This');
-  await click('.next');
-  assert.equal(await middle(), 'Sadaqa');
-  await click('.pills button:nth-child(3)');
-  assert.equal(await middle(), 'Public IDPoor');
-  await page.run(`document.querySelector('.stage').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`);
-  assert.equal(await middle(), 'Babe, Get This');
-  await click('[data-place=left] a');
-  assert.equal(await middle(), 'Public IDPoor');
-  await click('[data-place=middle] a');
-  assert.ok(await page.until(`location.pathname === '/work/idpoor'`));
-});
-
-const middleOf = (page) => page.run(`document.querySelector('[data-place=middle] strong').textContent`);
-const middlePoster = '[data-place=middle] a';
-const focusPoster = (page) => page.run(`document.querySelector('${middlePoster}').focus()`);
-const isPosterFocused = `document.activeElement === document.querySelector('${middlePoster}')`;
-
-test('an arrow key takes the focus along, so that Enter opens the project in the middle', async (t) => {
-  const page = await open(t, `${live}/work`);
-  const { press } = handsOn(page);
-  await focusPoster(page);
-  await press('ArrowRight');
-  assert.equal(await middleOf(page), 'Sadaqa');
-  assert.ok(await page.run(isPosterFocused));
-  await press('Enter');
-  assert.ok(await page.until(`location.pathname === '/work/sadaqa'`));
-});
-
-test('an arrow key on a pill leaves the focus there, and one with Alt is left to the browser', async (t) => {
-  const page = await open(t, `${live}/work`);
-  const { press } = handsOn(page);
-  await page.run(`document.querySelector('.pills button').focus()`);
-  await press('ArrowRight');
-  assert.equal(await middleOf(page), 'Sadaqa');
-  assert.ok(await page.run(`document.activeElement.matches('.pills button')`));
-  const alt = 1;
-  await press('ArrowRight', alt);
-  assert.equal(await middleOf(page), 'Sadaqa');
-});
-
-test('dragging a poster with the mouse turns the carousel and opens nothing', async (t) => {
-  const page = await open(t, `${live}/work`);
-  const { centreOf, click, drag } = handsOn(page);
-  const at = await centreOf(middlePoster);
-  await drag(at, -90);
-  assert.equal(await middleOf(page), 'Sadaqa');
-  await drag(at, 90);
-  assert.equal(await middleOf(page), 'Babe, Get This');
-  assert.equal(await page.run('location.pathname'), '/work');
-  await page.until(`document.getAnimations().length === 0`);
-  await click(at);
-  assert.ok(await page.until(`location.pathname === '/work/babe-get-this'`));
-});
-
-test('a drag that ends outside the carousel still counts, and Enter works right after one', async (t) => {
-  const page = await open(t, `${live}/work`);
-  const { centreOf, drag, press } = handsOn(page);
-  await drag(await centreOf(middlePoster), -640);
-  assert.equal(await middleOf(page), 'Sadaqa');
-  await focusPoster(page);
-  await press('Enter');
-  assert.ok(await page.until(`location.pathname === '/work/sadaqa'`));
-});
-
-test('a sideways swipe on a trackpad turns one step, and scrolling down turns none', async (t) => {
-  const page = await open(t, `${live}/work`);
-  const { centreOf, scroll } = handsOn(page);
-  const at = await centreOf(middlePoster);
-  for (const distance of [15, 30, 60, 40, 20, 5]) await scroll(at, distance);
-  assert.equal(await middleOf(page), 'Sadaqa');
-  await wait(400);
-  await scroll(at, -60);
-  assert.equal(await middleOf(page), 'Babe, Get This');
-  await wait(400);
-  await scroll(at, 45, 120);
-  assert.equal(await middleOf(page), 'Babe, Get This');
-});
-
-test('the carousel gives a visitor five seconds after a swipe, and waits under a finger', async (t) => {
-  const page = await open(t, `${live}/work`, { width: 390, height: 844 });
-  await page.command('Emulation.setTouchEmulationEnabled', { enabled: true });
-  const { centreOf, hold, swipe } = handsOn(page);
-  await wait(2500);
-  await swipe(await centreOf(middlePoster), -90);
-  assert.equal(await middleOf(page), 'Sadaqa');
-  await wait(3100);
-  assert.equal(await middleOf(page), 'Sadaqa', 'it turned on the old clock');
-  const { x, bottom } = await page.run(`document.querySelector('.stage').getBoundingClientRect().toJSON()`);
-  await hold({ x: x + 20, y: bottom - 10 });
-  await wait(2400);
-  assert.equal(await middleOf(page), 'Sadaqa', 'it turned under a finger');
-});
-
-test('a screen reader hears which project is shown', async (t) => {
-  const page = await open(t, `${live}/work`);
-  const current = () => page.run(`[...document.querySelectorAll('.pills button')].map((pill) => pill.getAttribute('aria-current'))`);
-  assert.deepEqual(await current(), ['true', null, null]);
-  await page.run(`document.querySelector('.next').click()`);
-  assert.deepEqual(await current(), [null, 'true', null]);
-});
-
-for (const [width, height] of [[1440, 900], [1280, 720]]) {
-  test(`Work fits its window at ${width} × ${height}`, async (t) => {
-    const page = await open(t, `${live}/work`, { width, height });
-    const bottom = await page.run(`document.querySelector('.work').getBoundingClientRect().bottom`);
-    assert.ok(bottom <= height, `it ends at ${bottom}`);
-    const isCentred = `(({ x, width }) => Math.abs(x + width / 2 - document.documentElement.clientWidth / 2) < 1)(document.querySelector('[data-place=middle] img').getBoundingClientRect())`;
-    for (let turns = 0; turns < 3; turns++) {
-      await page.until(`document.getAnimations().length === 0`);
-      assert.ok(await page.run(isCentred), `${await middleOf(page)} is off centre`);
-      await page.run(`document.querySelector('.next').click()`);
-    }
-  });
-}
-
 for (const width of [1440, 390]) {
   test(`the video plays at the size of its picture at ${width} px, and is not a way out`, async (t) => {
     const page = await open(t, `${live}/about`, { width, height: 900 });
@@ -404,14 +279,18 @@ for (const width of [1440, 390]) {
   });
 }
 
-for (const width of [720, 768, 1024]) {
-  test(`all three posters fit a window of ${width} px`, async (t) => {
-    const page = await open(t, `${live}/work`, { width, height: 1024 });
-    await page.until(`document.getAnimations().length === 0`);
-    const edges = await page.run(`[...document.querySelectorAll('.stage :is(img, button)')].flatMap((part) => { const { left, right } = part.getBoundingClientRect(); return [left, right]; })`);
-    assert.ok(Math.min(...edges) >= 0 && Math.max(...edges) <= width, edges.join());
-  });
-}
+test('what About shows further down arrives when it is scrolled to', async (t) => {
+  const page = await open(t, `${live}/about`);
+  const waiting = `document.querySelectorAll('.waiting').length`;
+  assert.ok((await page.run(waiting)) > 1);
+  await page.run(`document.querySelector('.fit').scrollIntoView({ behavior: 'instant', block: 'center' })`);
+  await page.until(`getComputedStyle(document.querySelector('.fit li:last-child')).opacity === '1'`);
+});
+
+test('a rolling link keeps its words for whoever listens to it', async (t) => {
+  const page = await open(t, `${live}/about`);
+  assert.equal(await page.run(`document.querySelector('.call').getAttribute('aria-label')`), "Tell me what you're building");
+});
 
 test('YouTube is asked for nothing until the video is played', async (t) => {
   const page = await open(t, `${live}/about`);
@@ -449,7 +328,8 @@ test('the phone takes the place of its drawing, and hears of the theme and of sc
   assert.ok(Math.abs(left - drawn.x) <= 1 && Math.abs(top - drawn.y) <= 1 && Math.abs(scale * 300 - drawn.width) <= 1);
   await page.run(`document.querySelector('.theme').click()`);
   await page.until(`told.setting.isDark === ${!isDark}`);
-  await page.run(`scrollTo({ top: 3000, behavior: 'instant' })`);
+  // The page ends with the first screen, so there is nothing to scroll to.
+  await page.run(`document.body.append(Object.assign(document.createElement('div'), { style: 'height: 200vh' })), scrollTo({ top: 3000, behavior: 'instant' })`);
   await page.until('!told.setting.isInView');
 });
 

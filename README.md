@@ -17,7 +17,7 @@
 
 ## What's inside
 
-Plain HTML pages, written by Astro in `site/`: home, work and case studies, services,
+Plain HTML pages, written by Astro in `site/`: home, work, services,
 about, contact, the newsletter, and a blog whose posts come from Firestore. Flutter Web
 draws what moves: the phone you can pick up on the home page, and Bunk, a third-person
 stealth game, not linked from the site yet, in which you sneak out of school past three

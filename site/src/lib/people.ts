@@ -20,13 +20,3 @@ export const person = {
   knowsAbout: skills.map(({ name }) => name),
   sameAs: Object.values(site.profiles),
 };
-
-export const breadcrumbs = (...trail: { name: string; route: string }[]) => ({
-  '@type': 'BreadcrumbList',
-  itemListElement: trail.map(({ name, route }, index) => ({
-    '@type': 'ListItem',
-    position: index + 1,
-    name,
-    item: addressOf(route),
-  })),
-});

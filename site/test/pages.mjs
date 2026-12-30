@@ -32,22 +32,10 @@ const picturesWithoutSize = Object.values(pictures).filter(({ width }) => !width
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
 
 const dataOf = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))['@graph'];
-const namesIn = (folder) => fs.readdirSync(new URL(`../src/content/${folder}/`, import.meta.url)).map((file) => path.basename(file, '.md'));
+const pageAt = (route) => pages.find((page) => page.route === route).html;
 
-test('there is a page for every post, case study and service', () => {
-  const expected = [
-    '/',
-    '/about',
-    '/contact',
-    '/newsletter',
-    '/work',
-    '/work/all',
-    '/blog',
-    ...posts.map(({ slug }) => `/blog/${slug}`),
-    ...namesIn('work').map((name) => `/work/${name}`),
-    '/services',
-    ...namesIn('services').map((name) => `/services/${name}`),
-  ];
+test('there is a page for every section and post', () => {
+  const expected = ['/', '/about', '/contact', '/newsletter', '/work', '/services', '/blog', ...posts.map(({ slug }) => `/blog/${slug}`)];
   assert.deepEqual(pages.map(({ route }) => route).sort(), expected.sort());
 });
 
@@ -102,38 +90,35 @@ for (const { route, html } of pages) {
 }
 
 test('home introduces its owner to search engines, and has one phone to fill', () => {
-  const { html } = pages.find(({ route }) => route === '/');
+  const html = pageAt('/');
   const graph = JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))['@graph'];
   assert.deepEqual(graph.map((thing) => thing['@type']), ['WebSite', 'ProfilePage']);
   assert.equal(graph[1].mainEntity.jobTitle, site.jobTitle);
   assert.equal(html.split('data-phone-app="/"').length, 2, 'the release writes the folder of the phone here');
 });
 
-test('a service recommends the posts it names, and leaves out one that is not published', () => {
-  for (const name of namesIn('services')) {
-    const written = fs.readFileSync(new URL(`../src/content/services/${name}.md`, import.meta.url), 'utf8');
-    const named = written.match(/^reading: \[(.*)\]$/m)?.[1].split(', ') ?? [];
-    const published = named.filter((slug) => posts.some((post) => post.slug === slug));
-    const { html } = pages.find(({ route }) => route === `/services/${name}`);
-    const linked = [...html.matchAll(/ href="\/blog\/([^"]+)"/g)].map(([, slug]) => slug);
-    assert.deepEqual(linked.sort(), published.sort());
-    assert.equal(html.includes('Further reading'), published.length > 0);
-  }
-});
-
-test('the icons of all projects are sharp on a phone', () => {
-  const { html } = pages.find(({ route }) => route === '/work/all');
-  const icons = [...html.matchAll(/<img [^>]*width="56"[^>]*>/g)].map(([icon]) => icon);
+test('the icons of the team apps are sharp on a phone', () => {
+  const icons = [...pageAt('/work').matchAll(/<img [^>]*width="56"[^>]*>/g)].map(([icon]) => icon);
   assert.ok(icons.length > 0);
   for (const icon of icons) assert.match(icon, / srcset="[^"]* 2x, [^"]* 3x"/);
 });
 
-test('a case study is about an app, and the app is what the stores list', () => {
-  for (const { route, html } of pages.filter(({ route }) => namesIn('work').includes(route.replace('/work/', '')))) {
-    const study = dataOf(html).find((thing) => thing['@type'] === 'CreativeWork');
-    assert.equal(study.sameAs, undefined, route);
-    assert.equal(study.about['@type'], 'MobileApplication');
-    for (const address of study.about.sameAs ?? []) assert.ok(html.includes(` href="${address}"`), address);
+test('an app is described with the stores its page links to', () => {
+  const html = pageAt('/work');
+  const apps = dataOf(html)[0].hasPart;
+  assert.ok(apps.every((app) => app['@type'] === 'MobileApplication'));
+  for (const address of apps.flatMap(({ sameAs = [], url }) => [...sameAs, url])) {
+    const link = address.replace(`${site.url}/work`, '').replaceAll('&', '&amp;');
+    assert.ok(html.includes(` href="${link}"`), link);
+  }
+});
+
+test('each app and service has an address of its own on the page', () => {
+  for (const route of ['/work', '/services']) {
+    const ids = [...pageAt(route).matchAll(/<section class="step" id="([^"]+)"/g)].map(([, id]) => id);
+    const addresses = JSON.stringify(dataOf(pageAt(route)));
+    assert.ok(ids.length > 0);
+    for (const id of ids) assert.ok(addresses.includes(`${site.url}${route}#${id}"`), id);
   }
 });
 
@@ -148,11 +133,15 @@ test('the fonts at the top of a page are asked for before its styles are read', 
 
 test('the guides for crawlers know every page that is not a post', () => {
   const guides = ['llms.txt', 'index.md'].map((name) => fs.readFileSync(path.join(served, name), 'utf8'));
-  const home = pages.find(({ route }) => route === '/').html;
   for (const { route } of pages.filter(({ route }) => route !== '/' && !isPost(route))) {
     for (const guide of guides) assert.ok(guide.includes(`(${site.url}${route})`), route);
-    if (route.lastIndexOf('/') === 0) assert.ok(home.includes(` href="${route}"`), `${route} is not on the home page`);
   }
+});
+
+test('every section can be reached in two steps from home', () => {
+  const linksOn = (route) => [...pageAt(route).matchAll(/ href="(\/[a-z]*)"/g)].map(([, link]) => link);
+  const near = new Set(linksOn('/').filter((link) => pages.some(({ route }) => route === link)).flatMap((link) => [link, ...linksOn(link)]));
+  for (const { route } of pages.filter(({ route }) => !isPost(route))) assert.ok(near.has(route), route);
 });
 
 test('no two pages share a title or a description, posts aside', () => {
@@ -178,7 +167,7 @@ const wordsOf = (words) =>
 
 test('each post is in its page, readable without JavaScript', () => {
   for (const post of posts) {
-    const page = wordsOf(text(pages.find(({ route }) => route === `/blog/${post.slug}`).html));
+    const page = wordsOf(text(pageAt(`/blog/${post.slug}`)));
     for (const words of wordsWritten(post.markdown)) {
       assert.ok(words.trim() === '' || page.includes(words), `"${words}" is missing from ${post.slug}`);
     }
