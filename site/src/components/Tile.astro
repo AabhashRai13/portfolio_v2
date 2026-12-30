@@ -1,21 +1,24 @@
 ---
 interface Props {
   label: string;
-  route: string;
+  /** The page it leaves for. Without one it is the handle of a folder. */
+  route?: string;
 }
 
 const { label, route } = Astro.props;
+const Tag = route ? 'a' : 'summary';
 ---
 
-<a href={route} aria-label={`Open ${label}`}>
+<Tag class="tile" href={route} aria-label={`Open ${label}`}>
   <span class="picture" aria-hidden="true"><slot /></span>
   <span class="label" aria-hidden="true">{label}</span>
   <span class="open" aria-hidden="true">Open →</span>
-</a>
+</Tag>
 
 <style>
-  a {
+  .tile {
     position: relative;
+    display: block;
     overflow: hidden;
     border-radius: calc(18 * var(--u));
     background: var(--tile);
@@ -25,6 +28,11 @@ const { label, route } = Astro.props;
     text-decoration: none;
     text-transform: uppercase;
     transition: scale 0.2s cubic-bezier(0.33, 1, 0.68, 1);
+    cursor: pointer;
+  }
+
+  .tile::-webkit-details-marker {
+    display: none;
   }
 
   .picture {
@@ -51,20 +59,20 @@ const { label, route } = Astro.props;
     opacity: 0;
   }
 
-  a:is(:hover, :focus-visible) {
+  .tile:is(:hover, :focus-visible) {
     scale: 1.04;
   }
 
-  a:is(:hover, :focus-visible) .open {
+  .tile:is(:hover, :focus-visible) .open {
     opacity: 1;
   }
 
-  a:active {
+  .tile:active {
     scale: 0.95;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    a {
+    .tile {
       transition: none;
     }
   }

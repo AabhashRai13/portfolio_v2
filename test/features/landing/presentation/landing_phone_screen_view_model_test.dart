@@ -54,6 +54,48 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('opening the games folder holds the phone still', (
+    tester,
+  ) async {
+    final screen = LandingPhoneScreenViewModel(motion: motion);
+    addTearDown(screen.dispose);
+    var notified = 0;
+    screen
+      ..addListener(() => notified++)
+      ..openGames()
+      ..openGames();
+
+    expect(screen.gamesOpen, isTrue);
+    expect(screen.contactOpen, isFalse);
+    expect(motion.locked, isTrue);
+    expect(notified, 1);
+    await settle(tester);
+  });
+
+  testWidgets('closing the games folder frees the phone again', (
+    tester,
+  ) async {
+    final screen = LandingPhoneScreenViewModel(motion: motion);
+    addTearDown(screen.dispose);
+    screen
+      ..openGames()
+      ..closeGames();
+
+    expect(screen.gamesOpen, isFalse);
+    expect(motion.locked, isFalse);
+    await settle(tester);
+  });
+
+  testWidgets('going away with the games folder open frees the phone', (
+    tester,
+  ) async {
+    LandingPhoneScreenViewModel(motion: motion)
+      ..openGames()
+      ..dispose();
+    expect(motion.locked, isFalse);
+    await settle(tester);
+  });
+
   testWidgets('going away with contact closed leaves the phone alone', (
     tester,
   ) async {

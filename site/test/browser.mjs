@@ -390,17 +390,62 @@ test('the words on the tiles can be read, in both themes', async (t) => {
   const page = await open(t, `${live}/`, { width: 390, height: 844 });
   for (const theme of ['light', 'dark']) {
     await page.run(`document.documentElement.dataset.theme = '${theme}'`);
-    const tiles = await page.run(`[...document.querySelectorAll('.tiles a:not(:has(img))')].map((tile) => ({
-      name: tile.textContent.trim(),
+    const tiles = await page.run(`[...document.querySelectorAll('.tiles .tile:not(:has(img))')].map((tile) => ({
+      name: tile.querySelector('.label').textContent,
       behind: getComputedStyle(tile).backgroundColor,
       words: getComputedStyle(tile.querySelector('.label')).color,
     }))`);
-    assert.equal(tiles.length, 3);
+    assert.deepEqual(tiles.map(({ name }) => name), ['Work', 'Writing', 'Contact', 'Games']);
     for (const { name, words, behind } of tiles) {
       const found = contrast(...[words, behind].map((colour) => colour.match(/\d+/g).map(Number)));
       assert.ok(found >= 4.5, `${name} in ${theme} is ${found.toFixed(2)}:1`);
     }
   }
+});
+
+const gamesFolder = `document.querySelector('.tiles details')`;
+const bunk = '.tiles details a[href="/game/bunk"]';
+
+async function openGames(t, size) {
+  const page = await open(t, `${live}/`, size);
+  const hands = handsOn(page);
+  await hands.click(await hands.centreOf('.tiles summary'));
+  await page.until(`${gamesFolder}.open && document.querySelector('${bunk}').checkVisibility() && document.querySelector('.tiles .folder').getAnimations().length === 0`);
+  return { ...page, ...hands };
+}
+
+test('the Games folder opens over the tiles, and Escape or a tap beside its games closes it', async (t) => {
+  const page = await openGames(t, { width: 390, height: 844 });
+  await page.press('Escape');
+  await page.until(`!${gamesFolder}.open`);
+  await page.click(await page.centreOf('.tiles summary'));
+  await page.until(`${gamesFolder}.open`);
+  const overWork = await page.run(`(({ x, y }) => ({ x: x + 40, y: y + 40 }))(document.querySelector('.tiles').getBoundingClientRect())`);
+  await page.click(overWork);
+  await page.until(`!${gamesFolder}.open`);
+  assert.equal(await page.run('location.pathname'), '/', 'the tap went through to the tile behind');
+});
+
+test('a game in the folder leads to the game', async (t) => {
+  const page = await openGames(t, { width: 390, height: 844 });
+  await page.click(await page.centreOf(bunk));
+  // The game is no page of this build, so only the request for it shows here.
+  for (let tries = 0; tries < 100 && !requests.some(({ url }) => url === `${live}/game/bunk`); tries++) await wait(50);
+  assert.ok(requests.some(({ url }) => url === `${live}/game/bunk`));
+});
+
+test('the drawn phone scrolls down to its Games folder, and a narrow window shows it at once', async (t) => {
+  const page = await open(t, `${live}/`);
+  const hands = handsOn(page);
+  const home = `document.querySelector('.tiles .home')`;
+  await page.until(`document.querySelector('.phone').getAnimations().length === 0`);
+  const below = await page.run(`${home}.scrollHeight - ${home}.clientHeight`);
+  assert.ok(below > 60, `${below} px of the screen lie below its edge`);
+  await hands.scroll(await hands.centreOf('.tiles a'), 0, 300);
+  await page.until(`${home}.scrollTop > 60`);
+  assert.equal(await page.run('scrollY'), 0);
+  await page.resize({ width: 390 });
+  await page.until(`${home}.scrollHeight === ${home}.clientHeight`);
 });
 
 test('whoever is on a tile of the drawing keeps it until they leave', async (t) => {

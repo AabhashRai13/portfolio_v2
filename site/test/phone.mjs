@@ -31,6 +31,7 @@ function answer({ url }) {
   if (host === 'www.gstatic.com') return fileAt(path.join(canvasKit, pathname.replace(/^\/flutter-canvaskit\/\w+/, '')));
   if (host !== 'aabhashrai.com') return undefined;
   if (pathname === '/') return fileAt(path.join(release, 'index.html'));
+  if (/^\/game(\/bunk)?$/.test(pathname)) return fileAt(path.join(release, 'pages/game.html'));
   return fileAt(path.join(release, path.extname(pathname) ? pathname : `pages${pathname}.html`));
 }
 
@@ -73,6 +74,8 @@ async function openHome({ width = 1440, height = 900, touch = false } = {}) {
 const tile = (route) => `.box [flt-tappable][href$="${route}"]`;
 const phone = '.box flt-semantics[style*="pointer-events: all"]';
 const beside = { x: 150, y: 600 };
+const centreOfButton = (page, name) =>
+  page.run(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))([...document.querySelectorAll('.box [flt-tappable][role=button]')].find((button) => button.textContent === 'Open ${name}').getBoundingClientRect())`);
 
 for (const [device, width, height] of [
   ['an iPad Air on its side', 1180, 820],
@@ -186,8 +189,31 @@ test('the phone comes forward under the mouse and goes back when it leaves', asy
   await page.until(`!document.querySelector('.hero.forward')`);
 });
 
-test('the wheel scrolls the page over the phone', async () => {
+test('the wheel scrolls the screen of the phone first, and the page after it', async () => {
+  const page = await openHome();
+  const over = await page.centreOf(tile('/blog'));
+  await page.scroll(over, 0, 300);
+  await page.settle();
+  assert.equal(await page.run('scrollY'), 0);
+  assert.ok((await page.centreOf(tile('/blog'))).y < over.y - 40, 'the screen stayed where it was');
+  await page.scroll(over, 0, 300);
+  await page.hasScrolled();
+});
+
+test('Games opens its folder where the screen was, Escape closes it, and Bunk in it leads to the game', async () => {
   const page = await openHome();
   await page.scroll(await page.centreOf(tile('/blog')), 0, 300);
-  await page.hasScrolled();
+  await page.settle();
+  const writing = await page.centreOf(tile('/blog'));
+  await page.click(await centreOfButton(page, 'Games'));
+  await page.until(`document.querySelector('${tile('/game/bunk')}')`);
+  await page.press('Escape');
+  await page.until(`document.querySelector('${tile('/blog')}')`);
+  await page.settle();
+  assert.ok(Math.abs((await page.centreOf(tile('/blog'))).y - writing.y) < 4, 'the screen went back to its top');
+  await page.click(await centreOfButton(page, 'Games'));
+  await page.until(`document.querySelector('${tile('/game/bunk')}')`);
+  await page.settle();
+  await page.click(await page.centreOf(tile('/game/bunk')));
+  await page.until(`location.pathname === '/game/bunk'`);
 });

@@ -129,13 +129,13 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     text-wrap: balance;
   }
 
-  /* It takes the room a tall window has left. */
+  /* It takes the room a tall window has left. The Games tile below the four pages has 104 px of it. */
   .phone {
     order: 1;
     display: grid;
-    flex: 1 0 254px;
+    flex: 1 0 330px;
     width: min(560px, 100%);
-    max-height: min(125vw, 620px);
+    max-height: min(125vw + 104px, 724px);
   }
 
   .phone > div,
@@ -175,7 +175,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
   @media (width >= 500px) {
     .phone {
-      flex-basis: 360px;
+      flex-basis: 464px;
     }
   }
 
