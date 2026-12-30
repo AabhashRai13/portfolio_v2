@@ -11,31 +11,43 @@ class ThrownBall {
     required Vector2 target,
     required double targetHeight,
     required double facing,
+    double speed = hardestThrow,
   }) : position = from.clone(),
+       thrownFrom = from.clone(),
        _start = from.clone(),
        _velocity = Vector2.zero() {
     final across = target - from;
     final distance = across.length;
-    final seconds = math.max(distance, _shortestThrow) / throwSpeed;
+    final seconds = math.max(distance, _shortestThrow) / speed;
     _velocity = distance == 0
-        ? Vector2(math.cos(facing), math.sin(facing)) * throwSpeed
-        : across * (throwSpeed / distance);
+        ? Vector2(math.cos(facing), math.sin(facing)) * speed
+        : across * (speed / distance);
     _climb = (targetHeight - handHeight) / seconds + _gravity * seconds / 2;
   }
 
+  /// Fast enough to lob a ball over [distance] under a ceiling.
+  static double speedOfALob(double distance) =>
+      math.max(_slowestLob, distance / _longestLobSeconds);
+
   /// In cells per second, along the floor.
-  static const double throwSpeed = 14;
+  static const double hardestThrow = 14;
+  static const double _slowestLob = 9;
+  static const double _longestLobSeconds = 0.85;
   static const double handHeight = 0.45;
   static const double radius = 0.1;
   static const double _shortestThrow = 0.5;
   static const double _clearsFurniture = TileType.lowHeight - 0.1;
   static const double _gravity = 6;
   static const double _bounce = 0.45;
+
+  /// Less than it keeps off a wall, so that it stays near where it came down.
+  static const double _speedKeptOffTheFloor = 0.3;
   static const double _slowestRoll = 0.6;
   static const double _slowestBlow = 2.5;
   static const double _speedKeptOffABody = 0.2;
 
   final Vector2 position;
+  final Vector2 thrownFrom;
 
   /// Where it was a step ago.
   final Vector2 _start;
@@ -107,7 +119,7 @@ class ThrownBall {
     final isHardLanding = _climb < -1;
     height = _ground;
     _climb = isHardLanding ? -_climb * _bounce : 0;
-    _velocity *= isHardLanding ? _bounce : math.exp(-3 * dt);
+    _velocity *= isHardLanding ? _speedKeptOffTheFloor : math.exp(-3 * dt);
     return isHardLanding;
   }
 

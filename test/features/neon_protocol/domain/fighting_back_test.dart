@@ -389,6 +389,33 @@ void main() {
     });
   });
 
+  group('a rival whom the player bumps into', () {
+    for (final (profile, letter) in [
+      (HunterProfile.stub, '5'),
+      (HunterProfile.moose, '3'),
+    ]) {
+      test('gives him time to back off, as ${profile.fullName}', () {
+        final world = GameWorld(
+          levelOf(['##########', '#P..$letter....#', '##########']),
+          random: math.Random(2),
+        );
+        final rival = world.hunters.single
+          ..facing = 0
+          ..restSeconds = 1000;
+        world.player.position = rival.position + Vector2(-0.5, 0);
+        run(world);
+        expect(rival.isStartled, isTrue);
+        while (rival.isStartled) {
+          expect(rival.windUp, isNull);
+          run(world);
+        }
+        expect(world.blowsTaken, 0);
+        run(world, seconds: 1);
+        expect(world.blowsTaken, greaterThan(0));
+      });
+    }
+  });
+
   test('a checkpoint keeps what he had in his pockets', () {
     const call = Errand(
       item: PickupType.phone,
@@ -413,7 +440,7 @@ void main() {
         profile: HunterProfile.grimsby,
         position: world.player.position.clone(),
         grid: world.grid,
-      ),
+      )..enter(HunterState.chasing),
     );
     run(world);
     expect(world.status, WorldStatus.caught);

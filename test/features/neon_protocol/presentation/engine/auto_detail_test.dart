@@ -4,7 +4,8 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/renderin
 
 void main() {
   const onTime = 1 / 60;
-  const late = 1 / 20;
+  const late = 1 / 30;
+  const hopeless = 1 / 12;
 
   AutoDetail after(Iterable<double> frames) {
     final auto = AutoDetail();
@@ -26,11 +27,17 @@ void main() {
   });
 
   test('gives up a level for each stretch of mostly late frames', () {
-    expect(after(List.filled(60, late)).detail, RenderDetail.finest);
-    expect(after(List.filled(100, late)).detail, RenderDetail.high);
-    expect(after(List.filled(200, late)).detail, RenderDetail.medium);
-    expect(after(List.filled(300, late)).detail, RenderDetail.low);
+    expect(after(List.filled(30, late)).detail, RenderDetail.finest);
+    expect(after(List.filled(50, late)).detail, RenderDetail.high);
+    expect(after(List.filled(100, late)).detail, RenderDetail.medium);
+    expect(after(List.filled(150, late)).detail, RenderDetail.low);
     expect(after(List.filled(2000, late)).detail, RenderDetail.low);
+  });
+
+  test('goes all the way down within seconds where frames crawl', () {
+    const secondsOfPlay = 4;
+    final crawl = List.filled(secondsOfPlay ~/ hopeless, hopeless);
+    expect(after(crawl).detail, RenderDetail.low);
   });
 
   test('the glow is the first thing to go, and nothing else with it', () {
@@ -42,7 +49,7 @@ void main() {
 
   test('never takes detail back, which would only bring the late frames '
       'back', () {
-    final recovered = [...List.filled(100, late), ...List.filled(600, onTime)];
+    final recovered = [...List.filled(50, late), ...List.filled(600, onTime)];
     expect(after(recovered).detail, RenderDetail.high);
   });
 }

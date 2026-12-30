@@ -86,10 +86,17 @@ void main() {
         GameEventType.checksHidingPlace,
         GameEventType.gaveUp,
         GameEventType.foundNothing,
+        GameEventType.sawThroughIt,
+        GameEventType.muttered,
+        GameEventType.chatted,
+        GameEventType.answered,
+        GameEventType.passedTheWord,
+        GameEventType.missedSomething,
         GameEventType.cameRound,
         GameEventType.toldOff,
         GameEventType.sentPacking,
         GameEventType.noiseMade,
+        GameEventType.outsmarted,
       };
       for (final type in GameEventType.values) {
         expect(

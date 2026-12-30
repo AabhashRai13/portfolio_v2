@@ -125,6 +125,55 @@ void main() {
     });
   });
 
+  group('a slow device', () {
+    double playedAt(int framesPerSecond) {
+      final controller = sessionOf([twoErrands])
+        ..startNewGame()
+        ..beginLevel();
+      addTearDown(controller.dispose);
+      for (var frame = 0; frame < 2 * framesPerSecond; frame++) {
+        controller.tick(1 / framesPerSecond);
+      }
+      return controller.world!.elapsed;
+    }
+
+    test('keeps the same time as a fast one', () {
+      expect(playedAt(60), closeTo(2, 0.01));
+      expect(playedAt(12), closeTo(2, 0.01));
+      expect(playedAt(5), closeTo(2, 0.01));
+    });
+
+    test('walks the player as far', () {
+      double walkedAt(int framesPerSecond) {
+        final controller = sessionOf([twoErrands])
+          ..startNewGame()
+          ..beginLevel();
+        addTearDown(controller.dispose);
+        final player = controller.world!.player..angle = 0;
+        final start = player.position.x;
+        controller.intent.forward = 1;
+        for (var frame = 0; frame < framesPerSecond; frame++) {
+          controller.tick(1 / framesPerSecond);
+        }
+        return player.position.x - start;
+      }
+
+      expect(walkedAt(8), closeTo(walkedAt(60), 0.05));
+    });
+
+    test('does not lose the player seconds to a hitch', () {
+      final controller = sessionOf([twoErrands])
+        ..startNewGame()
+        ..beginLevel();
+      addTearDown(controller.dispose);
+      controller.tick(10);
+      expect(
+        controller.world!.elapsed,
+        closeTo(NeonProtocolController.longestFrame, 0.001),
+      );
+    });
+  });
+
   group('side screens', () {
     test('settings opened from pause returns to pause', () {
       controller

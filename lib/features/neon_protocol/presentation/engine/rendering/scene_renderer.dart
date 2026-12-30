@@ -52,6 +52,7 @@ class SceneRenderer {
   final Map<_Surface, _Rows> _ground = {};
   final Paint _hazePaint = Paint();
   final RayHit _hit = RayHit();
+  final RayHit _sightHit = RayHit();
   final _WallFace _face = _WallFace();
   final _Row _row = _Row();
 
@@ -62,6 +63,9 @@ class SceneRenderer {
   late Daylight _daylight;
   late List<_Surface> _surfaces;
   late _Surface _edgeSurface;
+
+  /// What the player whom the eye follows stands on.
+  late _Surface _hisSurface;
   late DistanceFog _fog;
   late Color _haze;
 
@@ -88,6 +92,7 @@ class SceneRenderer {
     final hasChanged =
         !identical(grid, _grid) || !identical(dressing, _dressing);
     if (hasChanged) _enter(grid, theme, dressing);
+    _hisSurface = _surfaceOf(camera.playerX.floor(), camera.playerY.floor());
     canvas.drawRect(Offset.zero & size, _hazePaint..color = _haze);
     if (theme.isOutdoors) _sky.render(canvas, size, camera, theme);
     _addRows(size.width, 0, camera, detail.floorRows);
@@ -177,6 +182,8 @@ class SceneRenderer {
         distance: distance,
         depthSpan: distance / (row + 0.5),
         visibility: _fog.visibilityAt(distance),
+        isNearACut:
+            camera.cut > 0 && distance < camera.cut + thickestWallLookedThrough,
       );
       _addRow(_row);
     }
@@ -208,8 +215,15 @@ class SceneRenderer {
         _surfaceAt(row, to) == surface;
   }
 
+  /// What is under a wall shows only where the wall is cut away. There his
+  /// own floor goes on, so that the cut leaves no edge.
   _Surface _surfaceAt(_Row row, double along) {
     final (x, y) = (row.xAt(along).floor(), row.yAt(along).floor());
+    final isCutAway = row.isNearACut && _grid!.tileAt(x, y).isWall;
+    return isCutAway ? _hisSurface : _surfaceOf(x, y);
+  }
+
+  _Surface _surfaceOf(int x, int y) {
     final grid = _grid!;
     final isOnMap = x >= 0 && y >= 0 && x < grid.width && y < grid.height;
     return isOnMap ? _surfaces[y * grid.width + x] : _edgeSurface;
@@ -273,15 +287,7 @@ class SceneRenderer {
           camera.planeHalfWidth * (2 * (column + 0.5) / rayCount - 1);
       final dirX = camera.forwardX + camera.rightX * across;
       final dirY = camera.forwardY + camera.rightY * across;
-      final isWall = castRay(
-        _grid!,
-        camera.x,
-        camera.y,
-        dirX,
-        dirY,
-        _hit,
-        maxDistance: _fog.viewDistance,
-      );
+      final isWall = _castFrom(camera, dirX, dirY);
       _depth[column] = isWall ? _hit.distance : double.infinity;
       if (!isWall) continue;
       _face.lookAt(_hit, dirX, dirY, _grid!);
@@ -295,6 +301,41 @@ class SceneRenderer {
       );
     }
   }
+
+  bool _castFrom(CameraView camera, double dirX, double dirY) {
+    if (camera.cut <= 0) {
+      return castRay(
+        _grid!,
+        camera.x,
+        camera.y,
+        dirX,
+        dirY,
+        _hit,
+        maxDistance: _fog.viewDistance,
+      );
+    }
+    return castRayPastCut(
+      _grid!,
+      camera.x,
+      camera.y,
+      dirX,
+      dirY,
+      _hit,
+      cut: camera.cut,
+      isOnThisSide: (x, y) => _isInHisSight(camera, x, y),
+      maxDistance: _fog.viewDistance,
+    );
+  }
+
+  bool _isInHisSight(CameraView camera, double x, double y) => !castRay(
+    _grid!,
+    camera.playerX,
+    camera.playerY,
+    x - camera.playerX,
+    y - camera.playerY,
+    _sightHit,
+    maxDistance: 1,
+  );
 
   void _addWallColumn(
     double left,
@@ -398,6 +439,9 @@ class _Row {
   double nearEdge = 0;
   double visibility = 0;
 
+  /// Whether it lies where a wall may have been cut away.
+  bool isNearACut = false;
+
   /// Whether several texels share a pixel here.
   bool isShrunk = false;
 
@@ -419,8 +463,10 @@ class _Row {
     required double distance,
     required double depthSpan,
     required double visibility,
+    required bool isNearACut,
   }) {
     this.width = width;
+    this.isNearACut = isNearACut;
     this.farEdge = farEdge;
     this.nearEdge = nearEdge;
     this.visibility = visibility;

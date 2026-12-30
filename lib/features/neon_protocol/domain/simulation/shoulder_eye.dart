@@ -8,13 +8,18 @@ import 'package:my_portfolio/features/neon_protocol/domain/simulation/ray_caster
 import 'package:vector_math/vector_math.dart';
 
 /// Where a throw is meant to come down.
-typedef ThrowTarget = ({Vector2 position, double height});
+typedef ThrowTarget = ({Vector2 position, double height, bool isSomebody});
 
 /// The place the player is watched from: behind him, above him and off his
-/// right shoulder. Where walls leave it no room it comes in close and climbs,
-/// to look over his head instead of through the back of it.
+/// right shoulder. Where walls leave it less room it comes in and climbs, but
+/// only until he fills the view. From there on it stays where it is, and what
+/// is between them is cut away.
 class ShoulderEye {
   static const double furthestBack = 2.3;
+  static const double nearestBack = 1.25;
+
+  /// How far past the wall that it cuts through the cut goes.
+  static const double _beyondTheCut = 0.03;
   static const double _toTheRight = 0.4;
   static const double _heightBehind = 0.74;
   static const double _heightUpClose = 0.93;
@@ -27,6 +32,7 @@ class ShoulderEye {
   static const double _headHeightCrouching = 0.42;
   static const double _headHeightTuckedUnder = 0.2;
   static const double _underPerSecond = 6;
+  static const double _veilPerSecond = 7;
 
   /// Radians.
   static const double _lookDown = 0.17;
@@ -42,13 +48,18 @@ class ShoulderEye {
   /// the length of a doorway, whose far end then frames the view.
   static const double _intoAnOpening = 0.85;
   static const double _outPerSecond = 2.5;
-  static const double _inPerSecond = 14;
+  static const double _inPerSecond = 5;
   static const double _sidewaysPerSecond = 2.5;
   static const double _nextToNothing = 0.05;
   static const double _furthestWallThatMatters = furthestBack + 1;
 
   static const double _furthestThrow = 12;
   static const double _shortestThrow = 0.6;
+
+  /// How far a throw carries when he looks level, and how much further, as a
+  /// power of e, for each radian that he looks up.
+  static const double _levelThrow = 6;
+  static const double _furtherPerRadian = 2.4;
   static const double _chestHeight = 0.5;
 
   /// How far off a hunter the middle of the view may be and still count as
@@ -70,6 +81,12 @@ class ShoulderEye {
   /// Radians above level that the middle of the view looks.
   double pitch = -_lookDown;
 
+  /// Nothing nearer than this along the view is there to be seen.
+  double cut = 0;
+
+  /// How far the furniture between them has faded, from 0 to 1.
+  double veil = 0;
+
   double _back = 0;
   double _aside = 0;
   double _down = 0;
@@ -89,7 +106,7 @@ class ShoulderEye {
     _down = _approach(_down, _downWith(player), _downPerSecond * dt);
     _stepBack(grid, player.position, -ahead, right, dt);
     final behindHim = player.position - ahead * _back;
-    _stepAside(grid, behindHim, right, dt);
+    _stepAside(grid, behindHim + ahead * cut, right, dt);
     final place = behindHim + right * _aside;
     x = place.x;
     y = place.y;
@@ -103,6 +120,10 @@ class ShoulderEye {
       _underPerSecond * dt,
     );
     _joinHisEyes(player);
+    final isBehindFurniture =
+        grid.tileAt(x.floor(), y.floor()).isLow ||
+        endOfLastLowTile(grid, place, player.position) != null;
+    veil = _approach(veil, isBehindFurniture ? 1 : 0, _veilPerSecond * dt);
   }
 
   static double _downWith(Player player) {
@@ -115,6 +136,7 @@ class ShoulderEye {
   void _joinHisEyes(Player player) {
     final share = math.max(player.headOut, _under);
     if (share == 0) return;
+    cut *= 1 - share;
     final head = player.position + player.headReach * player.headOut;
     final headHeight = _under > 0
         ? _headHeightTuckedUnder
@@ -127,8 +149,8 @@ class ShoulderEye {
     pitch += (player.pitch - pitch) * share;
   }
 
-  /// Comes in fast and goes back out slowly, and is never left beyond the
-  /// wall straight behind him.
+  /// Comes in fast and goes back out slowly, and cuts away whatever wall it
+  /// is then left beyond.
   void _stepBack(
     LevelGrid grid,
     Vector2 from,
@@ -137,17 +159,14 @@ class ShoulderEye {
     double dt,
   ) {
     final clear = _clearAlong(grid, from, backwards);
+    final opening = _roomBeforeAnOpening(grid, from, backwards, right);
     final room = math
-        .min(
-          clear - _roomFromWalls,
-          _roomBeforeAnOpening(grid, from, backwards, right),
-        )
-        .clamp(0.0, furthestBack);
+        .min(clear - _roomFromWalls, opening)
+        .clamp(nearestBack, furthestBack);
     final pace = room < _back ? _inPerSecond : _outPerSecond;
-    _back = math.min(
-      _approach(_back, room, pace * dt),
-      math.max(0, clear - _nextToNothing),
-    );
+    _back = _approach(_back, room, pace * dt).clamp(nearestBack, furthestBack);
+    final beyondIt = _back - math.min(clear, opening);
+    cut = beyondIt > 0 ? beyondIt + _beyondTheCut : 0;
   }
 
   /// How far back the eye can go before a wall to either side of its line
@@ -169,7 +188,7 @@ class ShoulderEye {
   }
 
   /// Keeps off the walls to both sides, which may be nearer for a moment
-  /// while it moves over.
+  /// while it moves over. Behind a wall, those at the cut are what counts.
   void _stepAside(LevelGrid grid, Vector2 from, Vector2 right, double dt) {
     final toRight = _clearAlong(grid, from, right);
     final toLeft = _clearAlong(grid, from, -right);
@@ -185,31 +204,44 @@ class ShoulderEye {
     );
   }
 
-  /// What the middle of the view rests on: a hunter near it, or else the
-  /// floor or the wall behind it.
+  /// A hunter near the middle of the view, or else the floor as far off as he
+  /// means to throw, or the wall in front of it.
   ThrowTarget targetOf(Player player, LevelGrid grid, List<Hunter> hunters) {
     final (aheadX, aheadY) = (math.cos(player.angle), math.sin(player.angle));
     final climb = math.tan(pitch);
-    var reach = _furthestThrow;
-    if (castRay(grid, x, y, aheadX, aheadY, _hit, maxDistance: reach)) {
-      reach = _hit.distance;
-    }
-    final hunter = _hunterInSight(player, grid, hunters, reach, climb);
-    if (hunter != null) {
-      return (position: hunter.position.clone(), height: _chestHeight);
-    }
-    if (climb < 0) reach = math.min(reach, height / -climb);
-    reach = math.max(reach, _back + _shortestThrow);
-    final isRoofed = grid.isRoofed(
-      (x + aheadX * reach).floor(),
-      (y + aheadY * reach).floor(),
+    final isWalled = castRay(
+      grid,
+      x + aheadX * cut,
+      y + aheadY * cut,
+      aheadX,
+      aheadY,
+      _hit,
+      maxDistance: _furthestThrow - cut,
     );
+    final toWall = isWalled ? _hit.distance + cut : _furthestThrow;
+    final hunter = _hunterInSight(player, grid, hunters, toWall, climb);
+    if (hunter != null) {
+      return (
+        position: hunter.position.clone(),
+        height: _chestHeight,
+        isSomebody: true,
+      );
+    }
+    final lob =
+        _back + _levelThrow * math.exp(_furtherPerRadian * player.pitch);
+    final hitsWall = isWalled && toWall <= lob;
+    final reach = math.max(math.min(lob, toWall), _back + _shortestThrow);
+    final (reachX, reachY) = (x + aheadX * reach, y + aheadY * reach);
+    final isRoofed = grid.isRoofed(reachX.floor(), reachY.floor());
     return (
-      position: Vector2(x + aheadX * reach, y + aheadY * reach),
-      height: (height + climb * reach).clamp(
-        _nextToNothing,
-        isRoofed ? _highestIndoors : _highestOutdoors,
-      ),
+      position: Vector2(reachX, reachY),
+      height: hitsWall
+          ? (height + climb * reach).clamp(
+              _nextToNothing,
+              isRoofed ? _highestIndoors : _highestOutdoors,
+            )
+          : 0,
+      isSomebody: false,
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:my_portfolio/features/neon_protocol/data/levels/campaign.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/game_settings.dart';
@@ -39,6 +41,10 @@ class NeonProtocolController extends ChangeNotifier {
        _levels = levels,
        _systemReducesMotion = systemReducesMotion,
        _settings = settingsRepository.read();
+
+  /// In seconds. A frame held up for longer is a hitch, in which nobody
+  /// should have been caught.
+  static const double longestFrame = 0.25;
 
   final GameSettingsRepository _settingsRepository;
   final GameRecordsRepository _recordsRepository;
@@ -155,12 +161,20 @@ class NeonProtocolController extends ChangeNotifier {
   List<GameEvent> tick(double dt) {
     final world = _world;
     if (world == null || _screen != GameScreen.playing) return const [];
-    world.step(dt, intent);
+    final seconds = math.min(dt, longestFrame);
+    _stepBy(seconds, world);
     final events = world.takeEvents();
-    _lessons.watch(world, events, dt);
+    _lessons.watch(world, events, seconds);
     hud.value = _hudOf(world);
     _leaveIfEnded(world);
     return events;
+  }
+
+  /// A slow device draws fewer frames, but its clock keeps time.
+  void _stepBy(double seconds, GameWorld world) {
+    for (var left = seconds; left > 0; left -= GameWorld.longestStep) {
+      world.step(math.min(left, GameWorld.longestStep), intent);
+    }
   }
 
   @override

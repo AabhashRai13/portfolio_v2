@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/hunter.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game_palette.dart';
 
 /// Shows how close the hunters are to recognising the player, and from where,
@@ -21,6 +22,7 @@ class ScreenEffects {
   static const double _quickestThrob = 11;
 
   static const double _arcRadius = 92;
+  static const double _footfallRadius = 108;
   static const double _narrowestArc = 0.25;
   static const double _widestArc = 1.1;
 
@@ -82,6 +84,10 @@ class ScreenEffects {
       if (hunter.suspicion <= 0) continue;
       final towardsMan = hunter.position - world.player.position;
       _drawArc(canvas, world.player.bearingOf(towardsMan), hunter.suspicion);
+    }
+    for (final hunter in world.heardOnly) {
+      if (hunter.suspicion > 0) continue;
+      _drawFootfalls(canvas, world, hunter);
     }
     _drawAim(canvas);
     canvas.restore();
@@ -149,6 +155,30 @@ class ScreenEffects {
         ..[drop * 4 + 3] = y + _dropLength * size.height;
     }
     canvas.drawRawPoints(PointMode.lines, _water, _waterPaint);
+  }
+
+  /// Three short strokes on the side that his steps come from, plainer the
+  /// nearer he is.
+  void _drawFootfalls(Canvas canvas, GameWorld world, Hunter hunter) {
+    final towardsHim = hunter.position - world.player.position;
+    final bearing = world.player.bearingOf(towardsHim) - math.pi / 2;
+    final nearness = 1 - towardsHim.length / GameWorld.hearingRange;
+    final color = hunter.profile.isStaff
+        ? GamePalette.staff
+        : GamePalette.alarm;
+    for (var step = -1; step <= 1; step++) {
+      canvas.drawArc(
+        Rect.fromCircle(center: Offset.zero, radius: _footfallRadius),
+        bearing + step * 0.12 - 0.04,
+        0.08,
+        false,
+        _stroke
+          ..color = color.withValues(
+            alpha: lerpDouble(0.25, 0.9, nearness.clamp(0, 1)),
+          )
+          ..strokeWidth = 5,
+      );
+    }
   }
 
   void _drawArc(Canvas canvas, double bearing, double suspicion) {

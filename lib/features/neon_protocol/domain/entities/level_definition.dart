@@ -74,6 +74,7 @@ class LevelDefinition {
     this.firstStops = const {},
     this.opening,
     this.backWay,
+    this.keepers = const {},
   });
 
   final String name;
@@ -109,6 +110,9 @@ class LevelDefinition {
 
   /// Where the map has a side gate, this is what it takes.
   final BackWay? backWay;
+
+  /// Whoever notices when one of these is gone from its place.
+  final Map<PickupType, HunterProfile> keepers;
 
   LevelArea? areaAt(int x, int y) {
     for (final area in areas) {

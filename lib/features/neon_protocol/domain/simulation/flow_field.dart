@@ -66,6 +66,28 @@ class FlowField {
     return isInside ? _distances[y * _grid.width + x] : _unreachable;
   }
 
+  /// The middles of the next [cells] cells on the way there, from [here] on.
+  Iterable<Vector2> pathFrom(Vector2 here, {required int cells}) sync* {
+    var (x, y) = (here.x.floor(), here.y.floor());
+    for (var step = 0; step < cells; step++) {
+      final next = _nextAfter(x, y);
+      if (next == null) return;
+      (x, y) = next;
+      yield Vector2(x + 0.5, y + 0.5);
+    }
+  }
+
+  (int, int)? _nextAfter(int x, int y) {
+    final distance = distanceAt(x, y);
+    if (distance <= 0) return null;
+    for (final (stepX, stepY) in _neighbours) {
+      if (distanceAt(x + stepX, y + stepY) == distance - 1) {
+        return (x + stepX, y + stepY);
+      }
+    }
+    return null;
+  }
+
   /// Aims at the centre of the next cell, which keeps wide bodies off corners.
   Vector2? directionFrom(Vector2 position) {
     final x = position.x.floor();

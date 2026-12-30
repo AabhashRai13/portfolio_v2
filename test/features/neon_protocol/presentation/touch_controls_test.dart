@@ -117,12 +117,67 @@ void main() {
     controller.world!.player.balls = 1;
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump();
-    final tap = await touch(tester, 'Throw');
+    final thumb = await touch(tester, 'Throw');
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.world!.aimedThrow, isNotNull);
+    expect(controller.world!.balls, isEmpty);
+    await thumb.up();
     await tester.pump(const Duration(milliseconds: 16));
     expect(controller.world!.balls, hasLength(1));
-    await tap.up();
     await tester.pump();
     expect(control('Throw'), findsNothing);
+  });
+
+  group('the thumb that holds Throw', () {
+    Future<TestGesture> takeAim(WidgetTester tester) async {
+      await show(tester);
+      controller.world!.player.balls = 1;
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump();
+      final thumb = await touch(tester, 'Throw');
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump();
+      return thumb;
+    }
+
+    testWidgets('turns the view, and throws where it is lifted', (
+      tester,
+    ) async {
+      final thumb = await takeAim(tester);
+      final before = controller.world!.player.angle;
+      await thumb.moveBy(const Offset(-120, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.world!.player.angle, closeTo(before - 0.3, 1e-9));
+      expect(controller.world!.aimedThrow, isNotNull);
+      await thumb.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.world!.balls, hasLength(1));
+    });
+
+    testWidgets('throws nothing once the other has put the ball away', (
+      tester,
+    ) async {
+      expect(control('Put it away'), findsNothing);
+      final thumb = await takeAim(tester);
+      final other = await touch(tester, 'Put it away');
+      await other.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.world!.aimedThrow, isNull);
+      await thumb.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump();
+      expect(controller.world!.balls, isEmpty);
+      expect(controller.world!.player.balls, 1);
+      expect(control('Put it away'), findsNothing);
+    });
+
+    testWidgets('throws nothing when the touch is cancelled', (tester) async {
+      final thumb = await takeAim(tester);
+      await thumb.cancel();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(controller.intent.aim, isFalse);
+      expect(controller.world!.balls, isEmpty);
+    });
   });
 
   testWidgets('Marbles and Duster show only while he has some', (tester) async {
@@ -264,6 +319,7 @@ void main() {
         ..balls = 1
         ..marbles = 1
         ..dusters = 1;
+      controller.intent.aim = true;
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump();
       expect(tester.takeException(), isNull);
@@ -271,6 +327,7 @@ void main() {
         for (final label in [
           ..._alwaysShown,
           'Throw',
+          'Put it away',
           'Marbles',
           'Duster',
           'Use',

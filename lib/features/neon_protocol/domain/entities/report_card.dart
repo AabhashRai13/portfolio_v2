@@ -23,7 +23,8 @@ enum ExtraCredit {
   unmarked('Not a scratch', 'Take no blow and no detention'),
   conjurer('Misdirection', 'Draw them off with a noise three times'),
   tellTale('Tell-tale', 'Have a teacher send off somebody who is after you'),
-  ownWayOut('Own way out', 'Find another way off the premises');
+  ownWayOut('Own way out', 'Find another way off the premises'),
+  onARoll('On a roll', 'Outsmart them five times running, unseen');
 
   const ExtraCredit(this.title, this.task);
 
@@ -45,8 +46,11 @@ class ReportCard {
     this.chases,
     this.blowsTaken,
     this.closeShaves,
+    this.feats,
+    this.mostFeatsInARow,
     this.extraCredit = const {},
     this.comment,
+    this.nickname,
   });
 
   /// Marked in three subjects, which count the same towards the grade. Every
@@ -62,6 +66,8 @@ class ReportCard {
     int teachersShoved = 0,
     int alarmsSounded = 0,
     int closeShaves = 0,
+    int feats = 0,
+    int mostFeatsInARow = 0,
     int decoys = 0,
     int rivalsSentPacking = 0,
     bool hasFoughtBack = false,
@@ -84,6 +90,8 @@ class ReportCard {
       chases: chases,
       blowsTaken: blowsTaken,
       closeShaves: closeShaves,
+      feats: feats,
+      mostFeatsInARow: mostFeatsInARow,
       extraCredit: {
         if (chases == 0 && timesCaught == 0) ExtraCredit.unseen,
         if (!hasFoughtBack && alarmsSounded == 0) ExtraCredit.gentle,
@@ -93,7 +101,14 @@ class ReportCard {
         if (decoys >= _decoysOfAConjurer) ExtraCredit.conjurer,
         if (rivalsSentPacking > 0) ExtraCredit.tellTale,
         if (hasLeftByTheBackWay) ExtraCredit.ownWayOut,
+        if (mostFeatsInARow >= _featsOnARoll) ExtraCredit.onARoll,
       },
+      nickname: _nicknameFor(
+        timesCaught: timesCaught,
+        chases: chases,
+        feats: feats,
+        hasFoughtBack: hasFoughtBack,
+      ),
       comment: _commentOn(
         punctuality: punctuality,
         conduct: conduct,
@@ -110,6 +125,9 @@ class ReportCard {
   /// The share of par that each grade down to C allows.
   static const List<double> _slowestFor = [0.6, 1, 1.5, 2.25];
   static const int _decoysOfAConjurer = 3;
+  static const int _featsOnARoll = 5;
+  static const int _featsOfAFox = 6;
+  static const int _chasesOfAnEel = 3;
 
   final double seconds;
   final int timesCaught;
@@ -123,9 +141,16 @@ class ReportCard {
   final int? blowsTaken;
   final int? closeShaves;
 
+  /// How often he got the better of somebody, and how often running.
+  final int? feats;
+  final int? mostFeatsInARow;
+
   /// What this attempt earned of it.
   final Set<ExtraCredit> extraCredit;
   final String? comment;
+
+  /// What the way he went about it has earned him.
+  final String? nickname;
 
   /// A higher grade first, and then a shorter time.
   bool isBetterThan(ReportCard other) =>
@@ -133,6 +158,20 @@ class ReportCard {
       grade == other.grade && seconds < other.seconds;
 
   String get time => stopwatchTime(seconds);
+
+  static String _nicknameFor({
+    required int timesCaught,
+    required int chases,
+    required int feats,
+    required bool hasFoughtBack,
+  }) {
+    if (timesCaught >= 2) return 'the Regular';
+    if (hasFoughtBack) return 'the Scrapper';
+    if (chases >= _chasesOfAnEel) return 'the Eel';
+    if (timesCaught > 0) return 'the Chancer';
+    if (feats >= _featsOfAFox) return 'the Fox';
+    return chases == 0 ? 'the Ghost' : 'the Chancer';
+  }
 
   static Grade _markForTime(double seconds, double parSeconds) {
     final mark = _slowestFor.indexWhere(

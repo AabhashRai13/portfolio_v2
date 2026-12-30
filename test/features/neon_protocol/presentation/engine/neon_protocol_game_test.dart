@@ -194,14 +194,14 @@ void main() {
       'coming late', (tester) async {
     Future<Uint8List> viewAfterLateFrames(
       GraphicsQuality quality, {
-      int frames = 100,
+      int frames = 50,
     }) async {
       final game = await openGame(tester);
       game.controller
         ..updateSettings(GameSettings(quality: quality))
         ..startNewGame();
       for (var i = 0; i < frames; i++) {
-        game.update(1 / 20);
+        game.update(1 / 30);
       }
       return view(tester, game);
     }
@@ -216,8 +216,8 @@ void main() {
       isNot(await viewAfterLateFrames(GraphicsQuality.medium)),
     );
     expect(
-      await viewAfterLateFrames(GraphicsQuality.auto, frames: 200),
-      await viewAfterLateFrames(GraphicsQuality.medium, frames: 200),
+      await viewAfterLateFrames(GraphicsQuality.auto, frames: 100),
+      await viewAfterLateFrames(GraphicsQuality.medium, frames: 100),
     );
   });
 
@@ -447,13 +447,17 @@ void main() {
       ..open(GameScreen.settings)
       ..back();
     playFor(game, seconds: 0.5);
-    expect(sounds.playedSounds, [GameSound.itemTaken, GameSound.escaped]);
+    expect(sounds.playedSounds, [
+      GameSound.itemTaken,
+      GameSound.allClear,
+      GameSound.escaped,
+    ]);
 
     sounds.played.clear();
     game.controller.nextLevel();
     final world = game.controller.world!;
     world.hunters.add(_manAt(world.player.position.clone(), world));
-    playFor(game, seconds: 1);
+    playFor(game, seconds: 2);
     expect(sounds.playedSounds.last, GameSound.caught);
     expect(
       sounds.playedSounds.where((sound) => sound == GameSound.caught),

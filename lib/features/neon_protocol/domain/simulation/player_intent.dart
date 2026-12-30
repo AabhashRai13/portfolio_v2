@@ -10,6 +10,7 @@ class PlayerIntent {
   bool crawl = false;
   bool holdBreath = false;
   bool lean = false;
+  bool aim = false;
   bool throwBall = false;
   bool spillMarbles = false;
   bool throwDuster = false;
@@ -35,5 +36,6 @@ class PlayerIntent {
     creep = false;
     crawl = false;
     holdBreath = false;
+    aim = false;
   }
 }

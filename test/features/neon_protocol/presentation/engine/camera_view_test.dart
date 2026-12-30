@@ -57,8 +57,8 @@ void main() {
     test('a wall at his back brings the eye in and up over his head', () {
       final player = Player(position: Vector2(1.4, 4.5));
       final camera = following(player);
-      expect(camera.x, greaterThan(1));
-      expect(camera.x, lessThanOrEqualTo(player.position.x));
+      expect(camera.playerDepth, closeTo(ShoulderEye.nearestBack, 1e-6));
+      expect(camera.x + camera.cut, inExclusiveRange(1, player.position.x));
       expect(
         camera.eyeHeight,
         greaterThan(following(Player(position: Vector2(6.5, 4.5))).eyeHeight),

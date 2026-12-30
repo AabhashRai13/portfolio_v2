@@ -21,6 +21,16 @@ class CameraView {
   /// How high the eye is, from 0 on the floor to 1 at the top of the walls.
   double eyeHeight = _playersEyeHeight;
 
+  /// The depth from which on there is anything to see.
+  double cut = 0;
+
+  /// Where the player is whom the eye follows, and how far whatever low thing
+  /// is nearer than him has faded, from 0 to 1.
+  double playerX = 0;
+  double playerY = 0;
+  double playerDepth = 0;
+  double veil = 0;
+
   double _screenCentreX = 0;
 
   double get rightX => -forwardY;
@@ -32,16 +42,21 @@ class CameraView {
     required double fovDegrees,
     required Player player,
     double horizonShift = 0,
-  }) => _look(
-    size,
-    fovDegrees,
-    x: player.position.x,
-    y: player.position.y,
-    along: player.angle,
-    pitch: player.pitch,
-    height: _playersEyeHeight,
-    horizonShift: horizonShift,
-  );
+  }) {
+    _look(
+      size,
+      fovDegrees,
+      x: player.position.x,
+      y: player.position.y,
+      along: player.angle,
+      pitch: player.pitch,
+      height: _playersEyeHeight,
+      horizonShift: horizonShift,
+    );
+    cut = 0;
+    veil = 0;
+    playerDepth = 0;
+  }
 
   /// Looks from where the player is watched from, the way he looks.
   void follow({
@@ -50,16 +65,23 @@ class CameraView {
     required Player player,
     required ShoulderEye eye,
     double horizonShift = 0,
-  }) => _look(
-    size,
-    fovDegrees,
-    x: eye.x,
-    y: eye.y,
-    along: player.angle,
-    pitch: eye.pitch,
-    height: eye.height,
-    horizonShift: horizonShift,
-  );
+  }) {
+    _look(
+      size,
+      fovDegrees,
+      x: eye.x,
+      y: eye.y,
+      along: player.angle,
+      pitch: eye.pitch,
+      height: eye.height,
+      horizonShift: horizonShift,
+    );
+    cut = eye.cut;
+    veil = eye.veil;
+    playerX = player.position.x;
+    playerY = player.position.y;
+    playerDepth = depthOf(playerX, playerY);
+  }
 
   void _look(
     Size size,

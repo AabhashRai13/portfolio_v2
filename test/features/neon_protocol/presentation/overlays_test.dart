@@ -13,6 +13,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
@@ -323,6 +324,22 @@ void main() {
       await choose(tester, 'Quit to menu');
       expect(find.textContaining('Your best: A+ in 1:05.'), findsOneWidget);
       expect(find.textContaining('Extra credit: '), findsOneWidget);
+    });
+
+    testWidgets('the card tells how often he outsmarted them, if he did', (
+      tester,
+    ) async {
+      await show(tester, levels: [quickLevel, quickLevel]);
+      controller.startNewGame();
+      controller.world!.feats
+        ..add(Feat.fooled, over: HunterProfile.stub)
+        ..add(Feat.closeShave, over: HunterProfile.stub);
+      winLevel(controller);
+      await tester.pump();
+      expect(
+        find.text('Outsmarted them 3 times, 3 in a row unseen'),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -770,7 +787,7 @@ void main() {
       for (final (lesson, key, words) in const [
         (Lesson.keepLow, 'Space', 'Keep low'),
         (Lesson.crawlUnder, 'X', 'Crawl under it'),
-        (Lesson.throwBall, 'Click', 'Throw a ball to draw him off'),
+        (Lesson.throwBall, 'Hold click', 'Aim a ball past him, and let go'),
         (Lesson.spillMarbles, 'R', 'Spill marbles behind you'),
         (Lesson.throwDuster, 'G', 'Chalk duster in his face'),
         (Lesson.run, 'Shift', 'Run'),

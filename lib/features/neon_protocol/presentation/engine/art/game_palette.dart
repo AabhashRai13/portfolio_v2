@@ -14,6 +14,7 @@ abstract final class GamePalette {
 
   static const pencil = Color(0xFFE2A94B);
   static const alarm = Color(0xFFD9564A);
+  static const staff = Color(0xFF6FA8DC);
   static const exitGreen = Color(0xFF58B37E);
 
   /// What far away things fade into under a roof.

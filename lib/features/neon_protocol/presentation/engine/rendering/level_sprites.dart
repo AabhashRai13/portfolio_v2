@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/tile_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/aimed_throw.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/attacks.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/haze.dart';
@@ -35,12 +36,23 @@ class LevelSprites {
   static const double _itemSize = 0.34;
   static const double _ballSize = 0.2;
   static const double _dusterSize = 0.22;
+  static const double _aimDotSize = 0.07;
+  static const int _stepsBetweenDots = 3;
+
+  /// Any nearer to the eye they would be in his hair.
+  static const int _stepsBeforeTheDots = 8;
+  static const double _landingSize = 0.7;
   static const double _signSize = 0.52;
   static const double _signFoot = 0.52;
   static const double _thinnestTurn = 0.16;
 
   static final double _propWidth = propFrameSize.width / propPixelsPerCell;
   static final double _propHeight = propFrameSize.height / propPixelsPerCell;
+
+  /// How much is left of a prop that stands between the eye and the player,
+  /// and over how many cells it fades to that.
+  static const double _leftOfAProp = 0.25;
+  static const double _fadesOver = 0.4;
 
   static const double _alarmSize = 0.17;
   static const double _alarmFoot = 0.72;
@@ -111,6 +123,7 @@ class LevelSprites {
     for (final ball in world.balls) {
       _addThrownBall(ball);
     }
+    if (world.aimedThrow case final aimed?) _addAim(aimed);
     world.dusters.forEach(_addThrownDuster);
     world.marbles.forEach(_addSpiltMarbles);
     for (final stone in world.stones) {
@@ -174,6 +187,7 @@ class LevelSprites {
       sheet: _art.player(WalkerLook.postureOf(player), look.view),
       stretch: _stretchOfThrow(_secondsSinceHisArmWent(player)),
       lift: player.isRunning ? _hopOf(player.bobPhase, Player.stride) : 0,
+      isNeverHidden: true,
     );
     if (_secondsSinceHisArmWent(player) < _swooshSeconds) _addSwoosh(player);
     if (player.secondsSinceHurt < _burstSeconds) {
@@ -355,6 +369,7 @@ class LevelSprites {
     required Paint sheet,
     double stretch = 1,
     double lift = 0,
+    bool isNeverHidden = false,
   }) {
     final frame = look.frame;
     _addStanding(
@@ -366,6 +381,7 @@ class LevelSprites {
       foot: lift - look.footRoom * _cellsPerPixel * stretch,
       isMirrored: look.isMirrored,
       sheet: sheet,
+      isNeverHidden: isNeverHidden,
     );
   }
 
@@ -407,6 +423,28 @@ class LevelSprites {
 
   void _addThrownBall(ThrownBall ball) =>
       _addBall(ball.position.x, ball.position.y, height: ball.height);
+
+  void _addAim(AimedThrow aimed) {
+    for (var dot = _stepsBeforeTheDots; dot < aimed.flight.path.length;) {
+      final (:x, :y, :height) = aimed.flight.path[dot];
+      _addStanding(
+        _items[ItemSprite.aimDot.index],
+        x,
+        y,
+        width: _aimDotSize,
+        height: _aimDotSize,
+        foot: height - _aimDotSize / 2,
+        isLit: true,
+      );
+      dot += _stepsBetweenDots;
+    }
+    _addLying(
+      ItemSprite.landing,
+      aimed.landing.x,
+      aimed.landing.y,
+      width: _landingSize,
+    );
+  }
 
   void _addThrownDuster(ThrownDuster duster) {
     final (x, y) = (duster.position.x, duster.position.y);
@@ -475,7 +513,15 @@ class LevelSprites {
       width: _propWidth,
       height: _propHeight,
       depthSlack: sprite.depthSlack,
+      opacity: _opacityOfAPropAt(_camera.depthOf(prop.x, prop.y)),
     );
+  }
+
+  /// Up close one would fill the view. People and items stay as they are, so
+  /// that nobody walks up behind a plant unseen.
+  double _opacityOfAPropAt(double depth) {
+    final faded = ((_camera.playerDepth - depth) / _fadesOver).clamp(0.0, 1.0);
+    return 1 - faded * (1 - _leftOfAProp);
   }
 
   void _addWayOut(_WayOut wayOut, {required bool isOpen}) {
@@ -525,17 +571,21 @@ class LevelSprites {
     bool isLit = false,
     double? depthSlack,
     Paint? sheet,
+    bool isNeverHidden = false,
+    double opacity = 1,
   }) {
     final depth = _camera.depthOf(x, y);
     if (!_isInSight(depth)) return;
     _nextBillboard(x, y)
       ..sheet = sheet
       ..isProp = depthSlack != null
+      ..isNeverHidden = isNeverHidden
       ..depthSlack = depthSlack ?? 0
       ..frame = frame
       ..depth = depth
       ..isMirrored = isMirrored
       ..hasBody = true
+      ..opacity = opacity
       ..light = isLit ? Daylight.fullLight : _daylight.lightOnWhatStandsAt(x, y)
       ..glow = glow
       ..glowColor = SchoolColors.white
@@ -562,11 +612,13 @@ class LevelSprites {
     _nextBillboard(x, y)
       ..sheet = null
       ..isProp = false
+      ..isNeverHidden = false
       ..depthSlack = 0
       ..frame = _items[item.index]
       ..depth = depth
       ..isMirrored = false
       ..hasBody = hasBody
+      ..opacity = 1
       ..light = Daylight.fullLight
       ..glow = glow
       ..glowColor = glowColor
@@ -577,9 +629,9 @@ class LevelSprites {
       );
   }
 
-  /// Neither behind the player nor lost in the haze.
+  /// Neither behind the eye, cut away, nor lost in the haze.
   bool _isInSight(double depth) =>
-      depth >= nearestDepth && depth <= _viewDistance;
+      depth >= math.max(nearestDepth, _camera.cut) && depth <= _viewDistance;
 
   Billboard _nextBillboard(double x, double y) {
     if (_inSight.length == _pool.length) _pool.add(Billboard());

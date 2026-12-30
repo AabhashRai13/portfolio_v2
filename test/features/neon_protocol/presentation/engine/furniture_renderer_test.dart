@@ -20,8 +20,9 @@ void main() {
   Future<(RenderedPixels, RenderedPixels)> drawAround(
     WidgetTester tester,
     double depth,
-    List<String> rows,
-  ) async {
+    List<String> rows, {
+    double playerDepth = 0,
+  }) async {
     final art = (await tester.runAsync(GameArt.paint))!;
     addTearDown(art.dispose);
     final scene = SceneRenderer(art);
@@ -32,7 +33,9 @@ void main() {
         fovDegrees: 70,
         player: Player(position: Vector2(1.5, 1.5)),
       )
-      ..eyeHeight = 0.7;
+      ..eyeHeight = 0.7
+      ..veil = playerDepth > 0 ? 1 : 0
+      ..playerDepth = playerDepth;
     await drawn(
       tester,
       _size,
@@ -95,6 +98,21 @@ void main() {
 
     expect(await alphaOfTheFront('t'), 0);
     expect(await alphaOfTheFront('m'), 255);
+  });
+
+  testWidgets('lets the player through whom it stands in front of, and nobody '
+      'else', (tester) async {
+    Future<int> alphaWithHimAt(double playerDepth) async {
+      final (_, pixels) = await drawAround(tester, 9, const [
+        '########',
+        '#P..m..#',
+        '########',
+      ], playerDepth: playerDepth);
+      return pixels.alphaAt(120, 120);
+    }
+
+    expect(await alphaWithHimAt(5), inInclusiveRange(1, 150));
+    expect(await alphaWithHimAt(1), 255);
   });
 
   testWidgets('a wall hides what stands behind it', (tester) async {

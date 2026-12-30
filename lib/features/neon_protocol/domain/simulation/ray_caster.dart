@@ -79,6 +79,109 @@ bool castRay(
   }
 }
 
+/// As [castRay], for an eye that may stand behind a wall: nothing nearer than
+/// [cut] is there. A wall that is cut through is met at the cut, unless the
+/// ray comes out of it where [isOnThisSide].
+bool castRayPastCut(
+  LevelGrid grid,
+  double x,
+  double y,
+  double dirX,
+  double dirY,
+  RayHit out, {
+  required double cut,
+  required bool Function(double x, double y) isOnThisSide,
+  double maxDistance = 24,
+}) {
+  var from = cut;
+  if (grid.tileAt((x + dirX * cut).floor(), (y + dirY * cut).floor()).isWall) {
+    final end = _endOfWallOn(grid, x, y, dirX, dirY, from: cut);
+    final comesOut =
+        end != null &&
+        isOnThisSide(
+          x + dirX * (end + _justPast),
+          y + dirY * (end + _justPast),
+        );
+    if (!comesOut) {
+      _meetTheCut(grid, x + dirX * cut, y + dirY * cut, dirX, dirY, out);
+      out.distance = cut;
+      return true;
+    }
+    from = end + _justPast;
+  }
+  final isHit = castRay(
+    grid,
+    x + dirX * from,
+    y + dirY * from,
+    dirX,
+    dirY,
+    out,
+    maxDistance: maxDistance - from,
+  );
+  if (isHit) out.distance += from;
+  return isHit;
+}
+
+const double _justPast = 1e-3;
+
+/// How far past the cut a wall that it goes through may still reach, along a
+/// ray.
+const double thickestWallLookedThrough = 4;
+
+double? _endOfWallOn(
+  LevelGrid grid,
+  double x,
+  double y,
+  double dirX,
+  double dirY, {
+  required double from,
+}) {
+  var distance = from;
+  while (distance < from + thickestWallLookedThrough) {
+    distance += _toNextCell(
+      x + dirX * distance,
+      y + dirY * distance,
+      dirX,
+      dirY,
+    );
+    final (pastX, pastY) = (
+      x + dirX * (distance + _justPast),
+      y + dirY * (distance + _justPast),
+    );
+    if (!grid.tileAt(pastX.floor(), pastY.floor()).isWall) return distance;
+    distance += _justPast;
+  }
+  return null;
+}
+
+double _toNextCell(double x, double y, double dirX, double dirY) {
+  final acrossX = dirX == 0
+      ? double.infinity
+      : (dirX < 0 ? x - x.floor() : x.floor() + 1 - x) / dirX.abs();
+  final acrossY = dirY == 0
+      ? double.infinity
+      : (dirY < 0 ? y - y.floor() : y.floor() + 1 - y) / dirY.abs();
+  return math.min(acrossX, acrossY);
+}
+
+void _meetTheCut(
+  LevelGrid grid,
+  double x,
+  double y,
+  double dirX,
+  double dirY,
+  RayHit out,
+) {
+  final crossedVertical = dirX.abs() > dirY.abs();
+  final along = crossedVertical ? y : x;
+  out
+    ..textureU = along - along.floorToDouble()
+    ..tile = grid.tileAt(x.floor(), y.floor())
+    ..cellX = x.floor()
+    ..cellY = y.floor()
+    ..crossedVertical = crossedVertical;
+}
+
 final _sightHit = RayHit();
 
 bool hasLineOfSight(LevelGrid grid, Vector2 from, Vector2 to) => !castRay(

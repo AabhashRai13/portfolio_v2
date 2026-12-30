@@ -60,6 +60,15 @@ List<HunterProfile?> tellersOf(
     if (event.type == type) event.hunter,
 ];
 
+/// Has everybody after the player already, so that nobody is startled to walk
+/// into him, and plays a step.
+List<GameEventType> seize(GameWorld world) {
+  for (final hunter in world.hunters) {
+    hunter.enter(HunterState.chasing);
+  }
+  return run(world);
+}
+
 PlayerIntent interacting() => PlayerIntent()..interact = true;
 
 void main() {
@@ -196,7 +205,7 @@ void main() {
         HunterProfile.moose,
         HunterProfile.grimsby,
       ]);
-      run(world);
+      seize(world);
       expect(world.status, WorldStatus.caught);
       expect(world.caughtBy, HunterProfile.grimsby);
     });
@@ -218,7 +227,7 @@ void main() {
           grid: world.grid,
         ),
       );
-      run(world);
+      seize(world);
       expect((world.status, world.detentions), (WorldStatus.running, 1));
       expect(world.player.position, Vector2(5.5, 1.5));
     });
@@ -944,7 +953,10 @@ void main() {
       expect(tellersOf(GameEventType.chased, chase), [null]);
 
       world.player.position = teacher.position + Vector2(-0.3, 0);
-      final caught = eventsOf(world).map((event) => event.type);
+      final caught = eventsOf(
+        world,
+        seconds: 0.5,
+      ).map((event) => event.type);
       expect(caught, contains(GameEventType.detentionGiven));
       expect(caught, isNot(contains(GameEventType.gaveUp)));
       expect(caught, isNot(contains(GameEventType.foundNothing)));
@@ -1128,7 +1140,7 @@ void main() {
       final world = GameWorld(levelOf(['#####', '#P1.#', '#####']))
         ..player.angle = 0
         ..player.position = Vector2(2.2, 1.5);
-      run(world);
+      seize(world);
       expect(world.status, WorldStatus.caught);
       expect(world.message, isNull);
       expect(world.met, isEmpty);
@@ -1562,7 +1574,7 @@ void main() {
           grid: world.grid,
         ),
       );
-      run(world);
+      seize(world);
       expect(world.status, WorldStatus.caught);
       return world;
     }
@@ -1838,7 +1850,7 @@ void main() {
         expect(world.chases, 1);
         world.player.position =
             world.hunters.single.position + Vector2(-0.3, 0);
-        run(world);
+        run(world, seconds: 0.5);
         expect(world.detentions, 1);
         beChased();
         expect(world.chases, 2);
@@ -1883,7 +1895,7 @@ void main() {
           ),
         );
       makeCertain(world);
-      run(world);
+      seize(world);
     }
 
     void beat(GameWorld world) {
@@ -1997,7 +2009,7 @@ void main() {
     final world = GameWorld(levelOf(['#####', '#P1.#', '#####']));
     expect(world.caughtBy, isNull);
     world.player.position = Vector2(2.2, 1.5);
-    run(world);
+    seize(world);
     expect(world.status, WorldStatus.caught);
     expect(world.caughtBy, HunterProfile.grimsby);
   });
@@ -2005,7 +2017,8 @@ void main() {
   group('a rival', () {
     const yard = ['#########', '#P......#', '#.......#', '#########'];
 
-    /// The rival stands a step east of the player and has seen him.
+    /// The rival stands a step east of the player, has seen him and is over
+    /// the start that it gave him.
     ({GameWorld world, Hunter rival}) setUpon(
       HunterProfile profile, {
       double apart = 0.8,
@@ -2017,7 +2030,7 @@ void main() {
         grid: world.grid,
       )..facing = math.pi;
       world.hunters.add(rival);
-      while (!rival.isChasing) {
+      while (!rival.isChasing || rival.isStartled) {
         run(world);
       }
       return (world: world, rival: rival);
@@ -2208,7 +2221,7 @@ void main() {
       final home = teacher.home.clone();
       teacher.position = Vector2(3.5, 1.5);
       world.player.position = Vector2(3.2, 1.5);
-      final events = run(world);
+      final events = seize(world);
       expect(events, contains(GameEventType.detentionGiven));
       expect(world.status, WorldStatus.running);
       expect(world.player.position, Vector2(7.5, 1.5));
@@ -2235,9 +2248,11 @@ void main() {
         ),
       );
       const step = 1 / 60;
-      world.step(step, PlayerIntent());
+      final events = [
+        for (var i = 0; i < 90 && world.detentions == 0; i++) ...run(world),
+      ];
       expect(
-        world.takeEvents().map((event) => event.type),
+        events,
         containsAll([GameEventType.whistleBlown, GameEventType.detentionGiven]),
       );
       world.step(step, PlayerIntent());
@@ -2248,26 +2263,26 @@ void main() {
     test('has had enough the third time', () {
       final world = caughtByTheTeacher();
       for (var given = 1; given <= GameWorld.detentionsAllowed; given++) {
-        run(world);
+        seize(world);
         expect(world.detentions, given);
         world.player.position =
             world.hunters.single.position + Vector2(-0.3, 0);
       }
-      run(world);
+      seize(world);
       expect(world.status, WorldStatus.caught);
       expect(world.caughtBy, HunterProfile.stroud);
     });
 
     test('ends a level that has no room to keep the player in', () {
       final world = caughtByTheTeacher(levelOf(school.rows));
-      run(world);
+      seize(world);
       expect(world.status, WorldStatus.caught);
     });
 
     test('gives a player who tries again a clean sheet', () {
       final world = caughtByTheTeacher();
       for (var given = 0; given <= GameWorld.detentionsAllowed; given++) {
-        run(world);
+        seize(world);
         world.player.position =
             world.hunters.single.position + Vector2(-0.3, 0);
       }
@@ -2291,7 +2306,7 @@ void main() {
       ),
     );
     world.player.position = Vector2(4.2, 1.5);
-    run(world);
+    seize(world);
     expect(world.status, WorldStatus.caught);
     expect(world.caughtBy, HunterProfile.grimsby);
     expect(world.detentions, 0);
@@ -2315,12 +2330,35 @@ void main() {
     });
   });
 
-  test('walking into a hunter is being caught', () {
-    final world = GameWorld(levelOf(['######', '#P.1.#', '######']))
-      ..hunters.single.facing = 0;
-    world.player.position = Vector2(3, 1.5);
-    expect(run(world), contains(GameEventType.caught));
-    expect(world.status, WorldStatus.caught);
+  group('walking into a hunter', () {
+    GameWorld bumpedInto() {
+      final world = GameWorld(levelOf(['########', '#P.1...#', '########']))
+        ..hunters.single.facing = 0;
+      world.player.position = Vector2(3, 1.5);
+      return world;
+    }
+
+    test('startles him, and then he has the player', () {
+      final world = bumpedInto();
+      expect(run(world), contains(GameEventType.chaseBegan));
+      expect(world.status, WorldStatus.running);
+      expect(run(world, seconds: 1.2), contains(GameEventType.caught));
+    });
+
+    test('leaves the player a moment to run for it', () {
+      final world = bumpedInto()
+        ..player.position = Vector2(4, 1.5)
+        ..player.angle = 0;
+      final running = PlayerIntent()
+        ..forward = 1
+        ..run = true;
+      run(world, seconds: 0.6, intent: running);
+      expect(world.status, WorldStatus.running);
+      final gap = world.player.position.distanceTo(
+        world.hunters.single.position,
+      );
+      expect(gap, greaterThan(1.5));
+    });
   });
 
   test('danger is how sure the most suspicious hunter is', () {

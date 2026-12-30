@@ -26,6 +26,9 @@ enum GameEventType {
   checksHidingPlace,
   gaveUp,
   foundNothing,
+
+  /// One who has followed too many balls goes to see who throws them.
+  sawThroughIt,
   cameRound,
 
   /// A teacher has caught one of the rivals on the premises, who runs for it.
@@ -33,8 +36,22 @@ enum GameEventType {
   sentPacking,
   wentForHelp,
 
+  /// Of no concern to the player, but that it tells him who is where.
+  muttered,
+  chatted,
+  answered,
+
+  /// One who lost the player tells another where.
+  passedTheWord,
+
+  /// Somebody finds that what he kept is gone.
+  missedSomething,
+
   /// Somebody who nearly had the player has given him up.
   closeShave,
+
+  /// The player has got the better of somebody in another way.
+  outsmarted,
 
   /// Something other than feet has been heard, as far off as its weight in
   /// cells.

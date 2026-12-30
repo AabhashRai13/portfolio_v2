@@ -2,10 +2,15 @@ import 'package:equatable/equatable.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/message.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/report_card.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/controllers/forecast.dart';
+
+export 'package:my_portfolio/features/neon_protocol/presentation/controllers/forecast.dart'
+    show Forecast;
 
 /// How much noise the player's feet make.
 enum Noise {
@@ -45,6 +50,9 @@ class HudState extends Equatable {
     this.isOverheard = false,
     this.undoing,
     this.lesson,
+    this.aim,
+    this.distraction,
+    this.triumph,
     this.isWorthLeaning = false,
     this.isWorthShoving = false,
     this.isListenedFor = false,
@@ -73,7 +81,13 @@ class HudState extends Equatable {
       final undoing? => tellOf(undoing),
       null => null,
     },
-    lesson: lesson,
+    lesson: world.aimedThrow == null ? lesson : null,
+    aim: switch (world.aimedThrow) {
+      final aimed? => foretell(aimed),
+      null => null,
+    },
+    distraction: world.distraction,
+    triumph: world.freshTriumph,
     isWorthLeaning: world.isWorthLeaning,
     isWorthShoving: world.isWorthShoving,
     isListenedFor: world.isListenedFor,
@@ -130,6 +144,15 @@ class HudState extends Equatable {
 
   /// What he might try now, that he has not tried before.
   final Lesson? lesson;
+
+  /// What would come of the throw that he is aiming.
+  final Forecast? aim;
+
+  /// Who has gone to look at a ball, and whether that is of any use to him.
+  final Distraction? distraction;
+
+  /// How he has just got the better of somebody.
+  final Triumph? triumph;
   final bool isWorthLeaning;
   final bool isWorthShoving;
 
@@ -164,6 +187,9 @@ class HudState extends Equatable {
     isOverheard,
     undoing,
     lesson,
+    aim,
+    distraction,
+    triumph,
     isWorthLeaning,
     isWorthShoving,
     isListenedFor,

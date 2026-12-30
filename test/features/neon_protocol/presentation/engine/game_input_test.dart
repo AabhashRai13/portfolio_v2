@@ -220,7 +220,7 @@ void main() {
       expect(intent().turn, closeTo(0.06, 1e-9));
     });
 
-    testWidgets('a stall turns no further than the longest step', (
+    testWidgets('a stall turns no further than the longest frame', (
       tester,
     ) async {
       double turnedIn(double seconds) {
@@ -231,7 +231,7 @@ void main() {
 
       controller.startNewGame();
       hold(LogicalKeyboardKey.arrowRight);
-      expect(turnedIn(1), turnedIn(0.05));
+      expect(turnedIn(1), turnedIn(NeonProtocolController.longestFrame));
     });
 
     testWidgets('the use key acts once per press', (tester) async {
@@ -311,7 +311,7 @@ void main() {
       input.onPointerDown(press());
       await tester.pump();
       expect(lock.requests, 1);
-      expect(intent().throwBall, isTrue);
+      expect(intent().aim, isTrue);
 
       input
         ..onPointerMove(drag(100))
@@ -321,13 +321,55 @@ void main() {
       input.onPointerMove(drag(0, down: 40));
       expect(intent().lift, closeTo(-0.1, 1e-9));
       input.onPointerUp(lift());
+      expect((intent().aim, intent().throwBall), (false, true));
       controller.tick(frame);
       expect(intent().throwBall, isFalse);
       input.onPointerMove(drag(100));
       expect(intent().turn, 0);
 
       input.onPointerDown(press(pointer: 2));
-      expect(intent().throwBall, isTrue);
+      expect(intent().aim, isTrue);
+    });
+
+    testWidgets('a pause while he takes aim throws nothing', (tester) async {
+      controller.startNewGame();
+      input.onPointerDown(press());
+      controller.pause();
+      expect(intent().aim, isFalse);
+      controller.resume();
+      input.onPointerUp(lift());
+      expect(intent().throwBall, isFalse);
+    });
+
+    testWidgets('Z puts the ball away again, and letting go then throws '
+        'nothing', (tester) async {
+      controller.startNewGame();
+      input.onPointerDown(press());
+      expect(intent().aim, isTrue);
+      expect(
+        input.onKeyEvent(keyDown(LogicalKeyboardKey.keyZ)),
+        KeyEventResult.handled,
+      );
+      expect(intent().aim, isFalse);
+      input.onPointerUp(lift());
+      expect(intent().throwBall, isFalse);
+
+      input
+        ..onPointerDown(press(pointer: 2))
+        ..onPointerUp(lift(pointer: 2));
+      expect(intent().throwBall, isTrue, reason: 'the next press is a new one');
+    });
+
+    testWidgets('a press that is taken away throws nothing', (tester) async {
+      controller.startNewGame();
+      input
+        ..onPointerDown(press())
+        ..onPointerCancel(const PointerCancelEvent(pointer: 1));
+      expect((intent().aim, intent().throwBall), (false, false));
+      input.onPointerMove(drag(100));
+      expect(intent().turn, 0);
+      input.onPointerDown(press(pointer: 2));
+      expect(intent().aim, isTrue);
     });
 
     testWidgets('a refused lock is asked for once more, 2 seconds later', (
@@ -367,12 +409,17 @@ void main() {
       await tester.pump();
       expect(lock.isLocked, isTrue);
       controller.tick(frame);
-      lock.pressMouse();
+      lock
+        ..pressMouse()
+        ..releaseMouse();
+      expect(intent().throwBall, isTrue);
+      controller.tick(frame);
+      input.onPointerUp(lift());
       expect(intent().throwBall, isFalse, reason: 'it is the same press');
 
       lock
-        ..releaseMouse()
-        ..pressMouse();
+        ..pressMouse()
+        ..releaseMouse();
       expect(intent().throwBall, isTrue);
     });
 
@@ -387,7 +434,7 @@ void main() {
       controller.tick(frame);
 
       lock.pressMouse();
-      expect(intent().throwBall, isTrue);
+      expect(intent().aim, isTrue);
     });
 
     testWidgets('letting go of the mouse leaves a looking finger alone', (
@@ -424,14 +471,15 @@ void main() {
       input.onPointerMove(drag(50));
       expect(intent().turn, 0, reason: 'Flutter has no useful delta now');
       lock.releaseMouse();
-      expect(intent().throwBall, isFalse);
+      expect(intent().throwBall, isTrue);
+      controller.tick(frame);
 
       lock.moveMouse(-40);
       expect(intent().turn, closeTo(-0.2, 1e-9));
       lock.moveMouse(0, -40);
       expect(intent().lift, closeTo(0.2, 1e-9));
       lock.pressMouse();
-      expect(intent().throwBall, isTrue);
+      expect(intent().aim, isTrue);
     });
 
     testWidgets('a jump as the lock starts is dropped', (tester) async {

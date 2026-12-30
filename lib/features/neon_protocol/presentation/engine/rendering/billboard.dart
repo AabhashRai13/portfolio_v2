@@ -18,6 +18,9 @@ class Billboard {
   /// How far behind it a wall may begin without hiding it. A prop against a
   /// wall would otherwise lose the side of it that turns into the wall.
   double depthSlack = 0;
+
+  /// The player shows whatever wall the eye sees him past.
+  bool isNeverHidden = false;
   Rect frame = Rect.zero;
   double depth = 0;
   double left = 0;
@@ -28,6 +31,9 @@ class Billboard {
   bool isMirrored = false;
 
   bool hasBody = true;
+
+  /// How much of it is left, from 0 to 1, where it stands in the way.
+  double opacity = 1;
 
   /// The light that falls on it.
   LightColor light = Daylight.fullLight;
@@ -79,11 +85,15 @@ class Billboard {
   }
 
   /// What its picture is multiplied by.
-  int get bodyLight => packColor(1, light.red, light.green, light.blue);
+  int get bodyLight => packColor(opacity, light.red, light.green, light.blue);
 
   /// Laid over its picture: as much of the haze as is in front of it.
-  int bodyHaze(DistanceFog fog) =>
-      packColor(1 - fog.visibilityAt(depth), haze.r, haze.g, haze.b);
+  int bodyHaze(DistanceFog fog) => packColor(
+    opacity * (1 - fog.visibilityAt(depth)),
+    haze.r,
+    haze.g,
+    haze.b,
+  );
 
   int glowTint(DistanceFog fog) => packColor(
     glow * fog.visibilityAt(depth),

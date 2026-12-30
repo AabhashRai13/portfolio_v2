@@ -32,7 +32,9 @@ enum ItemSprite {
   sweat(_paintSweat),
   stone(_paintStone),
   shadow(_paintShadow, isOutlined: false),
-  glow(_paintGlow, isOutlined: false);
+  glow(_paintGlow, isOutlined: false),
+  landing(_paintLanding, isOutlined: false),
+  aimDot(_paintAimDot, isOutlined: false);
 
   const ItemSprite(this._paint, {this.isOutlined = true});
 
@@ -160,6 +162,15 @@ void _paintSweat(SpriteBrush brush) {
       ..disc((x - 2, y), 1.5, SchoolColors.white);
   }
 }
+
+/// On the floor where an aimed ball would come down.
+void _paintLanding(SpriteBrush brush) => brush
+  ..ring(_centre, 21, 15, SchoolColors.playYellow)
+  ..disc(_centre, 5, SchoolColors.playYellow);
+
+/// One of many along the way that it would take.
+void _paintAimDot(SpriteBrush brush) =>
+    brush.disc(_centre, 16, SchoolColors.paintWhite);
 
 /// What a slingshot sends.
 void _paintStone(SpriteBrush brush) => brush

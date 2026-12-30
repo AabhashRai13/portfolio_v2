@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/entities/pickup_type.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/feats.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/game_world.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/lessons.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/player.dart';
@@ -11,6 +12,7 @@ import 'package:my_portfolio/features/neon_protocol/presentation/engine/art/game
 import 'package:my_portfolio/features/neon_protocol/presentation/engine/rendering/minimap_renderer.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/game_text.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/hud_areas.dart';
+import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/hud_layout.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/hud/pixel_icon.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/key_cap.dart';
 import 'package:my_portfolio/features/neon_protocol/presentation/widgets/touch_controls.dart';
@@ -27,9 +29,10 @@ class GameHud extends StatelessWidget {
 
   static const double _margin = 12;
   static const double _gap = 8;
-  static const double _crosshairClearance = 38;
   static const double _radioClearance = 30;
   static const double _widestRadio = 340;
+  static const double _rightOfPause =
+      TouchControls.pauseLeft + TouchControls.buttonSize + _gap;
 
   final ValueListenable<HudState?> hud;
   final ValueListenable<bool> isTouched;
@@ -43,23 +46,14 @@ class GameHud extends StatelessWidget {
         builder: (context, isTouched, _) => LayoutBuilder(
           builder: (context, area) => Stack(
             children: [
-              if (isTouched)
-                ..._besideTouchControls(area.biggest)
-              else
-                ..._inCorners(area.biggest),
               Positioned.fromRect(
                 rect: MinimapRenderer.frameOn(area.biggest),
                 child: const HudArea(child: SizedBox.expand()),
               ),
-              _underMap(area.biggest),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: area.maxHeight / 2 + _crosshairClearance,
-                child: Center(
-                  child: _Prompt(hud: hud, isTouched: isTouched),
-                ),
-              ),
+              if (MinimapRenderer.isNarrow(area.biggest))
+                ..._onANarrowScreen(area.biggest, isTouched: isTouched)
+              else
+                ..._onAWideScreen(area.biggest, isTouched: isTouched),
             ],
           ),
         ),
@@ -67,120 +61,120 @@ class GameHud extends StatelessWidget {
     ),
   );
 
-  List<Widget> _inCorners(Size size) {
-    final isNarrow = MinimapRenderer.isNarrow(size);
+  /// The thumbs own the lower corners of a touch screen, so everything is at
+  /// the top there.
+  List<Widget> _onAWideScreen(Size size, {required bool isTouched}) {
+    final status = _Status(hud: hud);
+    final left = isTouched ? _rightOfPause : _margin;
     return [
-      Positioned(
-        left: _margin,
-        top: _margin,
-        right: _spaceRightOf(MinimapRenderer.frameOn(size).left, size),
-        child: isNarrow
-            ? _Objective(hud: hud)
-            : _objectiveAndRadio(size, left: _margin),
+      Positioned.fill(
+        child: _layout(
+          size,
+          left: left,
+          top: isTouched ? TouchControls.margin : _margin,
+          isTouched: isTouched,
+          objective: isTouched
+              ? _objectiveBeside(status, size, left: left)
+              : _Objective(hud: hud),
+          message: _Radio(hud: hud),
+        ),
       ),
-      Positioned(
-        left: _margin,
-        right: _margin,
-        bottom: _margin,
-        child: _Status(hud: hud),
-      ),
-      if (isNarrow)
+      if (!isTouched)
         Positioned(
           left: _margin,
           right: _margin,
-          bottom: _margin + _Status.height + _gap,
-          child: _Radio(hud: hud),
+          bottom: _margin,
+          child: status,
         ),
     ];
   }
 
-  /// The thumbs own the lower corners, so everything moves to the top.
-  List<Widget> _besideTouchControls(Size size) {
-    final leftOfMap = _spaceRightOf(MinimapRenderer.frameOn(size).left, size);
-    const rightOfPause =
-        TouchControls.pauseLeft + TouchControls.buttonSize + _gap;
+  /// The message has no room beside the way ahead, and goes below it.
+  List<Widget> _onANarrowScreen(Size size, {required bool isTouched}) {
     const belowPause = TouchControls.margin + TouchControls.buttonSize + _gap;
-    final status = _Status(hud: hud);
-    if (MinimapRenderer.isNarrow(size)) {
-      return [
+    return [
+      Positioned.fill(
+        child: _layout(
+          size,
+          left: isTouched ? TouchControls.margin : _margin,
+          top: isTouched ? belowPause : _margin,
+          isTouched: isTouched,
+          objective: _Objective(hud: hud),
+        ),
+      ),
+      if (isTouched)
         Positioned(
-          left: rightOfPause,
+          left: _rightOfPause,
           top:
               TouchControls.margin +
               (TouchControls.buttonSize - _Status.height) / 2,
-          right: leftOfMap,
-          child: status,
-        ),
-        Positioned(
-          left: TouchControls.margin,
-          top: belowPause,
-          right: leftOfMap,
-          child: _Objective(hud: hud),
-        ),
+          right: size.width - MinimapRenderer.frameOn(size).left + _gap,
+          child: _Status(hud: hud),
+        )
+      else
         Positioned(
           left: _margin,
           right: _margin,
-          top: size.height / 2 + _radioClearance,
-          child: _Radio(hud: hud),
+          bottom: _margin,
+          child: _Status(hud: hud),
         ),
-      ];
-    }
-    return [
       Positioned(
-        left: rightOfPause,
-        top: TouchControls.margin,
-        right: leftOfMap,
-        child: _objectiveAndRadio(size, left: rightOfPause, status: status),
+        left: _margin,
+        right: _margin,
+        top: isTouched ? size.height / 2 + _radioClearance : null,
+        bottom: isTouched ? null : _margin + _Status.height + _gap,
+        child: _Radio(hud: hud),
       ),
     ];
   }
 
-  Widget _underMap(Size size) => Positioned(
-    right: _margin,
-    top: MinimapRenderer.frameOn(size).bottom + _gap,
-    child: _Detection(hud: hud),
+  Widget _layout(
+    Size size, {
+    required double left,
+    required double top,
+    required bool isTouched,
+    required Widget objective,
+    Widget message = const SizedBox.shrink(),
+  }) => HudLayout(
+    map: MinimapRenderer.frameOn(size),
+    left: left,
+    top: top,
+    margin: _margin,
+    widestMessage: _widthOfRadio(size, left: left),
+    objective: objective,
+    message: message,
+    detection: _Detection(hud: hud),
+    prompt: _Prompt(hud: hud, isTouched: isTouched),
+    news: _News(hud: hud, isTouched: isTouched),
   );
 
   /// The [status] goes beside the objective, where a message that opens does
   /// not push it down over Rice.
-  Widget _objectiveAndRadio(
+  Widget _objectiveBeside(
+    _Status status,
     Size size, {
     required double left,
-    _Status? status,
-  }) => Column(
+  }) => Row(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: _gap,
     children: [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: _gap,
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth:
-                  MinimapRenderer.frameOn(size).left -
-                  left -
-                  _gap -
-                  (status == null ? 0 : _Status.leastWidth + _gap),
-            ),
-            child: _Objective(hud: hud),
-          ),
-          if (status != null) Flexible(child: status),
-        ],
-      ),
       ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: math.min(
-            _widestRadio,
-            size.width / 2 - _radioClearance - left,
-          ),
+          maxWidth:
+              MinimapRenderer.frameOn(size).left -
+              left -
+              _gap * 2 -
+              _Status.leastWidth,
         ),
-        child: _Radio(hud: hud),
+        child: _Objective(hud: hud),
       ),
+      Flexible(child: status),
     ],
   );
 
-  static double _spaceRightOf(double x, Size size) => size.width - x + _gap;
+  static double _widthOfRadio(Size size, {required double left}) =>
+      math.min(_widestRadio, size.width / 2 - _radioClearance - left);
 }
 
 /// Rebuilds only when the value that it shows has changed.
@@ -642,6 +636,7 @@ class _Detection extends StatelessWidget {
       isListenedFor: hud.isListenedFor,
       breath: hud.breath,
       undoing: hud.undoing,
+      distraction: hud.distraction,
     ),
     builder: (seen) => switch (seen.awareness) {
       Awareness.chased => _DetectionPlate(
@@ -666,6 +661,9 @@ class _Detection extends StatelessWidget {
         color: GamePalette.pencil,
         eye: PixelArt.eyeOpen,
         pips: (lit: seen.suspicion, outOf: HudState.suspicionSteps),
+      ),
+      Awareness.unnoticed when seen.distraction != null => _distracted(
+        seen.distraction!,
       ),
       Awareness.unnoticed when seen.isCoastClear => const _DetectionPlate(
         'Coast is clear',
@@ -698,6 +696,27 @@ class _Detection extends StatelessWidget {
       },
     },
   );
+}
+
+_DetectionPlate _distracted(Distraction distraction) {
+  final name = distraction.of.fullName;
+  return switch (distraction.opening) {
+    Opening.clear => _DetectionPlate(
+      '$name’s busy. Go!',
+      color: GamePalette.exitGreen,
+      eye: PixelArt.eyeShut,
+    ),
+    Opening.notYet => const _DetectionPlate(
+      'Not yet. Keep low.',
+      color: GamePalette.pencil,
+      eye: PixelArt.eyeOpen,
+    ),
+    Opening.inTheWay => _DetectionPlate(
+      '$name’s in the way',
+      color: GamePalette.pencil,
+      eye: PixelArt.eyeOpen,
+    ),
+  };
 }
 
 class _DetectionPlate extends StatelessWidget {
@@ -765,6 +784,107 @@ class _DetectionPlate extends StatelessWidget {
   );
 }
 
+/// What would come of the throw that the player is aiming, or else how he has
+/// just got the better of somebody.
+class _News extends StatelessWidget {
+  const _News({required this.hud, required this.isTouched});
+
+  final ValueListenable<HudState?> hud;
+  final bool isTouched;
+
+  @override
+  Widget build(BuildContext context) => _HudValue(
+    hud: hud,
+    select: (hud) => hud.aim ?? hud.triumph,
+    builder: (news) => switch (news) {
+      final Forecast aim => _Aim(aim, isTouched: isTouched),
+      final Triumph triumph => _Triumph(triumph),
+      _ => const SizedBox.shrink(),
+    },
+  );
+}
+
+class _Aim extends StatelessWidget {
+  const _Aim(this.aim, {required this.isTouched});
+
+  final Forecast aim;
+
+  /// Touch has a button that puts the ball away.
+  final bool isTouched;
+
+  @override
+  Widget build(BuildContext context) => _Plate(
+    accent: aim.isWarning ? GamePalette.alarm : GamePalette.exitGreen,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        _Label(
+          aim.words,
+          color: aim.isWarning ? GamePalette.pencil : GamePalette.chalk,
+        ),
+        if (aim.isWarning && !isTouched)
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [KeyCap('Z'), _Label('Put it away')],
+          ),
+      ],
+    ),
+  );
+}
+
+/// Names how the player has just got the better of somebody.
+class _Triumph extends StatelessWidget {
+  const _Triumph(this.triumph);
+
+  final Triumph triumph;
+
+  @override
+  Widget build(BuildContext context) => HudArea(
+    child: Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: GamePalette.ink.withValues(alpha: 0.86),
+          border: const Border(
+            bottom: BorderSide(color: GamePalette.pencil, width: 2),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
+          child: Text.rich(
+            TextSpan(
+              text: _nameOf(triumph),
+              children: [
+                if (triumph.inARow > 1)
+                  TextSpan(
+                    text: '  ×${triumph.inARow} unseen',
+                    style: GameText.pixel(GamePalette.chalk),
+                  ),
+              ],
+            ),
+            style: GameText.pixel(GamePalette.pencil),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  static String _nameOf(Triumph triumph) {
+    final name = triumph.over?.fullName;
+    return switch (triumph.feat) {
+      Feat.slippedPast => 'Slipped past $name',
+      Feat.fooled => 'Fooled $name',
+      Feat.lifted => 'Nobody saw a thing',
+      Feat.underHisNose => 'Under $name’s nose',
+      Feat.closeShave => 'Close shave',
+      Feat.toldOn => '$name sent packing',
+    };
+  }
+}
+
 /// Offers whatever the player is facing, by the control that operates it.
 class _Prompt extends StatelessWidget {
   const _Prompt({required this.hud, required this.isTouched});
@@ -827,8 +947,12 @@ class _Prompt extends StatelessWidget {
     ),
   );
 
-  static Widget _words(String words) =>
-      Text(words, style: GameText.pixel(GamePalette.chalk, shadow: true));
+  static Widget _words(String words) => Flexible(
+    child: Text(
+      words,
+      style: GameText.pixel(GamePalette.chalk, shadow: true),
+    ),
+  );
 
   Widget _capFor(Lesson lesson) => switch (lesson) {
     Lesson.keepLow =>
@@ -842,7 +966,7 @@ class _Prompt extends StatelessWidget {
     Lesson.throwBall =>
       isTouched
           ? const KeyCap.icon(TouchIcons.throwBall, label: 'Throw')
-          : const KeyCap('Click'),
+          : const KeyCap('Hold click'),
     Lesson.spillMarbles =>
       isTouched
           ? const KeyCap.icon(TouchIcons.marbles, label: 'Marbles')
@@ -860,7 +984,7 @@ class _Prompt extends StatelessWidget {
   static String _teaching(Lesson lesson) => switch (lesson) {
     Lesson.keepLow => 'Keep low',
     Lesson.crawlUnder => 'Crawl under it',
-    Lesson.throwBall => 'Throw a ball to draw him off',
+    Lesson.throwBall => 'Aim a ball past him, and let go',
     Lesson.spillMarbles => 'Spill marbles behind you',
     Lesson.throwDuster => 'Chalk duster in his face',
     Lesson.run => 'Run',

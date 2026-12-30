@@ -39,6 +39,25 @@ void main() {
     }
   });
 
+  testWidgets('strokes on the side that steps come from, while he is not in '
+      'view', (tester) async {
+    final world = watched(suspicion: 0, cellsOff: 3);
+    final walker = world.hunters.single..walkedBefore = 0;
+    Future<int> alphaTowards(double bearing) async {
+      final pixels = await view(tester, world);
+      return pixels.alphaAt(
+        (200 + 108 * math.sin(bearing)).round(),
+        (200 - 108 * math.cos(bearing)).round(),
+      );
+    }
+
+    world.player.angle = math.pi / 2;
+    expect(await alphaTowards(-math.pi / 2), lessThan(20));
+    walker.walked = 1;
+    expect(await alphaTowards(-math.pi / 2), greaterThan(90));
+    expect(await alphaTowards(math.pi / 2), lessThan(20));
+  });
+
   testWidgets('the edges darken as he grows sure, and stay clear if nobody '
       'suspects', (tester) async {
     Future<int> edgeAt(double suspicion) async =>

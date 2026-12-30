@@ -26,6 +26,7 @@ enum HunterProfile {
     listenSeconds: 4,
     checksOnAHunch: true,
     stoops: false,
+    ballsBelieved: 1,
   ),
   stroud(
     fullName: 'Mr Stroud',
@@ -57,6 +58,7 @@ enum HunterProfile {
     lookAroundSeconds: 2.5,
     hidingPlacesChecked: 0,
     reelSeconds: 0.9,
+    ballsBelieved: 1000,
   ),
   slink(
     fullName: 'Slink',
@@ -76,6 +78,7 @@ enum HunterProfile {
     fetchesFromHiding: false,
     watchesFromAfar: true,
     keepsBack: 3.5,
+    ballsBelieved: 1,
   ),
   stub(
     fullName: 'Stub',
@@ -125,6 +128,7 @@ enum HunterProfile {
     this.keepsBack = 0,
     this.reelSeconds = 1.5,
     this.needsCompany = false,
+    this.ballsBelieved = 2,
   });
 
   final String fullName;
@@ -206,6 +210,10 @@ enum HunterProfile {
   /// Whether a shove sends him off to fetch another of his own, when none of
   /// them is near.
   final bool needsCompany;
+
+  /// How many balls he goes to look at before he wonders who throws them, and
+  /// goes to look there instead.
+  final int ballsBelieved;
 
   /// The staff send the boys from St Aldric's packing.
   bool get scoldsTrespassers => isStaff;

@@ -86,7 +86,9 @@ class SpriteRenderer {
         depth: depth,
         first: first,
         last: last,
-        spriteDepth: sprite.depth - sprite.depthSlack,
+        spriteDepth: sprite.isNeverHidden
+            ? 0
+            : sprite.depth - sprite.depthSlack,
       );
       final risesOverWalls = sprite.isProp;
       if (_runs.count == 0 && !risesOverWalls) continue;

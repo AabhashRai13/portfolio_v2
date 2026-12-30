@@ -92,7 +92,14 @@ GameSound? soundFor(GameEvent event) => switch (event.type) {
   GameEventType.checksHidingPlace ||
   GameEventType.gaveUp ||
   GameEventType.foundNothing ||
+  GameEventType.sawThroughIt ||
+  GameEventType.muttered ||
+  GameEventType.chatted ||
+  GameEventType.answered ||
+  GameEventType.passedTheWord ||
+  GameEventType.missedSomething ||
   GameEventType.cameRound ||
+  GameEventType.outsmarted ||
   GameEventType.toldOff ||
   GameEventType.sentPacking ||
   GameEventType.noiseMade ||

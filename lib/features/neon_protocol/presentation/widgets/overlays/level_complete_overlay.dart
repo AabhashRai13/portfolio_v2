@@ -94,6 +94,16 @@ class _Report extends StatelessWidget {
     _ => null,
   };
 
+  String? get _triumphs => switch (card) {
+    ReportCard(feats: final feats?, mostFeatsInARow: final most?)
+        when feats > 0 =>
+      [
+        'Outsmarted them $feats ${feats == 1 ? 'time' : 'times'}',
+        if (most > 1) '$most in a row unseen',
+      ].join(', '),
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,6 +119,13 @@ class _Report extends StatelessWidget {
       ),
       if (_counts case final counts?)
         Text(counts, style: GameText.pixel(GamePalette.chalkDim)),
+      if (_triumphs case final triumphs?)
+        Text(triumphs, style: GameText.pixel(GamePalette.pencil)),
+      if (card.nickname case final nickname?)
+        Text(
+          'Around school you are now known as $nickname.',
+          style: GameText.pixel(GamePalette.chalk, height: 1.4),
+        ),
       if (card.comment case final comment?)
         Text(comment, style: GameText.pixel(GamePalette.chalk, height: 1.4)),
       Text(_comparison, style: GameText.pixel(GamePalette.chalkDim)),

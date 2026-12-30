@@ -5,6 +5,7 @@ import 'package:my_portfolio/features/neon_protocol/domain/entities/level_defini
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/flow_field.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/giveaway.dart';
 import 'package:my_portfolio/features/neon_protocol/domain/simulation/level_grid.dart';
+import 'package:my_portfolio/features/neon_protocol/domain/simulation/thrown_ball.dart';
 import 'package:vector_math/vector_math.dart';
 
 enum HunterState {
@@ -21,6 +22,9 @@ enum HunterState {
   /// A teacher giving one of the rivals a piece of his mind.
   scolding,
 
+  /// Passing the time of day with one of his own.
+  chatting,
+
   /// Running off, from a teacher or to fetch somebody.
   fleeing,
   stunned;
@@ -29,7 +33,12 @@ enum HunterState {
 
   bool get isAlert => switch (this) {
     searching || lookingAround || chasing || checking || listening => true,
-    waiting || patrolling || scolding || fleeing || stunned => false,
+    waiting ||
+    patrolling ||
+    scolding ||
+    chatting ||
+    fleeing ||
+    stunned => false,
   };
 
   /// A hunter who sees stars is still to be reckoned with.
@@ -117,12 +126,36 @@ class Hunter {
   /// Where a noise came from that he only turns to look at.
   Vector2? watchedPlace;
 
+  /// The ball that he has gone to look at, if that is what he is about.
+  ThrownBall? ballInMind;
+
+  /// How many he has gone to look at, and the last of them.
+  int ballsFollowed = 0;
+  ThrownBall? lastBallFollowed;
+
+  /// Whether he has just worked out that somebody threw it, which has yet to
+  /// be told.
+  bool hasSeenThroughIt = false;
+
   /// Where he last knew the player to be.
   Vector2? lastSawPlayerAt;
 
   /// Whom he is running to fetch, or giving a piece of his mind.
   Hunter? helper;
   Hunter? scolded;
+
+  /// Whom he has stopped to talk to.
+  Hunter? companion;
+
+  /// Seconds since he last gave up looking for a player whom he had seen.
+  double secondsSinceLost = double.infinity;
+
+  /// Seconds before he can lay hands on a player whom he has only just
+  /// walked into or made out, or begin to strike him.
+  double startledLeft = 0;
+
+  /// Whether he has found something of his gone, and keeps his eyes open.
+  bool isWary = false;
 
   /// Whether he came close to finding the player and missed him, which has
   /// yet to be counted.
@@ -149,12 +182,29 @@ class Hunter {
 
   bool get isAlert => state.isAlert;
 
+  /// Gone to see about a ball, with no idea who threw it.
+  bool get isDistracted =>
+      isAlert &&
+      !isChasing &&
+      !seesPlayer &&
+      !hasMadeOutPlayer &&
+      (drawnBy?.isADecoy ?? false);
+
   bool get isChasing => state.isChase;
 
   bool get isFleeing => state == HunterState.fleeing;
 
   /// After the player or away from somebody.
   bool get isRunning => isChasing || isFleeing;
+
+  /// Free to pass the time of day.
+  bool get isAtLeisure =>
+      state == HunterState.waiting || state == HunterState.patrolling;
+
+  bool get isStartled => startledLeft > 0;
+
+  /// Whether another ball would be one too many for him to believe in.
+  bool get isWiseToBalls => ballsFollowed >= profile.ballsBelieved;
 
   bool get isStunned => state == HunterState.stunned;
 
