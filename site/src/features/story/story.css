@@ -1,0 +1,99 @@
+/* The steps below each other, for a browser without the stage. */
+.story {
+  --tall: min(74svh, 100svh - 130px, 660px);
+  --u: calc(var(--tall) / 550);
+  --out: cubic-bezier(0.22, 1, 0.36, 1);
+  --wait: 0s;
+}
+
+.rooms {
+  display: none;
+}
+
+.step {
+  padding: 64px max(24px, 50vw - 580px);
+  background: var(--room, transparent);
+  color: var(--ink, inherit);
+}
+
+.step :is(h1, h2) {
+  margin: 0;
+  font: 900 clamp(38px, min(6.6vw, 17svh), 104px) / 0.9 Display, 'Arial Narrow', sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.step p {
+  max-width: 440px;
+  margin: 20px 0 0;
+  font-size: clamp(17px, 1.6vw, 22px);
+  line-height: 1.45;
+}
+
+.step .details {
+  margin-top: 8px;
+  font-size: 16px;
+}
+
+.step .stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.step .stores a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--room);
+  font-size: 16px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: scale 0.2s var(--out);
+}
+
+.step .stores a:hover {
+  scale: 1.04;
+}
+
+.step .stores a:active {
+  scale: 0.97;
+}
+
+.step .stores a:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -6px;
+  border-radius: 999px;
+}
+
+.place {
+  width: calc(300 * var(--u));
+  height: calc(550 * var(--u));
+  margin: 64px auto;
+  perspective: 1400px;
+}
+
+.swinging {
+  position: relative;
+  height: 100%;
+  will-change: transform;
+}
+
+:root:has(.story) {
+  scrollbar-gutter: stable;
+}
+
+:root.held {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story * {
+    transition: none !important;
+  }
+}
