@@ -426,6 +426,44 @@ test('the Games folder opens over the tiles, and Escape or a tap beside its game
   assert.equal(await page.run('location.pathname'), '/', 'the tap went through to the tile behind');
 });
 
+const isHandleNamed = (name) => `document.querySelector('.tiles summary').ariaLabel === '${name}'`;
+const focused = `(document.activeElement.ariaLabel ?? document.activeElement.textContent).trim()`;
+
+test('no key reaches the tiles behind the open Games folder, nor does a screen reader', async (t) => {
+  const page = await openGames(t, { width: 390, height: 844 });
+  const isBehind = `!!document.activeElement.closest('.tiles .home > a')`;
+  await page.until(isHandleNamed('Close Games'));
+  await page.run(`document.querySelector('.tiles summary').focus()`);
+  await page.press('Tab');
+  assert.equal(await page.run(focused), 'Bunk');
+  await page.press('Tab');
+  assert.equal(await page.run(isBehind), false);
+  await page.run(`document.querySelector('.tiles summary').focus()`);
+  await page.pressShiftTab();
+  assert.equal(await page.run(isBehind), false, 'Shift+Tab went to a tile behind');
+  assert.ok(await page.run(`!document.activeElement.matches('.tiles summary')`), 'Shift+Tab stayed where it was');
+
+  await page.press('Escape');
+  await page.until(isHandleNamed('Open Games'));
+  await page.run(`document.querySelector('.tiles summary').focus()`);
+  await page.pressShiftTab();
+  assert.equal(await page.run(focused), 'Open Contact');
+});
+
+test('Escape on a game gives the Games tile the focus back, and one elsewhere leaves it alone', async (t) => {
+  const page = await openGames(t, { width: 390, height: 844 });
+  await page.run(`document.querySelector('${bunk}').focus()`);
+  await page.press('Escape');
+  await page.until(`!${gamesFolder}.open`);
+  assert.ok(await page.run(`document.activeElement.matches('.tiles summary')`), 'the handle does not have the focus');
+  await page.press('Enter');
+  await page.until(`${gamesFolder}.open`);
+  await page.run(`document.querySelector('.theme').focus()`);
+  await page.press('Escape');
+  await page.until(`!${gamesFolder}.open`);
+  assert.ok(await page.run(`document.activeElement.matches('.theme')`));
+});
+
 test('a game in the folder leads to the game', async (t) => {
   const page = await openGames(t, { width: 390, height: 844 });
   await page.click(await page.centreOf(bunk));
