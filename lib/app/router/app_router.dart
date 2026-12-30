@@ -38,7 +38,7 @@ class AppRouter {
   static Page<void> _sitePage(GoRouterState state, Widget child) {
     return NoTransitionPage<void>(
       key: state.pageKey,
-      // The matched pattern, not the address, keeps screen_view low-cardinality.
+      // The matched pattern, not the address, keeps screen_view names few.
       name: state.fullPath ?? state.uri.path,
       child: child,
     );

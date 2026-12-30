@@ -258,8 +258,8 @@ void main() {
   });
 
   test('two files at one path stop the release', () {
-    final folder = ReleaseFolder(output..createSync());
-    folder.addText('about.html', 'one');
+    final folder = ReleaseFolder(output..createSync())
+      ..addText('about.html', 'one');
     expect(() => folder.addText('about.html', 'two'), stopsWith('about.html'));
   });
 
