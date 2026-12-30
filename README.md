@@ -27,14 +27,14 @@ rivals and two teachers. Backend is Firebase
 
 ## Stack
 
-Flutter · Dart · `go_router` · `get_it` · `dartz` · Firebase · `flame` · Astro
+Flutter · Dart · `go_router` · `get_it` · Firebase · `flame` · Astro
 
 ## Architecture in a nutshell
 
 Feature-first Clean Architecture — each feature owns its own `data / domain /
-presentation` slice. Domain is pure Dart, repositories return `Either<Failure, T>`,
-and UI state is driven by a small custom `Command<T>` primitive over `ChangeNotifier`
-(no global state framework needed). The reasons are in
+presentation` slice. Domain is pure Dart, and UI state
+is driven by a small custom `Command<T>` primitive over `ChangeNotifier` (no global state
+framework needed). The reasons are in
 [Architecture decisions](docs/architecture_decisions.md).
 
 ## Folder structure
@@ -42,7 +42,7 @@ and UI state is driven by a small custom `Command<T>` primitive over `ChangeNoti
 ```
 lib/
 ├── app/             # Composition root: routing, DI, root widget
-├── core/            # Shared primitives: Command<T>, errors, theme, services
+├── core/            # Shared primitives: Command<T>, theme, services
 ├── constants/       # Colors, sizes, breakpoints
 ├── phone/           # The phone on the home page, and what it tells the page
 └── features/

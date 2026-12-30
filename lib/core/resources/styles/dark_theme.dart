@@ -22,24 +22,6 @@ ThemeData get kDarkTheme => ThemeData.dark().copyWith(
     HomePalette.dark,
   ],
   textTheme: _baseTextTheme.copyWith(
-    headlineLarge: _baseTextTheme.headlineLarge?.copyWith(
-      color: DarkColor.textPrimary,
-      fontSize: 42,
-      fontWeight: FontWeight.bold,
-      letterSpacing: -0.5,
-    ),
-    headlineMedium: _baseTextTheme.headlineMedium?.copyWith(
-      color: DarkColor.textPrimary,
-      fontSize: 28,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.3,
-    ),
-    titleLarge: _baseTextTheme.titleLarge?.copyWith(
-      color: DarkColor.accent,
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.15,
-    ),
     bodyLarge: _baseTextTheme.bodyLarge?.copyWith(
       color: DarkColor.textPrimary,
       fontSize: 16,
@@ -53,36 +35,6 @@ ThemeData get kDarkTheme => ThemeData.dark().copyWith(
       height: 1.5,
     ),
   ),
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      backgroundColor: DarkColor.primary,
-      foregroundColor: DarkColor.scaffoldBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      elevation: 2,
-      shadowColor: Colors.black.withValues(alpha: 0.4),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: 16,
-      ),
-      textStyle: const TextStyle(
-        fontFamily: SiteText.bodyFamily,
-        fontWeight: FontWeight.w500,
-        fontSize: 16,
-        letterSpacing: 0.5,
-      ),
-    ),
-  ),
-  cardTheme: CardThemeData(
-    color: DarkColor.surfaceElevated,
-    elevation: 4,
-    shadowColor: Colors.black.withValues(alpha: 0.4),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-    ),
-  ),
-  dividerColor: DarkColor.dividerSoft,
   inputDecorationTheme: InputDecorationTheme(
     filled: true,
     fillColor: DarkColor.surfaceSubtle,
@@ -109,10 +61,5 @@ ThemeData get kDarkTheme => ThemeData.dark().copyWith(
   iconTheme: const IconThemeData(
     color: DarkColor.primary,
     size: 24,
-  ),
-  floatingActionButtonTheme: const FloatingActionButtonThemeData(
-    backgroundColor: DarkColor.secondary,
-    foregroundColor: DarkColor.textLight,
-    elevation: 4,
   ),
 );

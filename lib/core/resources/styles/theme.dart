@@ -21,31 +21,6 @@ ThemeData get kLightTheme => ThemeData.light().copyWith(
     HomePalette.light,
   ],
   textTheme: _baseTextTheme.copyWith(
-    headlineLarge: _baseTextTheme.headlineLarge?.copyWith(
-      color: CustomColor.textPrimary,
-      fontSize: 42,
-      fontWeight: FontWeight.bold,
-      letterSpacing: -0.5,
-      shadows: [
-        Shadow(
-          color: CustomColor.primary.withValues(alpha: 0.2),
-          offset: const Offset(2, 2),
-          blurRadius: 4,
-        ),
-      ],
-    ),
-    headlineMedium: _baseTextTheme.headlineMedium?.copyWith(
-      color: CustomColor.textPrimary,
-      fontSize: 28,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.3,
-    ),
-    titleLarge: _baseTextTheme.titleLarge?.copyWith(
-      color: CustomColor.accent,
-      fontSize: 20,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.15,
-    ),
     bodyLarge: _baseTextTheme.bodyLarge?.copyWith(
       color: CustomColor.textPrimary,
       fontSize: 16,
@@ -57,35 +32,6 @@ ThemeData get kLightTheme => ThemeData.light().copyWith(
       fontSize: 14,
       letterSpacing: 0.25,
       height: 1.5,
-    ),
-  ),
-  elevatedButtonTheme: ElevatedButtonThemeData(
-    style: ElevatedButton.styleFrom(
-      backgroundColor: CustomColor.primary,
-      foregroundColor: CustomColor.textLight,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      elevation: 4,
-      shadowColor: CustomColor.primary.withValues(alpha: 0.4),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: 16,
-      ),
-      textStyle: const TextStyle(
-        fontFamily: SiteText.bodyFamily,
-        fontWeight: FontWeight.w500,
-        fontSize: 16,
-        letterSpacing: 0.5,
-      ),
-    ),
-  ),
-  cardTheme: CardThemeData(
-    color: CustomColor.bgLight1,
-    elevation: 8,
-    shadowColor: CustomColor.primary.withValues(alpha: 0.1),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
     ),
   ),
   inputDecorationTheme: InputDecorationTheme(
@@ -121,11 +67,5 @@ ThemeData get kLightTheme => ThemeData.light().copyWith(
   iconTheme: const IconThemeData(
     color: CustomColor.primary,
     size: 24,
-  ),
-  floatingActionButtonTheme: FloatingActionButtonThemeData(
-    backgroundColor: CustomColor.secondary,
-    foregroundColor: CustomColor.textLight,
-    elevation: 4,
-    splashColor: CustomColor.yellow.withValues(alpha: 0.3),
   ),
 );

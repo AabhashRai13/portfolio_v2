@@ -92,8 +92,6 @@ abstract final class SchoolColors {
   static const lockerLight = Color(0xFF6B95BF);
   static const lockerShade = Color(0xFF31547A);
   static const lockerInk = Color(0xFF1E3550);
-  static const door = Color(0xFF3F7C84);
-  static const doorLight = Color(0xFF589AA2);
   static const doorShade = Color(0xFF2B5A61);
 
   static const street = Color(0xFF8B8F90);

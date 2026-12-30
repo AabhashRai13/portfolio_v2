@@ -31,7 +31,6 @@ class CeilingLamp {
   const CeilingLamp(this.x, this.y, {this.runsNorth = false});
 
   static const double length = 1.25;
-  static const double width = 0.3;
 
   final double x;
   final double y;
