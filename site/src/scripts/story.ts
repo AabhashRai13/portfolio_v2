@@ -180,8 +180,12 @@ export function startStory(story: HTMLElement): void {
     glider.glideTo(scrollY - endOfStage() < innerHeight / 2 ? endOfStage() : endOfStory());
   }
 
+  let endBefore = endOfStory();
+  /** A phone hides its address bar while it scrolls, so the size can change before the scroll is told. */
   function onResize(): void {
     shrinkOntoIcons(story);
+    wasBelow ||= scrollY >= endBefore - 1;
+    endBefore = endOfStory();
     const place = wasBelow ? Math.max(scrollY, endOfStory()) : placeOf(step);
     if (scrollY !== place) jump(place);
   }

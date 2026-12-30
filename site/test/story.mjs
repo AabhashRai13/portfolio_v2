@@ -204,6 +204,13 @@ test('a new size of the window keeps the step, and keeps whoever is below there'
   assert.ok(await page.run(isBelow));
 });
 
+test('a new size that comes with a scroll does not take anyone back to the stage', async (t) => {
+  const page = await open(t);
+  await page.run(`scrollTo({ top: 1e6, behavior: 'instant' }), dispatchEvent(new Event('resize'))`);
+  await wait(300);
+  assert.ok(await page.run(isBelow));
+});
+
 test('zoomed in, a finger moves around the page instead of the story', async (t) => {
   const page = await open(t, { width: 390, height: 844, touch: true });
   await page.command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
