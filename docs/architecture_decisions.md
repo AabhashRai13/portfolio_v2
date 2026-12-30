@@ -58,7 +58,9 @@ past two apps. So a push of the wheel, a trackpad, a finger or a key moves one s
 hard it is, and the step plays on its own clock. Only `transform` and `opacity` change.
 
 Browsers do not tell a push from what a trackpad goes on sending afterwards.
-`site/src/scripts/pushes.ts` tells them apart, because the rest of a flick only gets weaker.
+`site/src/scripts/pushes.ts` tells them apart by speed, which only falls once the fingers
+have left. Real swipes are uneven, and a tidy curve in a test hides that, so its tests use
+thousands of uneven ones from `site/test/gestures.mjs`.
 
 The page still has its full length, so the scroll bar and an address such as `/work#sadaqa`
 work. A search in the page finds the words of a step but does not show it. Without

@@ -2,8 +2,10 @@ import { jump, pageGlider } from './glide';
 import { watchPushes } from './pushes';
 import { hang } from './swing';
 
-/** How long a step has the stage before a push that is held down moves on. */
+/** How long a step has the stage before a key that is held down moves on. */
 const timeOfStep = 850;
+/** A flick from below is over when nothing came for this long. */
+const quiet = 90;
 const reachOfSwipe = 32;
 /** How long the page may go on moving after a finger has left it. */
 const longestCoast = 2500;
@@ -67,61 +69,78 @@ export function startStory(story: HTMLElement): void {
     phone.push(way);
   }
 
-  let busyUntil = 0;
-  let waiting: ReturnType<typeof setTimeout> | undefined;
-  const isBusy = () => performance.now() < busyUntil;
-
-  function goTo(next: number): void {
-    clearTimeout(waiting);
-    wasBelow = false;
-    jump(placeOf(next));
-    if (next !== step) busyUntil = performance.now() + timeOfStep;
-    show(next);
-  }
-
+  const glider = pageGlider();
+  let steppedAt = -Infinity;
+  let isLeaving = false;
   let wasBelow = isBelow();
   let lastTurn = -Infinity;
   let lastTouch = -Infinity;
+  /** What is left of a push that was for the stage does not move the page below it. */
+  let isPushOfStage = false;
   const isMovedByHand = () => performance.now() - lastTurn < 200 || performance.now() - lastTouch < longestCoast;
   const isZoomedIn = () => (visualViewport?.scale ?? 1) > 1.01;
   /** Zoomed in, a visitor moves around the page, and an open menu scrolls by itself. */
   const isForThePage = ({ target }: Event) => !isZoomedIn() && !(target as Element).closest('.menu[open] nav');
-  /** From a push until the next one, the rest of its flick is not for the page. */
-  let isDyingOut = false;
-  const glider = pageGlider(() => !isDyingOut || performance.now() - lastTurn > 90);
 
-  function enterFromBelow(): void {
-    clearTimeout(waiting);
-    busyUntil = performance.now() + timeOfStep;
+  function goTo(next: number): void {
+    if (next !== step) steppedAt = performance.now();
+    wasBelow = isLeaving = false;
+    glider.stop();
+    jump(placeOf(next));
+    show(next);
+  }
+
+  function leave(): void {
+    isLeaving = true;
+    glider.glideTo(endOfStory());
+  }
+
+  function comeBack(): void {
+    isLeaving = false;
     show(lastStep);
     glider.glideTo(endOfStage());
   }
 
-  /** A push during a step is kept for when that step is over. */
+  /** A browser that already scrolls does not stop for a script, so the page is held until it does. */
+  function holdPage(): void {
+    const root = document.documentElement;
+    const letGo = () => {
+      if (glider.isGliding() || performance.now() - lastTurn < quiet) setTimeout(letGo, 45);
+      else root.classList.remove('held');
+    };
+    root.classList.add('held');
+    letGo();
+  }
+
+  function enterFromBelow(isUnderWay: boolean): void {
+    isPushOfStage = true;
+    comeBack();
+    if (isUnderWay) holdPage();
+  }
+
   function move(way: number): void {
-    clearTimeout(waiting);
-    if (glider.isGliding()) return;
-    if (isBusy()) return void (waiting = setTimeout(move, busyUntil - performance.now() + 5, way));
-    if (step + way > lastStep) glider.glideTo(endOfStory());
+    if (glider.isGliding()) {
+      if (way > 0 !== isLeaving) isLeaving ? comeBack() : leave();
+      return;
+    }
+    if (step + way > lastStep) leave();
     else if (step + way >= 0) goTo(step + way);
   }
 
-  const readPush = watchPushes();
+  const isPush = watchPushes();
   function onWheel(event: WheelEvent): void {
     const isSideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
     if (event.ctrlKey || isSideways || !isForThePage(event)) return;
     const turn = pixelsOf(event);
+    const hasPushed = isPush(turn, event.timeStamp);
     lastTurn = performance.now();
-    const push = readPush(turn, lastTurn);
-    if (push === 'new' || (push && isBelow() && !glider.isGliding())) isDyingOut = false;
-    const isEntering = isBelow() && turn < 0 && scrollY + turn < endOfStory();
-    if (isBelow() && !isEntering && !isDyingOut && !glider.isGliding()) return;
+    const isOnStage = !isBelow() || glider.isGliding();
+    if (hasPushed) isPushOfStage = isOnStage;
+    const isEntering = !isOnStage && !isPushOfStage && turn < 0 && scrollY + turn < endOfStory();
+    if (!isOnStage && !isPushOfStage && !isEntering) return;
     if (event.cancelable) event.preventDefault();
-    const isStillTheLast = push === 'held' && isBusy();
-    if (!push || isStillTheLast || glider.isGliding()) return;
-    isDyingOut = true;
-    if (isEntering) enterFromBelow();
-    else if (!isBelow()) move(Math.sign(turn));
+    if (isEntering) enterFromBelow(!event.cancelable);
+    else if (hasPushed) move(Math.sign(turn));
   }
 
   function onKey(event: KeyboardEvent): void {
@@ -130,7 +149,8 @@ export function startStory(story: HTMLElement): void {
     const way = isSpace ? (event.shiftKey ? -1 : 1) : keys[event.key];
     if (!way) return;
     event.preventDefault();
-    move(way);
+    const isStillHeld = event.repeat && performance.now() - steppedAt < timeOfStep;
+    if (!isStillHeld && !(event.repeat && glider.isGliding())) move(way);
   }
 
   let start: number | undefined;
@@ -150,7 +170,7 @@ export function startStory(story: HTMLElement): void {
     const isEntering = wasBelow && !isBelow();
     wasBelow = isBelow();
     if (glider.isGliding() || wasBelow) return;
-    if (isEntering && isMovedByHand()) return enterFromBelow();
+    if (isEntering && isMovedByHand()) return enterFromBelow(true);
     if (scrollY <= endOfStage() + 1) show(nearestStep());
     clearTimeout(settling);
     settling = setTimeout(leaveNothingHalfWay, 160);

@@ -5,6 +5,7 @@ import { after, before, test } from 'node:test';
 import { builtFile } from './built_site.mjs';
 import { openChrome } from './chrome.mjs';
 import { contrast } from './contrast.mjs';
+import { dice, swipe as trackpad, swipesAfterEachOther } from './gestures.mjs';
 import { handsOn } from './hands.mjs';
 
 const live = 'https://aabhashrai.com';
@@ -33,38 +34,75 @@ async function open(t, { route = '/work', width = 1440, height = 900, touch = fa
     ...page,
     ...hands,
     wheel,
-    /** A flick on a trackpad, whose tail goes on long after the fingers have left. */
-    async flick(strength) {
-      const turns = [0.15, 0.5, 0.9, 1].map((part) => part * strength);
-      for (let force = strength * 0.93; Math.abs(force) > 1; force *= 0.93) turns.push(Math.round(force));
-      for (const turn of turns) {
+    /** Sends the events of test/gestures.mjs when a trackpad would. */
+    async perform(events) {
+      let due = performance.now();
+      for (const [turn, gap] of events) {
+        due += gap;
+        const early = due - performance.now();
+        if (early > 1) await wait(early);
         void wheel(turn);
-        await wait(16);
       }
-      await wait(250);
     },
     shows: async (title) => assert.equal(await page.run(shown), title),
   };
 }
 
-for (const strength of [40, 900]) {
-  test(`a flick of ${strength} moves one app, and one after the last leaves the stage`, async (t) => {
+for (const [kind, peak] of [['soft', 9], ['usual', 45], ['hard', 220]]) {
+  test(`a ${kind} swipe on a trackpad moves one app, down and up, and one after the last leaves the stage`, async (t) => {
     const page = await open(t);
+    const roll = dice(peak);
+    const swipe = async (way) => {
+      await page.perform(trackpad(roll, { peak, way }));
+      await wait(250);
+    };
     for (const title of apps.slice(1)) {
-      await page.flick(strength);
+      await swipe(1);
       await page.shows(title);
     }
-    await page.flick(strength);
-    await page.until(isBelow);
-    await page.flick(-strength);
-    await page.until(`!${isBelow}`);
-    await wait(700);
+    await swipe(1);
+    await wait(500);
+    assert.ok(await page.run(isBelow));
+    await swipe(-1);
+    await wait(500);
+    await page.shows('Public IDPoor');
     for (const title of apps.slice(0, 3).reverse()) {
-      await page.flick(-strength);
+      await swipe(-1);
       await page.shows(title);
     }
   });
 }
+
+test('a second swipe does not wait for the first app to open', async (t) => {
+  const page = await open(t);
+  await page.perform(swipesAfterEachOther(dice(2), { soonest: 550, latest: 600 }));
+  await page.shows('Sadaqa');
+});
+
+test('a swipe back turns round a page that is leaving the stage', async (t) => {
+  const page = await open(t);
+  await page.run(`location.hash = '#idpoor'`);
+  await wait(300);
+  await page.perform(Array(6).fill([40, 16]));
+  await wait(120);
+  await page.perform(Array(6).fill([-40, 16]));
+  await wait(1000);
+  assert.ok(!(await page.run(isBelow)));
+  await page.shows('Public IDPoor');
+});
+
+test('the first swipe below the stage already scrolls the page', async (t) => {
+  const page = await open(t, { height: 600 });
+  await page.run(`location.hash = '#idpoor'`);
+  await wait(300);
+  await page.perform(trackpad(dice(8), { peak: 60 }));
+  await page.until(isBelow);
+  const from = await page.run('scrollY');
+  await wait(200);
+  await page.perform(trackpad(dice(9), { peak: 30 }));
+  await wait(300);
+  assert.ok((await page.run('scrollY')) > from + 100, 'the page did not move');
+});
 
 test('a notch of a mouse wheel moves one app, and several quick ones do not run past it', async (t) => {
   const page = await open(t);
@@ -77,15 +115,6 @@ test('a notch of a mouse wheel moves one app, and several quick ones do not run 
   }
   await wait(900);
   await page.shows('Sadaqa');
-});
-
-test('a push during a step is kept until that step is over', async (t) => {
-  const page = await open(t);
-  await page.wheel(100);
-  await wait(250);
-  await page.wheel(100);
-  await page.shows('Babe, Get This');
-  await page.until(`${shown} === 'Sadaqa'`);
 });
 
 test('below the stage the page scrolls as usual', async (t) => {
@@ -147,13 +176,15 @@ test('Home goes to the top from below the stage', async (t) => {
   await page.until(`scrollY === 0 && ${shown} === 'Selected work'`);
 });
 
-test('a push that waits is forgotten when the visitor goes elsewhere', async (t) => {
+test('a key that is held down stops at each app', async (t) => {
   const page = await open(t);
-  await page.press('ArrowDown');
-  await page.press('ArrowDown');
-  await page.run(`location.hash = '#idpoor'`);
-  await wait(1200);
-  await page.shows('Public IDPoor');
+  const hold = (autoRepeat) => page.command('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40, autoRepeat });
+  await hold(false);
+  for (let times = 0; times < 12; times++) {
+    await hold(true);
+    await wait(33);
+  }
+  await page.shows('Babe, Get This');
 });
 
 test('a new size of the window keeps the step, and keeps whoever is below there', async (t) => {

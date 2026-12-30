@@ -2,56 +2,44 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { watchPushes } from '../src/scripts/pushes.ts';
+import { dice, restingFingers, slowDrag, swipe, swipesAfterEachOther } from './gestures.mjs';
 
-const frame = 16;
-
-/** A flick on a trackpad: the finger speeds up, and the tail dies out without it. */
-function flick(strength) {
-  const turns = [0.15, 0.5, 0.9, 1].map((part) => part * strength);
-  for (let force = strength * 0.93; force >= 1; force *= 0.93) turns.push(Math.round(force));
-  return turns;
+function pushesIn(events) {
+  const isPush = watchPushes();
+  let now = 1000;
+  return events.filter(([turn, gap]) => isPush(turn, (now += gap))).length;
 }
 
-/** How often someone began to push, and how often they were still at it. */
-function reading(turns, gap = frame) {
-  const read = watchPushes();
-  return turns.map((turn, index) => read(turn, index * gap));
+/** How many of a thousand such gestures are read wrong. */
+function wrongOf(gesture, wanted) {
+  return Array.from({ length: 1000 }, (_, seed) => pushesIn(gesture(dice(seed * 7919 + 1)))).filter((found) => found !== wanted).length;
 }
-const count = (readings, kind) => readings.filter((one) => one === kind).length;
 
-for (const strength of [20, 60, 300, 900]) {
-  test(`a flick of ${strength} is one push, and its tail is none`, () => {
-    const readings = reading(flick(strength));
-    assert.equal(count(readings, 'new'), 1);
-    assert.equal(readings[0], 'new');
-    assert.ok(!readings.slice(12).includes('held'), 'the tail counts as pushing');
+for (const [what, gesture, wanted, allowed] of [
+  ['a swipe on a trackpad', (roll) => swipe(roll), 1, 5],
+  ['a hard swipe', (roll) => swipe(roll, { peak: 120 + 120 * roll() }), 1, 5],
+  ['a swipe the other way', (roll) => swipe(roll, { way: -1 }), 1, 5],
+  ['a slow drag', slowDrag, 1, 0],
+  ['fingers that rest on the pad', restingFingers, 0, 0],
+  ['two swipes in a hurry', (roll) => swipesAfterEachOther(roll, { soonest: 500, latest: 1000 }), 2, 50],
+  ['two swipes', (roll) => swipesAfterEachOther(roll, { soonest: 1000, latest: 2000 }), 2, 20],
+  ['a swipe there and one back', (roll) => swipesAfterEachOther(roll, { soonest: 500, latest: 1000, way: -1 }), 2, 20],
+  ['quick notches of a mouse wheel', (roll) => Array.from({ length: 6 }, () => [100, 50 + 40 * roll()]), 1, 0],
+]) {
+  test(`${what}: ${wanted === 0 ? 'no push' : wanted === 1 ? 'one push' : `${wanted} pushes`}`, () => {
+    const wrong = wrongOf(gesture, wanted);
+    assert.ok(wrong <= allowed, `${wrong} of 1000 are read wrong`);
   });
 }
 
-test('a flick the other way reads the same', () => {
-  assert.deepEqual(reading(flick(300).map((turn) => -turn)), reading(flick(300)));
+test('one slow notch of a mouse on a Mac is a push', () => assert.equal(pushesIn([[4.000244, 1000]]), 1));
+
+test('a wheel that keeps turning keeps pushing, and not at every notch', () => {
+  const found = pushesIn(Array(30).fill([100, 100]));
+  assert.ok(found >= 4 && found <= 5, `${found} pushes in 3 seconds`);
 });
 
-test('a second flick into the tail of the first is a push of its own', () => {
-  const first = flick(100).slice(0, 25);
-  const readings = reading([...first, ...flick(120)]);
-  assert.equal(count(readings.slice(0, first.length), 'new'), 1);
-  assert.ok(count(readings.slice(first.length), 'new') >= 1);
-});
-
-test('a flick after a rest is a push, however soft', () => {
-  const read = watchPushes();
-  flick(300).forEach((turn, index) => read(turn, index * frame));
-  assert.equal(read(3, 5000), 'new');
-});
-
-test('a last twitch after a silent end of a flick is no push', () => {
-  const readings = reading([...flick(300), ...Array(12).fill(0), 1]);
-  assert.equal(readings.at(-1), undefined);
-});
-
-test('a mouse wheel that keeps turning keeps pushing', () => {
-  const readings = reading(Array(20).fill(100), 50);
-  assert.equal(readings[0], 'new');
-  assert.ok(readings.slice(1).every((one) => one === 'held'));
+test('a last twitch after a silent end is no push', () => {
+  const silent = Array(12).fill([0, 16]);
+  assert.equal(pushesIn([...swipe(dice(5), { peak: 80 }), ...silent, [1, 16]]), 1);
 });
