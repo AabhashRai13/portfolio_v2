@@ -1,0 +1,61 @@
+/* The phone at rest, as Flutter draws it. --u is one pixel of its 300 by 550. */
+.phone-frame {
+  --rim-dark: color-mix(in srgb, var(--home-primary-accent) 40%, var(--home-shadow-color));
+  --rim-middle: color-mix(in srgb, var(--home-primary-accent) 58%, var(--home-shadow-color));
+  --rim-light: color-mix(in srgb, var(--home-media-foreground) 16%, var(--home-primary-accent));
+
+  position: relative;
+  width: calc(300 * var(--u));
+  height: calc(550 * var(--u));
+  padding: calc(1.5 * var(--u));
+  border-radius: calc(40 * var(--u));
+  background: linear-gradient(135deg, var(--rim-middle), var(--rim-light) 12%, var(--rim-dark) 65%, var(--rim-middle));
+  box-shadow:
+    calc(-2.5 * var(--u)) calc(0.5 * var(--u)) 0 var(--rim-dark),
+    calc(5 * var(--u)) calc(20 * var(--u)) calc(32 * var(--u)) color-mix(in srgb, var(--home-shadow-color) 35%, transparent);
+}
+
+.phone-frame::before,
+.phone-frame::after {
+  content: '';
+  position: absolute;
+  width: calc(3 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: var(--rim-middle);
+}
+
+.phone-frame::before {
+  top: calc(90 * var(--u));
+  left: calc(-3.5 * var(--u));
+  height: calc(108 * var(--u));
+  background: linear-gradient(var(--rim-middle) 18.5%, transparent 0 26.9%, var(--rim-middle) 0 60.2%, transparent 0 66.7%, var(--rim-middle) 0);
+}
+
+.phone-frame::after {
+  top: calc(130 * var(--u));
+  right: calc(-2 * var(--u));
+  height: calc(43 * var(--u));
+}
+
+.phone-case {
+  position: relative;
+  height: 100%;
+  padding: calc(40 * var(--u)) calc(15 * var(--u)) calc(20 * var(--u));
+  border-radius: calc(38.5 * var(--u));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--home-media-foreground) 7.5%, var(--home-shadow-color)),
+    color-mix(in srgb, var(--home-media-foreground) 3.5%, var(--home-shadow-color))
+  );
+}
+
+.phone-case::before {
+  content: '';
+  position: absolute;
+  top: calc(13 * var(--u));
+  left: calc(125 * var(--u));
+  right: calc(125 * var(--u));
+  height: calc(5 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: color-mix(in srgb, var(--home-primary-accent) 45%, transparent);
+}

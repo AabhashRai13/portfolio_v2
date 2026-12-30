@@ -2,9 +2,10 @@
 import { Image } from 'astro:assets';
 
 import '../styles/pages.css';
+import '../styles/reveal.css';
+import '../styles/roll.css';
 import HowIWork from '../components/HowIWork.astro';
 import Page from '../layouts/Page.astro';
-import { education, experience } from '../data/experience';
 import { skills } from '../data/skills';
 import introVideo from '../images/intro-video.jpg';
 import { person } from '../lib/people';
@@ -74,35 +75,25 @@ const data = [
       <ol class="fit">{goodFit.map((line) => <li>{line}</li>)}</ol>
     </section>
 
-    <section id="experience">
-      <h2>Experience</h2>
-      <ol class="experience">
-        {experience.map(({ company, role, place, from, to }) => (
-          <li>
-            <h3>{company}</h3>
-            <p>{role}</p>
-            <p class="when">{from} to {to}, {place}</p>
-          </li>
-        ))}
-      </ol>
-      <p>{education}</p>
-      <p>My <a href="/work">selected work</a> shows what came out of it, and <a href="/services">Services</a> says what I can do for you.</p>
-    </section>
-
     <section class="end">
       <h2>Sound like you?</h2>
       <a class="call" href="/contact">Tell me what you're building</a>
       <p class="label">I reply within one business day.</p>
       <a href={site.resume} data-event="cv_opened">Or grab my résumé (PDF) ↓</a>
+      <a href="/newsletter">Get an email when I publish a new post</a>
     </section>
   </div>
 </Page>
 
 <script>
   import { offerVideo, showClock } from '../scripts/about';
+  import { revealGroups } from '../scripts/reveal';
+  import { rollLetters } from '../scripts/roll';
 
   offerVideo(document.querySelector('[data-video]')!);
   showClock(document.querySelector('[data-clock]')!);
+  rollLetters(document.querySelector('.call')!);
+  revealGroups(document.querySelectorAll<HTMLElement>('.about section > :is(ul, ol)'));
 </script>
 
 <style>
@@ -223,8 +214,7 @@ const data = [
     stroke: none;
   }
 
-  .fit,
-  .experience {
+  .fit {
     margin: 24px 0 0;
     padding: 0;
     list-style: none;
@@ -238,30 +228,7 @@ const data = [
     line-height: 1.3;
   }
 
-  .experience li {
-    display: grid;
-    gap: 2px 24px;
-    padding: 18px 0;
-    border-top: 1px solid color-mix(in srgb, var(--home-primary-accent) 40%, transparent);
-  }
-
-  h3 {
-    margin: 0;
-    font-size: 19px;
-    line-height: 1.4;
-  }
-
-  .experience p {
-    margin: 0;
-  }
-
-  .when {
-    color: var(--home-text-secondary);
-    font-size: 15px;
-  }
-
-  #experience a,
-  .end > a:last-child {
+  .end > a:not(.call) {
     color: var(--home-link-active);
   }
 
@@ -290,14 +257,6 @@ const data = [
     .skills {
       grid-template-columns: repeat(6, 1fr);
     }
-
-    .experience li {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .experience h3 {
-      grid-row: span 2;
-    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -309,10 +268,7 @@ const data = [
         animation-range: entry 100% cover 45%;
       }
 
-      section h2,
-      .skills li,
-      .fit li,
-      .experience li {
+      section h2 {
         animation: rise linear both;
         animation-timeline: view();
         animation-range: entry 0% entry 70%;

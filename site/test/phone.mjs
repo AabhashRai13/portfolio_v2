@@ -50,6 +50,8 @@ async function openHome({ width = 1440, height = 900, touch = false } = {}) {
   const page = await chrome.openPage({ width, height });
   if (touch) await page.command('Emulation.setTouchEmulationEnabled', { enabled: true });
   await page.open(`${live}/`);
+  // The page ends with the first screen. This gives a wheel or a key something to move.
+  await page.run(`document.body.append(Object.assign(document.createElement('div'), { style: 'height: 200vh' }))`);
   await page.until(`!document.querySelector('.phone').checkVisibility({ visibilityProperty: true })`);
   await page.until(`document.querySelector('${tile('/work')}')`);
   const hands = handsOn(page);

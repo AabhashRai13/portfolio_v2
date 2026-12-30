@@ -1,0 +1,11 @@
+/* The groups of scripts/reveal.ts, whose children arrive one by one. */
+.reveals > * {
+  transition:
+    opacity 0.6s calc(var(--turn) * 70ms),
+    transform 0.7s calc(var(--turn) * 70ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.waiting > * {
+  opacity: 0;
+  transform: translateY(20px);
+}

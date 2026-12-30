@@ -47,8 +47,25 @@ otherwise.
 
 ## Project data lives in the code
 
-Projects change a few times a year, and every merge already deploys. Case studies are
-Markdown in `site/src/content/work/`, and the list of all apps is `site/src/data/apps.ts`.
+Projects change a few times a year, and every merge already deploys. The apps are in
+`site/src/data/apps.ts` and the services in `site/src/data/services.ts`.
+
+## One push moves one step
+
+Work and Services hold a stage in place while a phone opens one app after another. Tying
+that to the scroll position made it as jagged as the wheel, and a flick of a trackpad flew
+past two apps. So a push of the wheel, a trackpad, a finger or a key moves one step, however
+hard it is, and the step plays on its own clock. Only `transform` and `opacity` change.
+
+Browsers do not tell a push from what a trackpad goes on sending afterwards.
+`site/src/scripts/pushes.ts` tells them apart by speed, which only falls once the fingers
+have left. Real swipes are uneven, and a tidy curve in a test hides that, so its tests use
+thousands of uneven ones from `site/test/gestures.mjs`.
+
+The page still has its full length, so the scroll bar and an address such as `/work#sadaqa`
+work. A search in the page finds the words of a step but does not show it. Without
+JavaScript, or when the script never arrives, the steps stand below each other. For someone
+who asked for less motion the page scrolls as usual and the steps change at once.
 
 ## The newsletter key stays on the server
 

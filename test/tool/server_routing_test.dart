@@ -15,8 +15,7 @@ const _answers = <String, (int, String)>{
   '/index': (404, _missing),
   '/work': (200, 'an HTML page'),
   '/work/': (301, '/work'),
-  '/work/all': (200, 'an HTML page'),
-  '/work/all//': (301, '/work/all'),
+  '/work/all': (301, '/work'),
   '/work/nope': (404, _missing),
   '/work.html': (301, '/work'),
   '/about': (200, 'an HTML page'),
@@ -29,10 +28,7 @@ const _answers = <String, (int, String)>{
   '/pages/blog/a-post': (404, _missing),
   '/services': (200, 'the services'),
   '/services/': (301, '/services'),
-  '/services/flutter-development': (200, 'a service'),
   '/services/nope': (404, _missing),
-  '/work/sadaqa': (200, 'a case study'),
-  '/work/sadaqa/': (301, '/work/sadaqa'),
   '/blog/a-post/?utm=x&b=1': (301, '/blog/a-post?utm=x&b=1'),
   '/blog/a-post.html': (301, '/blog/a-post'),
   '/blog/a/b': (404, _missing),
@@ -70,7 +66,6 @@ void main() {
       write('pages/blog.html', 'the list');
       for (final page in [
         'work',
-        'work/all',
         'about',
         'contact',
         'newsletter',
@@ -78,8 +73,6 @@ void main() {
         write('pages/$page.html', 'an HTML page');
       }
       write('pages/services.html', 'the services');
-      write('pages/services/flutter-development.html', 'a service');
-      write('pages/work/sadaqa.html', 'a case study');
       write('pages/blog/a-post.html', 'the post');
       write('game-app/0123456789ab/assets/player.html', 'video player');
       site = await ApacheSite.serve(root);

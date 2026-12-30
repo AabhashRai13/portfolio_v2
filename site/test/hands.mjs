@@ -1,6 +1,6 @@
 /** Moves a mouse, a finger or keys the way a visitor would, on a page of test/chrome.mjs. */
 export function handsOn({ command, run }) {
-  const keys = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageDown: 34, ArrowLeft: 37, ArrowRight: 39, ArrowDown: 40 };
+  const keys = { Tab: 9, Enter: 13, Escape: 27, ' ': 32, PageDown: 34, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, PageUp: 33, Home: 36 };
   const written = { Enter: '\r', ' ': ' ' };
   const mouse = (type, { x, y }, more = {}) =>
     command('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more });

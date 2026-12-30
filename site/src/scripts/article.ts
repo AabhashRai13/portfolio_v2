@@ -13,11 +13,15 @@ function followReader(): void {
   const bar = find<HTMLElement>('.progress');
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.contents.wide a')];
   const headings = [...document.querySelectorAll('.prose :is(h2, h3)')];
+  let current: string | undefined;
+  // It measures before it changes anything, or the browser would lay the page out again.
   const update = () => {
     const distance = page.scrollHeight - innerHeight;
-    bar.style.setProperty('--read', String(distance > 0 ? Math.min(1, scrollY / distance) : 0));
     const passed = headings.filter((heading) => heading.getBoundingClientRect().top < innerHeight * 0.35);
-    const current = `#${passed.at(-1)?.id}`;
+    const reached = `#${passed.at(-1)?.id}`;
+    bar.style.setProperty('--read', String(distance > 0 ? Math.min(1, scrollY / distance) : 0));
+    if (reached === current) return;
+    current = reached;
     for (const link of links) {
       if (link.hash === current) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');

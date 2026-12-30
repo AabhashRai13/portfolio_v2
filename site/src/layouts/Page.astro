@@ -26,9 +26,11 @@ interface Props {
   data?: Record<string, unknown>[];
   /** Home has its own way in. */
   hasTopBar?: boolean;
+  /** A story holds the top bar on its stage. */
+  isStory?: boolean;
 }
 
-const { route, title, description, type = 'website', screen = route, data = [], hasTopBar = true } = Astro.props;
+const { route, title, description, type = 'website', screen = route, data = [], hasTopBar = true, isStory = false } = Astro.props;
 const address = addressOf(route);
 const image = new URL(Astro.props.image ?? site.socialImage, site.url).href;
 const imageAlt = Astro.props.imageAlt ?? site.title;
@@ -64,8 +66,8 @@ const graph = { '@context': 'https://schema.org', '@graph': data };
     {data.length > 0 && <script is:inline type="application/ld+json" set:html={JSON.stringify(graph).replace(/</g, '\\u003c')} />}
   </head>
   <body>
-    <a class="skip" href="#content">Skip to the content</a>
-    {hasTopBar && <TopBar route={route} />}
+    <a class="skip" href={isStory ? '#words' : '#content'}>Skip to the content</a>
+    {hasTopBar && !isStory && <TopBar route={route} />}
     <main id="content"><slot /></main>
     <script>
       import '../scripts/page';
