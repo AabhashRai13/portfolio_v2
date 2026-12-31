@@ -93,6 +93,13 @@ void main() {
       expect(report.problems, isEmpty);
     });
 
+    test('may turn a request away once for being one too many', () async {
+      final report = await check(
+        trouble: (server) => server.limitOnce('/robots.txt'),
+      );
+      expect(report.problems, isEmpty);
+    });
+
     test('may leave a request without an answer once', () async {
       final report = await check(
         trouble: (server) => server.ignoreOnce('/robots.txt'),
