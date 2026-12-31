@@ -24,6 +24,7 @@ export async function openChrome(answer) {
       `--user-data-dir=${profile}`,
       '--no-first-run',
       '--disable-background-networking',
+      '--disable-features=BackForwardCache',
       '--disable-web-security',
       '--host-resolver-rules=MAP * ~NOTFOUND',
       'about:blank',

@@ -125,6 +125,24 @@ test('on a wide screen the links need no opening', async (t) => {
   assert.ok(await page.run(`document.querySelector('.menu nav a').checkVisibility()`));
 });
 
+test('the posts stand in the order the menu names, also after going back', async (t) => {
+  const page = await open(t, `${live}/blog`);
+  const stories = `[...document.querySelectorAll('.stories h3 a')].map(({ pathname }) => pathname).join()`;
+  const chooseOrder = (value) =>
+    page.run(`(() => { const order = document.querySelector('select'); order.value = '${value}'; order.dispatchEvent(new Event('change')); })()`);
+  const recentFirst = await page.run(stories);
+  const oldestFirst = recentFirst.split(',').reverse().join();
+  await chooseOrder('oldest');
+  assert.equal(await page.run(stories), oldestFirst);
+
+  await page.open(`${live}/about`);
+  await page.run('history.back()');
+  await page.until(`performance.getEntriesByType('navigation')[0].type === 'back_forward' && document.querySelector('select').value === 'oldest'`);
+  await page.until(`${stories} === '${oldestFirst}'`);
+  await chooseOrder('recent');
+  assert.equal(await page.run(stories), recentFirst);
+});
+
 test('the read count goes up by the look that was recorded', async (t) => {
   const page = await open(t, address);
   assert.equal(await page.until(`document.querySelector('[data-views]:not([hidden])')?.textContent`), '8 reads');
