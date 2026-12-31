@@ -171,7 +171,7 @@ test('a sign-up that failed without App Check can be tried again', async (t) => 
   await fill(page, '[data-newsletter]', { email: 'reader@example.com' });
   const answer = await said(page, '[data-newsletter]');
   if (/on the list/.test(answer)) return t.skip('this build has no App Check key');
-  assert.match(answer, /try again later/);
+  assert.match(answer, /reload it and try again/);
   delete services.lost;
   await fill(page, '[data-newsletter]', { email: 'reader@example.com' });
   assert.match(await said(page, '[data-newsletter]'), /on the list/);
