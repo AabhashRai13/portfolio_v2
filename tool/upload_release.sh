@@ -89,7 +89,7 @@ split_release() {
   done
   cp -p "$parts/all/.htaccess" "$parts/rules/"
   cp -p "$parts/all/deploy-manifest.json" "$parts/manifest/"
-  (cd "$parts/all" && find . -type f "${other[@]}" ! -name .htaccess ! -name deploy-manifest.json) |
+  (cd "$parts/all" && find . -type f "${other[@]}" ! -path ./.htaccess ! -path ./deploy-manifest.json) |
     while read -r path; do
       part=$(part_of "$path")
       mkdir -p "$parts/$part/$(dirname "$path")"

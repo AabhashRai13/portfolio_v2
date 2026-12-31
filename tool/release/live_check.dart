@@ -123,11 +123,14 @@ class LiveCheck {
     ReleaseManifest manifest,
     List<String> notes,
   ) async {
-    for (final folder in manifest.appFolders) {
-      final path = '/$folder/main.dart.js';
-      final cache = (await _ask(path, method: 'HEAD'))?.cache;
+    final oneOfEachFolder = [
+      for (final folder in manifest.appFolders) '$folder/main.dart.js',
+      ?manifest.files.keys.where(HtmlSite.isAsset).firstOrNull,
+    ];
+    for (final path in oneOfEachFolder) {
+      final cache = (await _ask('/$path', method: 'HEAD'))?.cache;
       if (cache == null || !cache.contains('immutable')) {
-        notes.add('$path is not kept for a year: ${cache ?? 'no rule'}.');
+        notes.add('/$path is not kept for a year: ${cache ?? 'no rule'}.');
       }
     }
   }
