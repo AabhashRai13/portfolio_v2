@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 
-/// What the desktop phone's screen shows: the tile grid, or the contact
-/// form. While the form is open the phone holds its forward-facing pose and
-/// ignores drag, so typing and scrolling never move it.
+enum _Opened { contact, games }
+
+/// What the desktop phone's screen shows: the tile grid, the games folder
+/// over it, or the contact form. While either is open the phone holds its
+/// forward-facing pose and ignores drag, so using the screen never moves it.
 ///
 /// Owned by the phone stage (built in `initState`, disposed in `dispose`).
 /// The phone's motion controller is borrowed and outlives it.
@@ -12,26 +14,39 @@ class LandingPhoneScreenViewModel extends ChangeNotifier {
     : _motion = motion;
 
   final LandingPhoneMotionController _motion;
-  bool _contactOpen = false;
+  _Opened? _opened;
 
-  bool get contactOpen => _contactOpen;
+  bool get contactOpen => _opened == _Opened.contact;
 
-  void openContact() => _setContactOpen(open: true);
+  bool get gamesOpen => _opened == _Opened.games;
 
-  void closeContact() => _setContactOpen(open: false);
+  /// Something is open over the tiles, so a drag belongs to the screen.
+  bool get inUse => _opened != null;
 
-  void _setContactOpen({required bool open}) {
-    if (_contactOpen == open) return;
-    _contactOpen = open;
-    _motion.setLocked(isLocked: open);
+  void openContact() => _show(_Opened.contact);
+
+  void closeContact() {
+    if (contactOpen) _show(null);
+  }
+
+  void openGames() => _show(_Opened.games);
+
+  void closeGames() {
+    if (gamesOpen) _show(null);
+  }
+
+  void _show(_Opened? opened) {
+    if (_opened == opened) return;
+    _opened = opened;
+    _motion.setLocked(isLocked: inUse);
     notifyListeners();
   }
 
-  /// Frees the phone if the stage goes away with the form open, e.g. when
+  /// Frees the phone if the stage goes away with something open, e.g. when
   /// the page takes its box away.
   @override
   void dispose() {
-    if (_contactOpen) _motion.setLocked(isLocked: false);
+    if (inUse) _motion.setLocked(isLocked: false);
     super.dispose();
   }
 }

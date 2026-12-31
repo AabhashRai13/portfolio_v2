@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
 import 'package:my_portfolio/features/contact/presentation/views/phone_contact_form.dart';
+import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_screen_view_model.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_home_screen.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone.dart';
-import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
 
 /// [LandingPhoneScreenViewModel] decides.
 class LandingPhoneStage extends StatefulWidget {
@@ -35,13 +36,24 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
     super.dispose();
   }
 
+  void _open(HomeTile tile) {
+    switch (tile) {
+      case HomeTile.contact:
+        _screen.openContact();
+      case HomeTile.games:
+        _screen.openGames();
+      case HomeTile.work || HomeTile.about || HomeTile.writing:
+        throw ArgumentError('${tile.label} is a link to its page');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _screen,
       builder: (context, _) => LandingPhone(
         motion: widget.motion,
-        interactive: !_screen.contactOpen,
+        interactive: !_screen.inUse,
         child: AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -54,9 +66,11 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
                   newController: widget.newContact,
                   onClose: _screen.closeContact,
                 )
-              : LandingWidgetGrid(
-                  key: const ValueKey<String>('phone-widget-grid'),
-                  onOpenContact: _screen.openContact,
+              : LandingHomeScreen(
+                  key: const ValueKey<String>('phone-home-screen'),
+                  gamesOpen: _screen.gamesOpen,
+                  onOpen: _open,
+                  onCloseGames: _screen.closeGames,
                   onFollowByKey: widget.onFollowByKey,
                 ),
         ),

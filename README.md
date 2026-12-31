@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | **The pages** | Home, Work, Services, About, Contact, Newsletter and the blog, as plain HTML | `site/` (Astro, TypeScript) |
 | **The phone** | The phone you can pick up on the home page | `lib/main_phone.dart` (Flutter) |
-| **Bunk** | A stealth game about sneaking out of school, at [`/game/bunk`](https://aabhashrai.com/game/bunk) | `lib/main.dart` (Flutter, Flame) |
+| **Bunk** | A stealth game about sneaking out of school, in the phone's Games folder and at [`/game/bunk`](https://aabhashrai.com/game/bunk) | `lib/main.dart` (Flutter, Flame) |
 | **The backend** | Posts, comments, likes and views in Firestore, and a function for newsletter sign-ups | `functions/`, `firestore.rules` |
 
 A deploy builds the pages, the phone and the game separately and puts them together into one

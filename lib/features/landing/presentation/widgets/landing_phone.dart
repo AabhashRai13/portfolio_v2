@@ -18,6 +18,9 @@ class LandingPhone extends StatelessWidget {
 
   static const Size size = Size(300, 550);
 
+  /// The room between the edge of the screen and what is shown on it.
+  static const double screenInset = 6;
+
   static const Key motionKey = ValueKey<String>('landing-phone-motion');
 
   static double _screenScale(BuildContext context) {
@@ -68,6 +71,9 @@ class LandingPhone extends StatelessWidget {
         onExit: (_) => motion.setHovered(isHovered: false),
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
+          // It would come and go with [interactive]. The web engine then moves
+          // the elements inside, and the browser takes the focus off them.
+          excludeFromSemantics: true,
           onPanStart: interactive
               ? (details) => motion.onPanStart(
                   details,
@@ -148,7 +154,7 @@ class LandingPhone extends StatelessWidget {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(24),
                               child: Padding(
-                                padding: const EdgeInsets.all(6),
+                                padding: const EdgeInsets.all(screenInset),
                                 child: child,
                               ),
                             ),

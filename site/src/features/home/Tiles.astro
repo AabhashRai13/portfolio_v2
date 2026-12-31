@@ -2,59 +2,250 @@
 import { Image } from 'astro:assets';
 
 import introVideo from '../../assets/images/intro-video.jpg';
+import GameIcon from './GameIcon.astro';
+import { games } from './games';
 import Tile from './Tile.astro';
 
 const greeting = ['Hi', 'Aabhash,', "we're", 'building…'];
+const placesInGamesTile = 4;
 ---
 
 <nav class="tiles" aria-label="Sections">
-  <Tile label="Work" route="/work">
-    <span class="screen"><i></i><i></i><i></i></span>
-  </Tile>
-  <Tile label="About" route="/about">
-    <Image src={introVideo} alt="" widths={[280, 560]} sizes="280px" loading="eager" />
-    <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-2 14.500v-9l6 4.500-6 4.500Z"></path></svg>
-  </Tile>
-  <Tile label="Writing" route="/blog">
-    <span class="lines"><i></i><i></i><i></i><i></i></span>
-  </Tile>
-  <Tile label="Contact" route="/contact">
-    <span class="bubble">{greeting.map((word, index) => <Fragment><i style={`--turn:${index}`}>{word}</i>{' '}</Fragment>)}</span>
-  </Tile>
+  <div class="home">
+    <Tile label="Work" route="/work">
+      <span class="screen"><i></i><i></i><i></i></span>
+    </Tile>
+    <Tile label="About" route="/about">
+      <Image src={introVideo} alt="" widths={[280, 560]} sizes="280px" loading="eager" />
+      <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-2 14.500v-9l6 4.500-6 4.500Z"></path></svg>
+    </Tile>
+    <Tile label="Writing" route="/blog">
+      <span class="lines"><i></i><i></i><i></i><i></i></span>
+    </Tile>
+    <Tile label="Contact" route="/contact">
+      <span class="bubble">{greeting.map((word, index) => <Fragment><i style={`--turn:${index}`}>{word}</i>{' '}</Fragment>)}</span>
+    </Tile>
+    <details class="games">
+      <Tile label="Games">
+        <span class="places">
+          {Array.from({ length: placesInGamesTile }, (_, place) => (games[place] ? <GameIcon game={games[place].id} /> : <i />))}
+        </span>
+      </Tile>
+      <div class="folder">
+        <p>Games</p>
+        <ul>
+          {games.map(({ id, name, route }) => (
+            <li>
+              <a href={route}>
+                <GameIcon game={id} />
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  </div>
 </nav>
+
+<script>
+  const games = document.querySelector<HTMLDetailsElement>('.tiles .games')!;
+  const handle = games.querySelector('summary')!;
+  const pages = document.querySelectorAll<HTMLElement>('.tiles .home > a');
+
+  games.addEventListener('toggle', () => {
+    handle.ariaLabel = games.open ? 'Close Games' : 'Open Games';
+    for (const page of pages) page.inert = games.open;
+  });
+
+  addEventListener('keydown', ({ key }) => {
+    if (key !== 'Escape' || !games.open) return;
+    if (games.contains(document.activeElement)) handle.focus();
+    games.open = false;
+  });
+</script>
 
 <style>
   .tiles {
+    position: relative;
+    height: 100%;
+  }
+
+  .home {
     display: grid;
-    grid-template: 1fr 1fr / 1fr 1fr;
+    grid-template: 1fr 1fr calc(96 * var(--u)) / 1fr 1fr;
     gap: calc(8 * var(--u));
     height: 100%;
   }
 
-  .tiles > :global(:nth-child(1)) {
+  .home > :global(:nth-child(1)) {
     --tile: var(--home-secondary-accent);
     --ink: var(--home-text-strong);
   }
 
-  .tiles > :global(:nth-child(2)) {
+  .home > :global(:nth-child(2)) {
     --tile: var(--home-text-strong);
     --ink: var(--home-media-foreground);
     /* On the light part of the photo. */
     --label: var(--home-shadow-color);
   }
 
-  .tiles > :global(:nth-child(3)) {
+  .home > :global(:nth-child(3)) {
     --tile: var(--home-text-strong);
     --ink: var(--home-section-background);
   }
 
-  .tiles > :global(:nth-child(4)) {
+  .home > :global(:nth-child(4)) {
     --tile: var(--home-primary-accent);
     --ink: var(--home-shadow-color);
   }
 
-  :global([data-theme='dark']) .tiles > :global(:is(:nth-child(1), :nth-child(4))) {
+  /* A folder is see-through on a phone: a fifth of the way from the screen's black to white,
+     written out so that a test can read it. */
+  .games {
+    --tile: #333;
+    --ink: var(--home-media-foreground);
+
+    grid-column: 1 / -1;
+  }
+
+  .games > :global(.tile) {
+    height: 100%;
+  }
+
+  /* Keeps the tile's place in its row while the handle is away. */
+  .games[open] {
+    border-radius: calc(18 * var(--u));
+    background: var(--tile);
+  }
+
+  :global([data-theme='dark']) .home > :global(:is(:nth-child(1), :nth-child(4))) {
     --ink: var(--home-section-background);
+  }
+
+  .places {
+    position: absolute;
+    inset: calc(39 * var(--u)) calc(17 * var(--u)) calc(17 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .places > :global(*) {
+    width: auto;
+    height: min(100%, calc(46 * var(--u)));
+    aspect-ratio: 1;
+    border-radius: calc(11 * var(--u));
+  }
+
+  .places i {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  /* The open folder covers the tiles, and its handle is what lies beside the games: a tap there shuts it. */
+  .games[open] > :global(.tile) {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    height: auto;
+    border-radius: calc(18 * var(--u));
+    background: color-mix(in srgb, var(--home-shadow-color) 50%, transparent);
+    backdrop-filter: blur(calc(9 * var(--u)));
+    scale: none;
+    cursor: default;
+    animation: dim 0.28s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .games[open] > :global(.tile > *) {
+    visibility: hidden;
+  }
+
+  .folder {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: calc(14 * var(--u));
+    /* Only the games take a tap. One beside them reaches the handle below. */
+    pointer-events: none;
+    transform-origin: 50% 95%;
+    animation: grow 0.28s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .folder p {
+    margin: 0;
+    color: var(--home-media-foreground);
+    font: 500 calc(15 * var(--word)) / 1.3 'IBM Plex Mono', monospace;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .folder ul {
+    display: grid;
+    grid-template-columns: repeat(3, calc(52 * var(--u)));
+    gap: calc(14 * var(--u)) calc(12 * var(--u));
+    margin: 0;
+    padding: calc(18 * var(--u));
+    border-radius: calc(26 * var(--u));
+    background: color-mix(in srgb, var(--home-media-foreground) 16%, transparent);
+    list-style: none;
+    pointer-events: auto;
+  }
+
+  .folder a {
+    display: grid;
+    gap: calc(6 * var(--u));
+    justify-items: center;
+    color: var(--home-media-foreground);
+    font: 500 calc(11 * var(--word)) / 1.2 Poppins, system-ui, sans-serif;
+    text-decoration: none;
+    transition: scale 0.2s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .folder a:active {
+    scale: 0.92;
+  }
+
+  .folder a :global(svg) {
+    width: calc(52 * var(--u));
+    height: calc(52 * var(--u));
+    border-radius: calc(13 * var(--u));
+  }
+
+  @keyframes dim {
+    from { opacity: 0; }
+  }
+
+  @keyframes grow {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
+  }
+
+  /* The drawn phone's screen, as landing_widget_grid.dart lays it out: the pages, and 38 of the
+     Games tile's 132 showing below them. It scrolls out to the screen's own edge. */
+  @media (width >= 1000px) {
+    .home {
+      grid-template-rows: repeat(2, calc(216.5 * var(--u))) calc(132 * var(--u));
+      height: calc(100% + 12 * var(--u));
+      margin: calc(-6 * var(--u));
+      padding: calc(6 * var(--u));
+      border-radius: calc(24 * var(--u));
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .tiles {
+      height: calc(487 * var(--u));
+    }
+
+    .games[open] > :global(.tile) {
+      inset: calc(-6 * var(--u));
+      border-radius: calc(24 * var(--u));
+    }
   }
 
   i {
@@ -214,7 +405,9 @@ const greeting = ['Hi', 'Aabhash,', "we're", 'building…'];
 
   @media (prefers-reduced-motion: reduce) {
     i,
-    img {
+    img,
+    .folder,
+    .games > :global(.tile) {
       animation: none !important;
     }
   }
