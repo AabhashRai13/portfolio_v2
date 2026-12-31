@@ -102,7 +102,10 @@ and `test:phone` at the last whole site. Every pull request runs all of them.
 ## Release it
 
 1. Open a pull request into `development`. The checks run there.
-2. Merge `development` into `main`. That tests the release once more, deploys it to Hostinger,
+2. Check in EmailJS, under Account > Security, that sending does not require the private key.
+   Both contact forms send from the browser, which must never hold that key, and no test here
+   can see the setting.
+3. Merge `development` into `main`. That tests the release once more, deploys it to Hostinger,
    and then compares every file on the live site with what was sent.
 
 | To | Do this |
