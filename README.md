@@ -109,7 +109,7 @@ and `test:phone` at the last whole site. Every pull request runs all of them.
 | --- | --- |
 | Publish a new or changed post | Nothing. A daily check deploys when the published posts have changed. To publish at once, run **Deploy the live site** from the Actions tab |
 | Take a post down | Unpublish it, and run the same workflow with its slug in `removed_posts` |
-| Go back to an earlier release | Run it with `rollback_to` set to a release id. The last five are on the `site-releases` pre-release |
+| Go back to an earlier release | Run it with `rollback_to` set to a release id. The last five are on the `site-releases` pre-release. If the site is down, tick `accept_post_changes` too, because nothing then says which posts are up |
 | Change the function or the Firestore rules | `firebase deploy --only functions` or `firebase deploy --only firestore`. A deploy of the site leaves them alone |
 
 ## Find your way around

@@ -10,11 +10,12 @@ import '../../tool/release/release_manifest.dart';
 import '../helpers/sample_release.dart';
 import '../helpers/stand_in_tools.dart';
 
-/// Answers as the live site does for its manifest.
+/// Answers as the live site does for its manifest, or not at all.
 const _curlStandIn = r'''
 #!/usr/bin/env bash
 echo "$LIVE_MANIFEST" > live-manifest.json
 printf '%s' "$LIVE_STATUS"
+[ "$LIVE_STATUS" != 000 ]
 ''';
 
 /// Notes what it is asked, and fails at anything with the words of FAILING.
@@ -163,6 +164,36 @@ void main() {
         allOf(isNot(contains('flutter build')), isNot(contains('npm'))),
       );
     });
+
+    for (final (trouble, status, shown) in [
+      ('answers with an error', '500', 'Internal Server Error'),
+      ('does not answer', '000', ''),
+      ('shows a page for every address', '200', '<html></html>'),
+    ]) {
+      group('while the site $trouble', () {
+        setUp(() {
+          environment
+            ..['LIVE_STATUS'] = status
+            ..['LIVE_MANIFEST'] = shown;
+        });
+
+        test('a deploy stops before it builds anything', () {
+          expect(runAll(), 'See what is live');
+          expect(asked(), isNot(contains('flutter build')));
+          expect(run('See what is live').stdout, contains('::error::'));
+        });
+
+        test('a stored release can be put back', () {
+          goBack();
+          expect(run('See what is live').stdout, contains('::warning::'));
+          expect(runAll(), endOfRollback);
+          expect(
+            asked(),
+            allOf(isNot(contains('--live')), contains('--delete')),
+          );
+        });
+      });
+    }
   });
 
   group('a release that goes live and fails its check', () {
@@ -224,11 +255,6 @@ void main() {
       final result = run(step);
       expect(result.exitCode, isNot(0));
       expect(result.stdout, isNot(contains('is not stored')));
-    });
-
-    test('is absent only when the site says so', () {
-      environment['LIVE_STATUS'] = '503';
-      expect(run(step).exitCode, 1);
     });
   });
 }

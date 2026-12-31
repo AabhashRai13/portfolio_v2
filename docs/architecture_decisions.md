@@ -136,6 +136,10 @@ release id. The ids are on the `site-releases` pre-release and in the live
 `deploy-manifest.json`. A stored release may have failed its check, so look at its run
 first. A rollback builds nothing. The next deploy of `main` replaces it.
 
+A deploy stops when the live site does not say which release it is, because it could then
+drop a post without anyone noticing. A rollback goes on, since a broken site may be the
+reason for it, but only with `accept_post_changes`.
+
 ## Copies of the site stay quiet
 
 Anywhere but `aabhashrai.com`, the app records no visits, likes or comments, and sends
