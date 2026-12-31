@@ -102,8 +102,8 @@ and `test:phone` at the last whole site. Every pull request runs all of them.
 ## Release it
 
 1. Open a pull request into `development`. The checks run there.
-2. Merge `development` into `main`. That deploys to Hostinger, and then compares every file on
-   the live site with what was sent.
+2. Merge `development` into `main`. That tests the release once more, deploys it to Hostinger,
+   and then compares every file on the live site with what was sent.
 
 | To | Do this |
 | --- | --- |

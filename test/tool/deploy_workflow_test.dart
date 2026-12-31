@@ -156,6 +156,18 @@ void main() {
       expect(asked(), contains('--delete'));
     });
 
+    for (final (check, step) in [
+      ('test:browser', 'Write the HTML pages'),
+      ('test:phone', 'Use the real phone on the home page'),
+    ]) {
+      test('a release that fails $check is neither stored nor sent', () {
+        environment['FAILING'] = 'npm run $check';
+        expect(runAll(), step);
+        expect(stored(), isEmpty);
+        expect(asked(), isNot(contains('lftp -c')));
+      });
+    }
+
     test('a rollback builds and tests nothing', () {
       goBack();
       expect(runAll(), endOfRollback);
@@ -213,6 +225,8 @@ void main() {
 
   test('no step that waits for others can hold up later deploys for hours', () {
     for (final name in [
+      'Write the HTML pages',
+      'Use the real phone on the home page',
       'Upload',
       'Check the live site',
     ]) {

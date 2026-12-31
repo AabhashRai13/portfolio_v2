@@ -123,6 +123,7 @@ jobs:
 
       - name: Write the HTML pages
         if: env.ROLLBACK_TO == ''
+        timeout-minutes: 15
         working-directory: site
         env:
           PUBLIC_APP_CHECK_SITE_KEY: ${{ secrets.FIREBASE_APP_CHECK_WEB_SITE_KEY }}
@@ -132,6 +133,7 @@ jobs:
         run: |
           npm run build
           npm run test:pages
+          npm run test:browser
 
       - name: Build the release
         if: env.ROLLBACK_TO == ''
@@ -141,6 +143,12 @@ jobs:
           previous=()
           [ ! -d build/live ] || previous=(--previous build/live)
           dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
+
+      - name: Use the real phone on the home page
+        if: env.ROLLBACK_TO == ''
+        timeout-minutes: 10
+        working-directory: site
+        run: npm run test:phone
 
       # Before the upload, because a release that then goes wrong is live and
       # the next deploy still needs it.

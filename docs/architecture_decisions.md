@@ -129,6 +129,9 @@ working. The home page waits for the rules because older ones answer every addre
 app with it.
 `blog-media/`, where blog images are uploaded by hand, is never touched.
 
+A merge deploys whether or not its checks have finished, so the deploy runs the tests
+again, the pages and the phone in Chrome included, before it stores anything.
+
 Each release is stored before it is uploaded, so one that goes wrong half way can still
 be fetched. After the upload every file on the live site is compared with what was sent.
 To go back, run "Deploy the live site" from the Actions tab with `rollback_to` set to a
