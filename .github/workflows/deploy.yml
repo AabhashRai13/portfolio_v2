@@ -69,6 +69,7 @@ jobs:
       # Only a clear "not there" counts as a first deploy. Anything else that
       # goes wrong stops here, before the site is touched.
       - name: See what is live
+        id: live
         run: |
           status=$(curl -sS --retry 3 -o live-manifest.json -w '%{http_code}' "$SITE/deploy-manifest.json")
           case "$status" in
@@ -83,7 +84,7 @@ jobs:
               ;;
             404)
               echo "The site has no manifest yet. Files this release does not have stay until the next deploy."
-              echo "KEEP_UNLISTED=1" >> "$GITHUB_ENV"
+              echo "keep_unlisted=1" >> "$GITHUB_OUTPUT"
               ;;
             *)
               echo "::error::The site answered $status for its manifest."
@@ -155,6 +156,7 @@ jobs:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          KEEP_UNLISTED: ${{ steps.live.outputs.keep_unlisted }}
         run: tool/upload_release.sh build/release domains/aabhashrai.com/public_html public_html .
 
       - name: Check the live site

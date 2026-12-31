@@ -74,7 +74,7 @@ void main() {
       release.path,
       ...folders ?? [environment['REMOTE'] ?? '.'],
     ],
-    environment: {'UPLOAD_PAUSE': '0', ...environment},
+    environment: {'UPLOAD_PAUSE': '0', 'KEEP_UNLISTED': '', ...environment},
   );
 
   group('in order', () {

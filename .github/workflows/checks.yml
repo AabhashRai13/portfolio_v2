@@ -45,6 +45,14 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
+      # A deploy runs these tests too, and nothing it knows about the live site
+      # may change what they find.
+      - name: Test the release tools as a deploy does
+        env:
+          KEEP_UNLISTED: 1
+          LIVE: 20261229T032254Z-2817c1a
+        run: flutter test test/tool
+
       - name: Test what only a browser can show
         timeout-minutes: 10
         run: flutter test --platform chrome test/features/bunk/presentation/engine/sound_address_test.dart
