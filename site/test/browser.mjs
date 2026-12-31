@@ -33,6 +33,7 @@ function answer(request) {
 async function servedFile(pathname) {
   if (pathname === '/flutter_bootstrap.js' && services.flutter) return { type: 'text/javascript', body: services.flutter };
   const file = builtFile(pathname);
+  if (services.lost && file.body.includes(services.lost)) return undefined;
   if (services.late && file.body.includes(services.late)) await aMoment();
   return services.edit && file.type.startsWith('text/') ? { ...file, body: services.edit(file.body.toString()) } : file;
 }
@@ -142,6 +143,20 @@ test('an early sign-up waits until it can prove where it comes from', async (t) 
   assert.match(await said(page, '[data-newsletter]'), /on the list/);
   await page.until(`!document.querySelector('[data-love]').hidden`);
   if (!requests.some(({ url }) => url.includes('recaptcha'))) return t.skip('this build has no App Check key');
+  const [{ headers }] = sentTo('subscribeToNewsletter');
+  assert.ok(Object.keys(headers).some((name) => /^x-firebase-appcheck$/i.test(name)), 'sent without a token');
+});
+
+test('a sign-up that failed without App Check can be tried again', async (t) => {
+  services.lost = 'exchangeRecaptchaEnterpriseToken';
+  const page = await open(t, address);
+  await fill(page, '[data-newsletter]', { email: 'reader@example.com' });
+  const answer = await said(page, '[data-newsletter]');
+  if (/on the list/.test(answer)) return t.skip('this build has no App Check key');
+  assert.match(answer, /try again later/);
+  delete services.lost;
+  await fill(page, '[data-newsletter]', { email: 'reader@example.com' });
+  assert.match(await said(page, '[data-newsletter]'), /on the list/);
   const [{ headers }] = sentTo('subscribeToNewsletter');
   assert.ok(Object.keys(headers).some((name) => /^x-firebase-appcheck$/i.test(name)), 'sent without a token');
 });
