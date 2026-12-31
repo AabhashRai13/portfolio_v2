@@ -123,11 +123,14 @@ class LiveCheck {
     ReleaseManifest manifest,
     List<String> notes,
   ) async {
-    for (final folder in manifest.appFolders) {
-      final path = '/$folder/main.dart.js';
-      final cache = (await _ask(path, method: 'HEAD'))?.cache;
+    final oneOfEachFolder = [
+      for (final folder in manifest.appFolders) '$folder/main.dart.js',
+      ?manifest.files.keys.where(HtmlSite.isAsset).firstOrNull,
+    ];
+    for (final path in oneOfEachFolder) {
+      final cache = (await _ask('/$path', method: 'HEAD'))?.cache;
       if (cache == null || !cache.contains('immutable')) {
-        notes.add('$path is not kept for a year: ${cache ?? 'no rule'}.');
+        notes.add('/$path is not kept for a year: ${cache ?? 'no rule'}.');
       }
     }
   }
@@ -147,16 +150,19 @@ class LiveCheck {
     ]);
   }
 
-  /// Shared hosting refuses a request now and then, so an error of the server
-  /// counts only once it stays.
+  /// Shared hosting fails or turns a request away now and then, so that counts
+  /// only once it stays.
   Future<_Answer?> _ask(String path, {String method = 'GET'}) async {
     for (var attempt = 1; ; attempt++) {
       final answer = await _askOnce(path, method);
-      final isSettled = answer != null && answer.status < 500;
+      final isSettled = answer != null && !_mayPass(answer.status);
       if (isSettled || attempt == _attempts) return answer;
       await Future<void>.delayed(pause * attempt);
     }
   }
+
+  static bool _mayPass(int status) =>
+      status >= 500 || status == HttpStatus.tooManyRequests;
 
   Future<_Answer?> _askOnce(String path, String method) async {
     try {

@@ -11,7 +11,13 @@ const siteKey: string | undefined = import.meta.env.PUBLIC_APP_CHECK_SITE_KEY;
 let checking: Promise<void> | undefined;
 
 /** Lets every later request prove to Firebase that it comes from the real site. */
-export const checkApp = () => (checking ??= startChecking());
+export function checkApp(): Promise<void> {
+  checking ??= startChecking().catch((error) => {
+    checking = undefined;
+    throw error;
+  });
+  return checking;
+}
 
 async function startChecking(): Promise<void> {
   if (!isLive || !siteKey) return;

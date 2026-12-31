@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'apache_site.dart';
 
-enum _Trouble { refuses, ignores }
+enum _Trouble { refuses, limits, ignores }
 
 /// Stands before a site and passes requests on, except those it is told to
-/// refuse with a 503 or to leave without an answer.
+/// refuse with a 503, to turn away as too many, or to leave without an answer.
 class UnsteadyServer {
   UnsteadyServer._(this._server, this._site) {
     _server.listen(_answer);
@@ -27,6 +27,7 @@ class UnsteadyServer {
 
   void refuseOnce(String path) => _once[path] = _Trouble.refuses;
   void refuseAlways(String path) => _always[path] = _Trouble.refuses;
+  void limitOnce(String path) => _once[path] = _Trouble.limits;
   void ignoreOnce(String path) => _once[path] = _Trouble.ignores;
   void ignoreAlways(String path) => _always[path] = _Trouble.ignores;
 
@@ -39,6 +40,8 @@ class UnsteadyServer {
         return;
       case _Trouble.refuses:
         request.response.statusCode = HttpStatus.serviceUnavailable;
+      case _Trouble.limits:
+        request.response.statusCode = HttpStatus.tooManyRequests;
       case null:
         await _passOn(request);
     }

@@ -24,6 +24,7 @@ export async function openChrome(answer) {
       `--user-data-dir=${profile}`,
       '--no-first-run',
       '--disable-background-networking',
+      '--disable-features=BackForwardCache',
       '--disable-web-security',
       '--host-resolver-rules=MAP * ~NOTFOUND',
       'about:blank',
@@ -79,6 +80,8 @@ export async function openChrome(answer) {
     const gone = new Promise((resolve) => chrome.once('exit', resolve));
     chrome.kill();
     await gone;
+    // On a Mac the updater that Chrome starts would keep this open for minutes.
+    chrome.stderr.destroy();
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   }
   return { openPage, close };

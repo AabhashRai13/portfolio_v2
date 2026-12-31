@@ -93,6 +93,13 @@ void main() {
       expect(report.problems, isEmpty);
     });
 
+    test('may turn a request away once for being one too many', () async {
+      final report = await check(
+        trouble: (server) => server.limitOnce('/robots.txt'),
+      );
+      expect(report.problems, isEmpty);
+    });
+
     test('may leave a request without an answer once', () async {
       final report = await check(
         trouble: (server) => server.ignoreOnce('/robots.txt'),
@@ -157,6 +164,15 @@ void main() {
       final report = await check();
       expect(report.problems, isEmpty);
       expect(report.notes.single, contains('is not kept for a year'));
+    });
+
+    test('is noted when browsers would not keep the styles', () async {
+      File('${live.path}/_astro/.htaccess').deleteSync();
+      final report = await check();
+      expect(report.problems, isEmpty);
+      expect(report.notes, [
+        '/_astro/style.1.css is not kept for a year: no rule.',
+      ]);
     });
   });
 }

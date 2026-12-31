@@ -129,12 +129,20 @@ working. The home page waits for the rules because older ones answer every addre
 app with it.
 `blog-media/`, where blog images are uploaded by hand, is never touched.
 
+A merge deploys whether or not its checks have finished, so the deploy runs the tests
+again, the pages and the phone in Chrome included, before it stores anything. Those two
+get a second try: they play gestures in real time, and a busy runner can spoil one.
+
 Each release is stored before it is uploaded, so one that goes wrong half way can still
 be fetched. After the upload every file on the live site is compared with what was sent.
 To go back, run "Deploy the live site" from the Actions tab with `rollback_to` set to a
 release id. The ids are on the `site-releases` pre-release and in the live
 `deploy-manifest.json`. A stored release may have failed its check, so look at its run
 first. A rollback builds nothing. The next deploy of `main` replaces it.
+
+A deploy stops when the live site does not say which release it is, because it could then
+drop a post without anyone noticing. A rollback goes on, since a broken site may be the
+reason for it, but only with `accept_post_changes`.
 
 ## Copies of the site stay quiet
 

@@ -35,6 +35,13 @@ echo "$call" >> "$CALLS"
 [ "$call" != "${FAIL_ON:-}" ]
 ''';
 
+/// Notes every file of each part it is told to send.
+const _fileNotingStandIn = r'''
+#!/usr/bin/env bash
+part=$(printf '%s' "$2" | sed -n 's#.*lcd \([^;]*\);.*#\1#p')
+[ -z "$part" ] || (cd "$part" && find . -type f) >> "$SENT"
+''';
+
 /// Loses the server when the part named [before] is due, and is otherwise the
 /// real lftp.
 String _lftpThatLosesTheServer(String realLftp, {String before = 'pages'}) =>
@@ -74,7 +81,7 @@ void main() {
       release.path,
       ...folders ?? [environment['REMOTE'] ?? '.'],
     ],
-    environment: {'UPLOAD_PAUSE': '0', ...environment},
+    environment: {'UPLOAD_PAUSE': '0', 'KEEP_UNLISTED': '', ...environment},
   );
 
   group('in order', () {
@@ -158,6 +165,20 @@ void main() {
       expect(calls.readAsLinesSync(), isNot(contains('delete')));
     });
 
+    test('a first upload sends every file, and only once', () async {
+      final sent = File('${home.path}/sent')..createSync();
+      await upload({
+        ...environment,
+        'PATH': pathWith({'lftp': _fileNotingStandIn}, within: home),
+        'SENT': sent.path,
+        'KEEP_UNLISTED': '1',
+      });
+      expect(
+        sent.readAsLinesSync(),
+        unorderedEquals(filesIn(release).keys.map((path) => './$path')),
+      );
+    });
+
     test('a folder that is not a release is not sent', () async {
       File('${release.path}/deploy-manifest.json').deleteSync();
       expect((await upload(environment)).exitCode, 1);
@@ -203,6 +224,14 @@ void main() {
       expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
       expect(onServer().remove('blog-media/cover.png'), isNotNull);
       expect(onServer()..remove('blog-media/cover.png'), inRelease());
+    });
+
+    test('a first upload adds every file and leaves the old ones', () async {
+      putFiles(server, {'main.dart.js': 'an old app'});
+      final before = onServer();
+      final result = await upload({...environment, 'KEEP_UNLISTED': '1'});
+      expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+      expect(onServer(), {...before, ...inRelease()});
     });
 
     test('an older file of the same size replaces a newer one', () async {

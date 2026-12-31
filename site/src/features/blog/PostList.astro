@@ -54,8 +54,18 @@ import { dateOf, posts, readTimeOf, routeOf } from './posts';
 <script>
   const order = document.querySelector('select')!;
   const stories = document.querySelector('.stories')!;
+  const recentFirst = [...stories.children];
+  const oldestFirst = [...recentFirst].reverse();
+
+  function arrange() {
+    const chosen = order.value === 'oldest' ? oldestFirst : recentFirst;
+    if (stories.firstElementChild !== chosen[0]) stories.append(...chosen);
+  }
+
   order.hidden = false;
-  order.addEventListener('change', () => stories.append(...[...stories.children].reverse()));
+  order.addEventListener('change', arrange);
+  // Chrome brings an earlier choice back only after this script has run.
+  window.addEventListener('load', arrange);
 </script>
 
 <style>

@@ -67,29 +67,28 @@ jobs:
       - run: flutter pub get
 
       # Only a clear "not there" counts as a first deploy. Anything else that
-      # goes wrong stops here, before the site is touched.
+      # goes wrong stops here, before the site is touched. A rollback goes on,
+      # because a broken site may be the very reason for it.
       - name: See what is live
+        id: live
         run: |
-          status=$(curl -sS --retry 3 -o live-manifest.json -w '%{http_code}' "$SITE/deploy-manifest.json")
-          case "$status" in
-            200)
-              live=$(jq -re .id live-manifest.json)
-              echo "Live now: $live"
-              echo "LIVE=$live" >> "$GITHUB_ENV"
-              tool/release_store.sh fetch "$live" build/live || {
-                [ $? -eq 3 ] || exit 1
-                echo "::warning::$live is not stored, so pages already open may need a reload."
-              }
-              ;;
-            404)
-              echo "The site has no manifest yet. Files this release does not have stay until the next deploy."
-              echo "KEEP_UNLISTED=1" >> "$GITHUB_ENV"
-              ;;
-            *)
-              echo "::error::The site answered $status for its manifest."
-              exit 1
-              ;;
-          esac
+          status=$(curl -sS --retry 3 --max-time 30 -o live-manifest.json -w '%{http_code}' "$SITE/deploy-manifest.json") || status=nothing
+          if [ "$status" = 200 ] && live=$(jq -re .id live-manifest.json); then
+            echo "Live now: $live"
+            echo "LIVE=$live" >> "$GITHUB_ENV"
+            tool/release_store.sh fetch "$live" build/live || {
+              [ $? -eq 3 ] || exit 1
+              echo "::warning::$live is not stored, so pages already open may need a reload."
+            }
+          elif [ "$status" = 404 ]; then
+            echo "The site has no manifest yet. Files this release does not have stay until the next deploy."
+            echo "keep_unlisted=1" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ROLLBACK_TO" ]; then
+            echo "::warning::The site answered $status for its manifest. Going back without knowing what is live, so pages already open may need a reload."
+          else
+            echo "::error::The site answered $status for its manifest, so nothing was changed. If a release broke it, run this workflow with rollback_to and accept_post_changes."
+            exit 1
+          fi
 
       - name: Fetch the release to put back
         if: env.ROLLBACK_TO != ''
@@ -122,8 +121,11 @@ jobs:
           [ -z "${LIVE:-}" ] || live=(--live ../live-manifest.json)
           node tools/snapshot.mjs "${live[@]}" --removed "${REMOVED_POSTS:-}"
 
+      # The tests in a browser play gestures in real time, and a busy runner can
+      # spoil one. They get a second try; a page that is broken fails it too.
       - name: Write the HTML pages
         if: env.ROLLBACK_TO == ''
+        timeout-minutes: 15
         working-directory: site
         env:
           PUBLIC_APP_CHECK_SITE_KEY: ${{ secrets.FIREBASE_APP_CHECK_WEB_SITE_KEY }}
@@ -133,6 +135,7 @@ jobs:
         run: |
           npm run build
           npm run test:pages
+          npm run test:browser || npm run test:browser
 
       - name: Build the release
         if: env.ROLLBACK_TO == ''
@@ -142,6 +145,12 @@ jobs:
           previous=()
           [ ! -d build/live ] || previous=(--previous build/live)
           dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)" "${previous[@]}"
+
+      - name: Use the real phone on the home page
+        if: env.ROLLBACK_TO == ''
+        timeout-minutes: 10
+        working-directory: site
+        run: npm run test:phone || npm run test:phone
 
       # Before the upload, because a release that then goes wrong is live and
       # the next deploy still needs it.
@@ -155,13 +164,14 @@ jobs:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          KEEP_UNLISTED: ${{ steps.live.outputs.keep_unlisted }}
         run: tool/upload_release.sh build/release domains/aabhashrai.com/public_html public_html .
 
       - name: Check the live site
         timeout-minutes: 15
         run: |
           if ! dart run tool/verify_live.dart "$SITE" build/release; then
-            echo "::error::The live site does not match this release. To go back, run this workflow with rollback_to: ${LIVE:-none stored yet}"
+            echo "::error::The live site does not match this release. To go back, run this workflow with rollback_to: ${LIVE:-an older id on the site-releases pre-release, if there is one}"
             exit 1
           fi
 
