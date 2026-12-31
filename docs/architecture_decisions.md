@@ -130,7 +130,8 @@ app with it.
 `blog-media/`, where blog images are uploaded by hand, is never touched.
 
 A merge deploys whether or not its checks have finished, so the deploy runs the tests
-again, the pages and the phone in Chrome included, before it stores anything.
+again, the pages and the phone in Chrome included, before it stores anything. Those two
+get a second try: they play gestures in real time, and a busy runner can spoil one.
 
 Each release is stored before it is uploaded, so one that goes wrong half way can still
 be fetched. After the upload every file on the live site is compared with what was sent.

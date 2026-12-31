@@ -18,12 +18,14 @@ printf '%s' "$LIVE_STATUS"
 [ "$LIVE_STATUS" != 000 ]
 ''';
 
-/// Notes what it is asked, and fails at anything with the words of FAILING.
+/// Notes what it is asked, and fails at anything with the words of FAILING:
+/// always, or as many times as FAILURES says.
 const _notingStandIn = r'''
 #!/usr/bin/env bash
 asked="$(basename "$0") $*"
 echo "$asked" >> "$CALLS"
-[[ -z ${FAILING:-} || $asked != *"$FAILING"* ]]
+[[ -n ${FAILING:-} && $asked == *"$FAILING"* ]] || exit 0
+[ -n "${FAILURES:-}" ] && [ "$(grep -cF "$FAILING" "$CALLS")" -gt "$FAILURES" ]
 ''';
 
 /// The steps of the deploy, run as GitHub runs them but with stand-ins for
@@ -165,6 +167,13 @@ void main() {
         expect(runAll(), step);
         expect(stored(), isEmpty);
         expect(asked(), isNot(contains('lftp -c')));
+      });
+
+      test('a release that fails $check only once goes on', () {
+        environment
+          ..['FAILING'] = 'npm run $check'
+          ..['FAILURES'] = '1';
+        expect(runAll(), endOfDeploy);
       });
     }
 

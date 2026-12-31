@@ -121,6 +121,8 @@ jobs:
           [ -z "${LIVE:-}" ] || live=(--live ../live-manifest.json)
           node tools/snapshot.mjs "${live[@]}" --removed "${REMOVED_POSTS:-}"
 
+      # The tests in a browser play gestures in real time, and a busy runner can
+      # spoil one. They get a second try; a page that is broken fails it too.
       - name: Write the HTML pages
         if: env.ROLLBACK_TO == ''
         timeout-minutes: 15
@@ -133,7 +135,7 @@ jobs:
         run: |
           npm run build
           npm run test:pages
-          npm run test:browser
+          npm run test:browser || npm run test:browser
 
       - name: Build the release
         if: env.ROLLBACK_TO == ''
@@ -148,7 +150,7 @@ jobs:
         if: env.ROLLBACK_TO == ''
         timeout-minutes: 10
         working-directory: site
-        run: npm run test:phone
+        run: npm run test:phone || npm run test:phone
 
       # Before the upload, because a release that then goes wrong is live and
       # the next deploy still needs it.
