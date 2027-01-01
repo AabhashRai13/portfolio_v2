@@ -12,6 +12,7 @@ import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
 import 'package:my_portfolio/features/contact/presentation/views/contact_section_view.dart';
 import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
+import 'package:my_portfolio/features/landing/domain/models/phone_game.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_icon.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_link.dart';
@@ -501,6 +502,19 @@ void main() {
         tester.widget<Transform>(phone).transform.getTranslation().x.abs(),
         lessThan(1),
       );
+    });
+
+    testWidgets('every game has a picture, and it loads', (tester) async {
+      await openGames(tester);
+      final pictures = find.descendant(
+        of: find.byType(LandingGameLink),
+        matching: find.byType(Image),
+      );
+      expect(pictures, findsNWidgets(PhoneGame.values.length));
+      for (final picture in pictures.evaluate()) {
+        final image = (picture.widget as Image).image;
+        await tester.runAsync(() => precacheImage(image, picture));
+      }
     });
 
     testWidgets('a game in the folder is a link to its page', (tester) async {

@@ -419,11 +419,11 @@ for (const [width, height] of [[1440, 900], [1366, 641], [1000, 625], [1093, 513
   });
 }
 
-test('the words on the tiles can be read, in both themes', async (t) => {
+test('the words on every tile without a photo behind them can be read, in both themes', async (t) => {
   const page = await open(t, `${live}/`, { width: 390, height: 844 });
   for (const theme of ['light', 'dark']) {
     await page.run(`document.documentElement.dataset.theme = '${theme}'`);
-    const tiles = await page.run(`[...document.querySelectorAll('.tiles .tile:not(:has(img))')].map((tile) => ({
+    const tiles = await page.run(`[...document.querySelectorAll('.tiles .tile:not([href="/about"])')].map((tile) => ({
       name: tile.querySelector('.label').textContent,
       behind: getComputedStyle(tile).backgroundColor,
       words: getComputedStyle(tile.querySelector('.label')).color,
