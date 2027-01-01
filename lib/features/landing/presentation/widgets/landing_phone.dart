@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsHitTestBehavior;
+
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
@@ -13,6 +15,11 @@ class LandingPhone extends StatelessWidget {
   final Widget child;
   final LandingPhoneMotionController motion;
   final bool interactive;
+
+  static const Size size = Size(300, 550);
+
+  /// The room between the edge of the screen and what is shown on it.
+  static const double screenInset = 6;
 
   static const Key motionKey = ValueKey<String>('landing-phone-motion');
 
@@ -49,7 +56,14 @@ class LandingPhone extends StatelessWidget {
         key: motionKey,
         alignment: Alignment.center,
         transform: motion.transform,
-        child: frame,
+        // The box around the phone lets every pointer through to the page. This
+        // is where the browser stops one for Flutter.
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          hitTestBehavior: SemanticsHitTestBehavior.opaque,
+          child: frame,
+        ),
       ),
       child: MouseRegion(
         onEnter: (_) => motion.setHovered(isHovered: true),
@@ -57,6 +71,9 @@ class LandingPhone extends StatelessWidget {
         onExit: (_) => motion.setHovered(isHovered: false),
         child: GestureDetector(
           behavior: HitTestBehavior.translucent,
+          // It would come and go with [interactive]. The web engine then moves
+          // the elements inside, and the browser takes the focus off them.
+          excludeFromSemantics: true,
           onPanStart: interactive
               ? (details) => motion.onPanStart(
                   details,
@@ -65,9 +82,8 @@ class LandingPhone extends StatelessWidget {
               : null,
           onPanUpdate: interactive ? motion.onPanUpdate : null,
           onPanEnd: interactive ? motion.onPanEnd : null,
-          child: SizedBox(
-            width: 300,
-            height: 550,
+          child: SizedBox.fromSize(
+            size: size,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -138,7 +154,7 @@ class LandingPhone extends StatelessWidget {
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(24),
                               child: Padding(
-                                padding: const EdgeInsets.all(6),
+                                padding: const EdgeInsets.all(screenInset),
                                 child: child,
                               ),
                             ),

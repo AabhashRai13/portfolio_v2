@@ -1,0 +1,66 @@
+.form-card p {
+  margin: 0;
+  color: var(--blog-text-secondary);
+  font-size: 15px;
+}
+
+.form-card {
+  display: grid;
+  gap: 18px;
+  padding: 32px;
+  border-radius: 24px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+form :is(input, textarea) {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--blog-text-muted);
+  border-radius: 12px;
+  background: var(--blog-surface-subtle);
+  font-weight: 400;
+}
+
+form button,
+.pill {
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--home-text-strong);
+  color: var(--home-section-background);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pill {
+  border-radius: 999px;
+}
+
+form button:disabled,
+.pill:disabled {
+  opacity: 0.75;
+  cursor: default;
+}
+
+.feedback:empty {
+  display: none;
+}
+
+.feedback {
+  flex-basis: 100%;
+  font-weight: 700;
+}

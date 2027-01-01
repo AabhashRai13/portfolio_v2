@@ -1,0 +1,26 @@
+---
+import Article from '../../features/blog/article/Article.astro';
+import { postPage } from '../../features/blog/page-info';
+import { posts, type Post } from '../../features/blog/posts';
+import Page from '../../shared/layout/Page.astro';
+import { addressOf } from '../../shared/site';
+
+export const getStaticPaths = () => posts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+---
+
+<Page {...postPage(post)}>
+  <Fragment slot="head">
+    <meta property="article:published_time" content={post.publishedAt} />
+    <meta property="article:modified_time" content={post.modifiedAt} />
+    <meta property="article:author" content={addressOf('/')} />
+    {post.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+  </Fragment>
+
+  <Article post={post} />
+</Page>

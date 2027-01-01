@@ -1,0 +1,76 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/painting.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:my_portfolio/constants/sns_links.dart';
+import 'package:my_portfolio/core/resources/styles/home_palette.dart';
+import 'package:my_portfolio/firebase_options.dart';
+
+Map<String, dynamic> _shared(String name) =>
+    jsonDecode(File('shared/$name.json').readAsStringSync())
+        as Map<String, dynamic>;
+
+Map<String, dynamic> _palette(String name) =>
+    _shared('palettes')[name] as Map<String, dynamic>;
+
+/// The HTML pages take these from `shared/`, and the app still has its own.
+void main() {
+  test('the app and the HTML pages use the same colours', () {
+    final home = _palette('home');
+    expect(home['light'], _containsColours(HomePalette.light));
+    expect(home['dark'], _containsColours(HomePalette.dark));
+  });
+
+  test('the app and the HTML pages give the same contact details', () {
+    final site = _shared('site');
+    expect(SnsLinks.email, site['email']);
+    expect(SnsLinks.resume, site['resume']);
+    expect(site['profiles'], {
+      'github': SnsLinks.github,
+      'linkedin': SnsLinks.linkedIn,
+      'instagram': SnsLinks.instagram,
+    });
+  });
+
+  test('the app and the HTML pages use the same Firebase project', () {
+    const options = DefaultFirebaseOptions.web;
+    expect(_shared('site')['firebase'], {
+      'apiKey': options.apiKey,
+      'appId': options.appId,
+      'messagingSenderId': options.messagingSenderId,
+      'projectId': options.projectId,
+      'authDomain': options.authDomain,
+      'storageBucket': options.storageBucket,
+    });
+  });
+}
+
+/// The pages have more colours, which the app never draws.
+Matcher _containsColours(HomePalette palette) => allOf([
+  for (final MapEntry(key: name, value: colour) in _homeColours(
+    palette,
+  ).entries)
+    containsPair(name, _hex(colour)),
+]);
+
+/// CSS puts the opacity last, and leaves it out of a solid colour.
+String _hex(Color colour) {
+  final digits = colour.toARGB32().toRadixString(16).padLeft(8, '0');
+  final opacity = digits.substring(0, 2);
+  return '#${digits.substring(2)}${opacity == 'ff' ? '' : opacity}'
+      .toUpperCase();
+}
+
+Map<String, Color> _homeColours(HomePalette palette) => {
+  'sectionBackground': palette.sectionBackground,
+  'surfaceCard': palette.surfaceCard,
+  'surfaceMuted': palette.surfaceMuted,
+  'textStrong': palette.textStrong,
+  'textSecondary': palette.textSecondary,
+  'primaryAccent': palette.primaryAccent,
+  'secondaryAccent': palette.secondaryAccent,
+  'shadowColor': palette.shadowColor,
+  'linkActive': palette.linkActive,
+  'mediaForeground': palette.mediaForeground,
+};

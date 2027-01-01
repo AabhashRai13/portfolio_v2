@@ -1,0 +1,72 @@
+---
+import '@fontsource-variable/lora/wght.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
+
+import '../../../shared/ui/paper.css';
+import '../labels.css';
+import './article.css';
+import './prose.css';
+import { site } from '../../../shared/site';
+import NewsletterForm from '../../newsletter/NewsletterForm.astro';
+import CoverPicture from '../CoverPicture.astro';
+import { renderArticle } from '../markdown';
+import { dateOf, readTimeOf, type Post } from '../posts';
+import Comments from '../readers/Comments.astro';
+import Contents from './Contents.astro';
+import { pictureInArticle } from './pictures';
+
+interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const { html, headings } = await renderArticle(post.markdown, post.title, pictureInArticle);
+---
+
+<div class="progress" aria-hidden="true"></div>
+<div class="reading" data-post={post.id} data-slug={post.slug}>
+  <div class="column">
+    <header class="card heading">
+      <ul class="chips">
+        {post.tags.map((tag) => <li>{tag}</li>)}
+      </ul>
+      <h1>{post.title}</h1>
+      <p>{post.summary}</p>
+      <div class="meta">
+        <span>By <a href="/about" rel="author">{site.name}</a></span>
+        <time datetime={post.publishedAt}>{dateOf(post.publishedAt)}</time>
+        <span>{readTimeOf(post)}</span>
+        <span data-views hidden></span>
+        <a data-comment-count href="#comments" hidden></a>
+      </div>
+    </header>
+
+    {
+      post.cover && (
+        <CoverPicture
+          class="hero"
+          cover={post.cover}
+          alt={`Cover picture for “${post.title}”`}
+          widths={[480, 800, 1440]}
+          sizes="(width >= 768px) 720px, 94vw"
+          loading="eager"
+          fetchpriority="high"
+        />
+      )
+    }
+
+    <Contents headings={headings} isWide={false} />
+    <article class="card prose" set:html={html} />
+    <Comments />
+    <NewsletterForm />
+    <p class="more"><a href="/blog">← All writing</a></p>
+  </div>
+
+  <Contents headings={headings} isWide />
+</div>
+
+<script>
+  import { followReader } from './progress';
+
+  followReader();
+</script>

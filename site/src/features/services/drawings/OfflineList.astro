@@ -1,0 +1,90 @@
+---
+import DrawnPhone from './DrawnPhone.astro';
+
+/** From one of the real lists in Babe, Get This. */
+const list = ['Ice', 'Reef-safe sunscreen', 'Zinc stick', 'Corona'];
+---
+
+<!-- A list that is ticked off without a signal, and catches up. -->
+<div class="drawing native" data-step="2">
+  <DrawnPhone>
+    <div class="screen">
+      <strong>Byron Bay Weekend</strong>
+      <p class="signal"><span>No signal</span><span>Synced</span></p>
+      {list.map((item, turn) => <p class="item" style={`--turn:${turn}`}><i></i>{item}</p>)}
+    </div>
+  </DrawnPhone>
+</div>
+
+<style>
+  .native strong {
+    display: block;
+    font-size: calc(19 * var(--u));
+    line-height: 1.2;
+  }
+
+  .native .signal {
+    display: grid;
+    margin: calc(6 * var(--u)) 0 calc(16 * var(--u));
+    font: 500 calc(12 * var(--u)) / 1.5 'IBM Plex Mono', monospace;
+  }
+
+  .signal span {
+    grid-area: 1 / 1;
+  }
+
+  .signal span:last-child {
+    color: #04713a;
+    opacity: 0;
+  }
+
+  .native:global(.playing) .signal span {
+    transition: opacity 0.3s 2.7s;
+  }
+
+  .native:global(.playing) .signal span:first-child {
+    opacity: 0;
+  }
+
+  .native:global(.playing) .signal span:last-child {
+    opacity: 1;
+  }
+
+  .native .item {
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--u));
+    height: calc(72 * var(--u));
+    margin-top: calc(12 * var(--u));
+    padding: 0 calc(14 * var(--u));
+    border-radius: calc(15 * var(--u));
+    background: #f1e2d3;
+    font-size: calc(14.5 * var(--u));
+    font-weight: 500;
+  }
+
+  .item i {
+    position: relative;
+    flex: none;
+    width: calc(24 * var(--u));
+    height: calc(24 * var(--u));
+    border: calc(1.6 * var(--u)) solid var(--brown);
+    border-radius: 50%;
+  }
+
+  .item i::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1.6 * var(--u));
+    border-radius: 50%;
+    background: var(--brown)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff8f1' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 12.5 3.4 3.4L17 9'/%3E%3C/svg%3E")
+      center / contain;
+    transform: scale(0);
+  }
+
+  .native:global(.playing) .item i::after {
+    transform: none;
+    transition: transform 0.4s calc(0.8s + var(--turn) * 0.42s) var(--out);
+  }
+</style>

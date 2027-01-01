@@ -1,23 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
 import 'package:my_portfolio/features/contact/presentation/views/phone_contact_form.dart';
+import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_screen_view_model.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_home_screen.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone.dart';
-import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
 
 /// [LandingPhoneScreenViewModel] decides.
 class LandingPhoneStage extends StatefulWidget {
   const LandingPhoneStage({
     required this.motion,
-    required this.onOpenWidget,
-    this.entrance,
+    required this.newContact,
+    required this.onFollowByKey,
     super.key,
   });
 
   final LandingPhoneMotionController motion;
-  final ValueChanged<SiteSection> onOpenWidget;
-  final Animation<double>? entrance;
+  final ContactController Function() newContact;
+
+  /// Opens a tile's page for a key press.
+  final ValueChanged<String> onFollowByKey;
 
   @override
   State<LandingPhoneStage> createState() => _LandingPhoneStageState();
@@ -33,13 +36,24 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
     super.dispose();
   }
 
+  void _open(HomeTile tile) {
+    switch (tile) {
+      case HomeTile.contact:
+        _screen.openContact();
+      case HomeTile.games:
+        _screen.openGames();
+      case HomeTile.work || HomeTile.about || HomeTile.writing:
+        throw ArgumentError('${tile.label} is a link to its page');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _screen,
       builder: (context, _) => LandingPhone(
         motion: widget.motion,
-        interactive: !_screen.contactOpen,
+        interactive: !_screen.inUse,
         child: AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -49,13 +63,15 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
           child: _screen.contactOpen
               ? PhoneContactForm(
                   key: const ValueKey<String>('phone-contact-form'),
+                  newController: widget.newContact,
                   onClose: _screen.closeContact,
                 )
-              : LandingWidgetGrid(
-                  key: const ValueKey<String>('phone-widget-grid'),
-                  entrance: widget.entrance,
-                  onOpen: (section) =>
-                      _screen.open(section, navigate: widget.onOpenWidget),
+              : LandingHomeScreen(
+                  key: const ValueKey<String>('phone-home-screen'),
+                  gamesOpen: _screen.gamesOpen,
+                  onOpen: _open,
+                  onCloseGames: _screen.closeGames,
+                  onFollowByKey: widget.onFollowByKey,
                 ),
         ),
       ),

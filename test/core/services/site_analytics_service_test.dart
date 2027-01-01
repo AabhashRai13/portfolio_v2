@@ -34,7 +34,6 @@ void main() {
       'logScreenView': (a) => a.logScreenView('/about'),
       'logOutboundClick': (a) => a.logOutboundClick('github'),
       'logCvOpened': (a) => a.logCvOpened(),
-      'logContactSubmitted': (a) => a.logContactSubmitted(),
     };
     for (final entry in calls.entries) {
       test(

@@ -1,6 +1,6 @@
 # Aabhash Rai
 
-Mobile app developer for iOS and Android, based in Sydney, Australia.
+Senior mobile engineer, specialising in Flutter and native Android. Based in Sydney, Australia.
 
 For six years I've taken mobile apps from first idea to the App Store and Google Play. I own the whole build, from first screen to launch and every update after, so you can stay focused on the business.
 
@@ -28,6 +28,13 @@ Open to freelance projects and full-time roles. I reply within one business day.
 1. **Discuss.** We talk through the business problem and agree on the best way to solve it. Already have a plan? I pick it up from there.
 2. **Build.** I keep you posted as I build, and we talk through decisions as they come up. You always know where things stand.
 3. **Release and support.** I ship to both stores, then stay on for support and updates.
+
+## Services
+
+- **Flutter development.** One codebase, two stores.
+- **Native Android development.** Apps in Kotlin and Jetpack Compose that keep working without a signal.
+- **Full stack development.** Web apps and the servers behind them, in React, Node.js, TypeScript and AWS.
+- **Taking over an app.** If your app already exists and needs someone new to look after it, I can take it from there.
 
 ## Skills
 
@@ -63,7 +70,6 @@ Government social-support app in Cambodia. Solo mobile developer, built from scr
 - **Built:** An app for Cambodia's Ministry of Planning: interview requests, objections and feedback, ID-card scanning and Equity Card checks.
 - **Result:** Started from an empty project and built every screen alone, on a clean architecture with BLoC.
 - **Stack:** Flutter, BLoC, Clean Architecture
-- [App Store](https://apps.apple.com/kh/app/public-idpoor/id1636608437?platform=iphone)
 
 ## Team projects
 
@@ -77,7 +83,9 @@ Government social-support app in Cambodia. Solo mobile developer, built from scr
 ## More on the site
 
 - [Work](https://aabhashrai.com/work)
+- [Services](https://aabhashrai.com/services)
 - [About](https://aabhashrai.com/about)
 - [Blog](https://aabhashrai.com/blog)
 - [Newsletter](https://aabhashrai.com/newsletter)
+- [Contact](https://aabhashrai.com/contact)
 - [Bunk, a browser game](https://aabhashrai.com/game/bunk)

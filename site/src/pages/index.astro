@@ -1,0 +1,9 @@
+---
+import Hero from '../features/home/Hero.astro';
+import { homePage } from '../features/home/page-info';
+import Page from '../shared/layout/Page.astro';
+---
+
+<Page {...homePage} hasTopBar={false}>
+  <Hero />
+</Page>

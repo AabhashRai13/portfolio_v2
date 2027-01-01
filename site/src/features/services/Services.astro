@@ -1,0 +1,14 @@
+---
+import '../../shared/ui/sections.css';
+import ContactCall from '../../shared/ui/ContactCall.astro';
+import Story from '../story/Story.astro';
+import Drawings from './drawings/Drawings.astro';
+import { services } from './services';
+
+const steps = services.map(({ about, name, ...service }) => ({ ...service, title: name, words: about }));
+---
+
+<Story route="/services" title="What I can do for you" words="You work directly with the person building your app." steps={steps}>
+  <Drawings />
+</Story>
+<div class="page after-story"><ContactCall /></div>

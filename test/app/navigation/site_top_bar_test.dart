@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/app/navigation/site_text_link.dart';
 import 'package:my_portfolio/app/navigation/site_top_bar.dart';
 
@@ -22,8 +22,7 @@ void main() {
       expect(find.text(label), findsOneWidget);
     }
     await tester.tap(find.text('About'));
-    await tester.pumpAndSettle();
-    expect(find.text('page /about'), findsOneWidget);
+    expect(launch.opened, ['/about']);
   });
 
   testWidgets('marks only the current section as selected', (tester) async {
@@ -48,13 +47,28 @@ void main() {
     expect(launch.opened, ['/resume.pdf']);
   });
 
-  testWidgets('contact opens the panel, not a route', (tester) async {
+  testWidgets('Services opens the HTML page, from the bar and the menu', (
+    tester,
+  ) async {
+    setViewSize(tester, const Size(1440, 900));
+    await pumpRouted(tester, bar);
+    await tester.tap(find.text('Services'));
+
+    setViewSize(tester, const Size(390, 844));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Services'));
+    await tester.pumpAndSettle();
+    expect(launch.opened, ['/services', '/services']);
+  });
+
+  testWidgets('contact opens its HTML page', (tester) async {
     setViewSize(tester, const Size(1440, 900));
     await pumpRouted(tester, bar);
 
     await tester.tap(find.text('Contact'));
-    await tester.pumpAndSettle();
-    expect(find.text('Send message'), findsOneWidget);
+    expect(launch.opened, ['/contact']);
   });
 
   testWidgets('mobile moves links into a menu sheet', (tester) async {
@@ -64,8 +78,13 @@ void main() {
     expect(find.text('Work'), findsNothing);
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();
+    final sheet = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(sheet.first).width, 390);
     await tester.tap(find.text('Work'));
     await tester.pumpAndSettle();
-    expect(find.text('page /work'), findsOneWidget);
+    expect(launch.opened, ['/work']);
   });
 }

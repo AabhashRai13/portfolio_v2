@@ -1,0 +1,9 @@
+---
+import { workPage } from '../features/work/page-info';
+import Work from '../features/work/Work.astro';
+import Page from '../shared/layout/Page.astro';
+---
+
+<Page {...workPage} isStory>
+  <Work />
+</Page>

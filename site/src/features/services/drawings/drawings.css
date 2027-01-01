@@ -1,0 +1,89 @@
+/* What the drawings of the services share. Each one adds its own part. */
+.drawing {
+  --brown: #5c4033;
+  --pink: #e6a4a4;
+  --tan: #bfa181;
+  --cream: #fff8f1;
+  --sand: #ead7c4;
+
+  position: absolute;
+  inset: 0;
+  color: #3b2720;
+}
+
+.drawing:not([data-opens]) {
+  display: none;
+}
+
+.staged .drawing {
+  display: block;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.staged .drawing.on {
+  opacity: 1;
+  transition: opacity 0.35s 0.12s;
+}
+
+.drawing p {
+  margin: 0;
+}
+
+.drawing .phone-frame {
+  position: absolute;
+  inset: 0;
+}
+
+.drawing .android .phone-case::before {
+  top: calc(12 * var(--u));
+  left: calc(130 * var(--u));
+  right: calc(130 * var(--u));
+  height: calc(9 * var(--u));
+}
+
+.drawing .screen {
+  height: 100%;
+  padding: calc(24 * var(--u)) calc(16 * var(--u));
+  border-radius: calc(26 * var(--u));
+  background: var(--cream);
+}
+
+.drawing .shapes {
+  display: grid;
+  grid-template: 14fr 110fr 92fr 28fr 28fr 28fr 40fr / 1fr 1fr;
+  gap: calc(12 * var(--u));
+}
+
+.drawing .shapes b {
+  grid-column: span 2;
+  border-radius: calc(11 * var(--u));
+  background: var(--sand);
+}
+
+.drawing .shapes b:nth-child(1) {
+  width: 46%;
+  background: var(--brown);
+}
+
+.drawing .shapes b:nth-child(2) {
+  background: var(--pink);
+}
+
+.drawing .shapes b:nth-child(3),
+.drawing .shapes b:nth-child(4) {
+  grid-column: span 1;
+}
+
+.drawing .shapes b:nth-child(3),
+.drawing .shapes b:nth-child(8) {
+  background: var(--brown);
+}
+
+.drawing .shapes b:nth-child(4) {
+  background: var(--tan);
+}
+
+.drawing .shapes b:nth-child(8) {
+  border-radius: 99px;
+}

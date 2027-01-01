@@ -6,22 +6,19 @@ import 'package:my_portfolio/core/controllers/app_theme_controller.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
 import 'package:my_portfolio/core/services/app_launch_service.dart';
 import 'package:my_portfolio/core/services/theme_preference_store.dart';
-import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
-import 'package:my_portfolio/features/contact/domain/repositories/contact_repository.dart';
-import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
-import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_records_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/data/repositories/local_game_settings_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_records_repository.dart';
-import 'package:my_portfolio/features/neon_protocol/domain/repositories/game_settings_repository.dart';
-import 'package:my_portfolio/features/projects/data/repositories/static_projects_repository.dart';
-import 'package:my_portfolio/features/projects/domain/repositories/projects_repository.dart';
-import 'package:my_portfolio/features/projects/presentation/controllers/work_controller.dart';
+import 'package:my_portfolio/features/bunk/data/repositories/local_game_records_repository.dart';
+import 'package:my_portfolio/features/bunk/data/repositories/local_game_settings_repository.dart';
+import 'package:my_portfolio/features/bunk/domain/repositories/game_records_repository.dart';
+import 'package:my_portfolio/features/bunk/domain/repositories/game_settings_repository.dart';
 
 class FakeLaunchService implements AppLaunchService {
   final List<String> opened = <String>[];
 
   @override
   Future<void> openExternalUrl(String url) async => opened.add(url);
+
+  @override
+  Future<void> openPage(String route) async => opened.add(route);
 }
 
 /// Keeps theme mode in memory instead of browser localStorage.
@@ -35,11 +32,6 @@ class MemoryThemeStore extends ThemePreferenceStore {
   void write(ThemeMode mode) => _mode = mode;
 }
 
-class _NoopContactRepository implements ContactRepository {
-  @override
-  Future<void> submitContactMessage(ContactMessage message) async {}
-}
-
 /// Registers the minimum getIt dependencies site widgets resolve.
 Future<FakeLaunchService> registerSiteFakes() async {
   await getIt.reset();
@@ -49,19 +41,6 @@ Future<FakeLaunchService> registerSiteFakes() async {
     ..registerSingleton<AppLaunchService>(launch)
     ..registerSingleton<AppThemeController>(
       AppThemeController(store: MemoryThemeStore()),
-    )
-    ..registerSingleton<ProjectsRepository>(StaticProjectsRepository())
-    ..registerFactory<ContactController>(
-      () => ContactController(
-        contactRepository: _NoopContactRepository(),
-        launchService: launch,
-      ),
-    )
-    ..registerFactory<WorkController>(
-      () => WorkController(
-        launchService: launch,
-        projectsRepository: getIt<ProjectsRepository>(),
-      ),
     )
     ..registerSingleton<GameSettingsRepository>(
       LocalGameSettingsRepository(storage: () => gameStorage),
@@ -78,7 +57,7 @@ void setViewSize(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-/// Pumps [home] at `/` with stub pages for every other site route.
+/// Pumps [home] at `/`, the only route.
 Future<void> pumpRouted(
   WidgetTester tester,
   Widget home, {
@@ -87,17 +66,6 @@ Future<void> pumpRouted(
   final router = GoRouter(
     routes: <RouteBase>[
       GoRoute(path: '/', builder: (_, _) => home),
-      for (final path in const [
-        '/work',
-        '/work/all',
-        '/about',
-        '/blog',
-        '/contact',
-      ])
-        GoRoute(
-          path: path,
-          builder: (_, _) => Scaffold(body: Text('page $path')),
-        ),
     ],
   );
   addTearDown(router.dispose);

@@ -65,13 +65,10 @@ void main() {
 
       expect(controller.sentTo.value, 'sam@example.com');
       expect(controller.topic.value, isNull);
+      final sent = repository.sent.single;
       expect(
-        repository.sent.single.toTemplateParams(),
-        <String, dynamic>{
-          'name': 'Sam',
-          'email': 'sam@example.com',
-          'message': 'Topic: Hiring\n\nSenior role',
-        },
+        [sent.name, sent.email, sent.message],
+        ['Sam', 'sam@example.com', 'Topic: Hiring\n\nSenior role'],
       );
 
       controller.startNewMessage();
@@ -146,7 +143,8 @@ class _FakeContactRepository implements ContactRepository {
     sent.add(message);
     await gate;
     if (shouldThrow) {
-      // emailjs throws bare Strings, not Exceptions — mirror that here.
+      // The page rejects with whatever JavaScript threw, not an Exception.
+      // ignore: only_throw_errors
       throw 'boom';
     }
   }
@@ -157,4 +155,7 @@ class _FakeLaunchService implements AppLaunchService {
 
   @override
   Future<void> openExternalUrl(String url) async {}
+
+  @override
+  Future<void> openPage(String route) async {}
 }

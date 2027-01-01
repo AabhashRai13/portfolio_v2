@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/app/router/app_router.dart';
-import 'package:my_portfolio/core/resources/size_config.dart';
+import 'package:my_portfolio/core/presentation/portfolio_scroll_behavior.dart';
 import 'package:my_portfolio/core/resources/styles/theme.dart';
-import 'package:my_portfolio/core/services/smooth_wheel_scroll_controller.dart';
 
 class PortfolioApp extends StatelessWidget {
   const PortfolioApp({super.key});
 
+  static const String title = 'Games | Aabhash Rai';
+
   @override
   Widget build(BuildContext context) {
-    SizeConfig().init(context);
-
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       scrollBehavior: const PortfolioScrollBehavior(),
       theme: kLightTheme,
-      title: 'Aabhash Rai | Mobile App Developer',
+      title: title,
       routerConfig: AppRouter.router,
     );
   }

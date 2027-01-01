@@ -1,0 +1,28 @@
+---
+import { Image } from 'astro:assets';
+
+import { originalOf, pictures } from './posts';
+
+interface Props {
+  cover: string;
+  class?: string;
+  alt: string;
+  /** Widths of the smaller copies, for a picture of ours. */
+  widths: number[];
+  sizes: string;
+  loading: 'eager' | 'lazy';
+  fetchpriority: 'high' | 'auto';
+}
+
+const { cover, widths, sizes, ...shown } = Astro.props;
+const { src, width, height } = pictures[cover];
+const original = originalOf(pictures[cover]);
+---
+
+{
+  original ? (
+    <Image src={original} width={width!} height={height!} format="webp" widths={widths} sizes={sizes} {...shown} />
+  ) : (
+    <img src={src} width={width} height={height} {...shown} />
+  )
+}

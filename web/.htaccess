@@ -7,19 +7,43 @@ AddDefaultCharset UTF-8
   RewriteEngine On
   RewriteBase /
 
+  # One address per page: no www, .html ending or trailing slash. A real folder
+  # keeps its slash, because the host adds one and the two would never settle.
+  RewriteCond %{HTTP_HOST} ^www\.aabhashrai\.com$ [NC]
+  RewriteRule ^(?:index|(.*?))(?:\.html)?/?$ https://aabhashrai.com/$1 [R=301,L]
+  # An app asks for its own files by their full names, .html ones included.
+  RewriteRule ^(phone|game)-app/ - [L]
+  RewriteCond %{THE_REQUEST} \s/index\.html[\s?]
+  RewriteRule ^ / [R=301,L]
+  RewriteCond %{THE_REQUEST} \s/([^/\s?][^\s?]*?)\.html/?[\s?]
+  RewriteRule ^ /%1 [R=301,L,NE]
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^([^/].*?)/+$ /$1 [R=301,L]
+
+  RewriteRule ^content$ / [R=301,L]
+  RewriteRule ^work/all$ /work [R=301,L]
+  # Former blog addresses go here.
+
   RewriteCond %{HTTP_ACCEPT} text/markdown
   RewriteRule ^$ /index.md [L]
 
-  # Only the app's own routes load index.html, so every other missing address
+  # HTML pages. One that does not exist has no file, so it answers 404.
+  RewriteRule ^(blog(?:/[a-z0-9-]+)?)$ /pages/$1.html [L]
+  RewriteRule ^(about|contact|newsletter|services|work)$ /pages/$1.html [L]
+
+  # Only the games' own routes load their app, so every other missing address
   # answers 404. A route added to the app must be added here too.
-  RewriteRule ^(work(/all)?|game(/bunk)?|about|contact|blog(/[^/]+)?|newsletter|content)/?$ /index.html [L]
+  RewriteRule ^game(/bunk)?$ /pages/game.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
-  # Pages, manifests and the files written for crawlers: always check for a
-  # new deploy, but reuse the cached copy when unchanged (304) instead of
-  # downloading it again.
-  <FilesMatch "\.(html|json|md|txt|xml)$">
+  # Each app's files sit in a folder named after their contents, with a rule of
+  # their own to keep them for a year. Everything here keeps its name from one
+  # deploy to the next, so it is always checked, and reused when unchanged (304).
+  <FilesMatch "\.(html|json|md|txt|xml|js|pdf)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^(favicon.*|android-chrome-.+|apple-touch-icon|og-image)\.(png|ico)$">
     Header set Cache-Control "no-cache"
   </FilesMatch>
   # The home page answers in HTML or Markdown depending on what was asked for.
@@ -28,18 +52,5 @@ AddDefaultCharset UTF-8
   </FilesMatch>
   <FilesMatch "^index\.html$">
     Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
-  </FilesMatch>
-  # index.html requests main.dart.js?v=<hash>, so each build has its own URL.
-  <FilesMatch "^main\.dart\.js$">
-    Header set Cache-Control "public, max-age=31536000, immutable"
-  </FilesMatch>
-  # Deferred parts have no hash in their URL, so always revalidate them.
-  <FilesMatch "\.part\.js$">
-    Header set Cache-Control "no-cache"
-  </FilesMatch>
-  # The game's sheets, sounds and font keep their names from deploy to deploy,
-  # and the host would otherwise cache .png and .ttf for seven days.
-  <FilesMatch "(_(front|side|back)(_diag)?\.png|\.wav|^BunkPixel\.ttf)$">
-    Header set Cache-Control "no-cache"
   </FilesMatch>
 </IfModule>

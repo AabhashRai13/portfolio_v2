@@ -3,10 +3,10 @@
 # cuts each one down to a short mono WAV. Needs curl, ffmpeg and bc. Run from
 # anywhere:
 #   tool/fetch_game_audio.sh
-# assets/audio/neon_protocol/CREDITS.md says where each sound comes from.
+# assets/audio/bunk/CREDITS.md says where each sound comes from.
 set -eu
 
-out=$(cd "$(dirname "$0")/.." && pwd)/assets/audio/neon_protocol
+out=$(cd "$(dirname "$0")/.." && pwd)/assets/audio/bunk
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 made=$work/made

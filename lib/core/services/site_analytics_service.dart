@@ -1,6 +1,6 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
 
-/// Site-wide GA4 events. Blog-specific events live in BlogAnalyticsService.
+/// GA4 events of the games. The HTML pages record their own, in `site/`.
 class SiteAnalyticsService {
   const SiteAnalyticsService({
     required FirebaseAnalytics Function() analytics,
@@ -30,10 +30,6 @@ class SiteAnalyticsService {
 
   Future<void> logCvOpened() async {
     await _safe(() => _analytics().logEvent(name: 'cv_opened'));
-  }
-
-  Future<void> logContactSubmitted() async {
-    await _safe(() => _analytics().logEvent(name: 'contact_submitted'));
   }
 
   Future<void> _safe(Future<void> Function() log) async {

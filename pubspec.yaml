@@ -1,47 +1,19 @@
 name: my_portfolio
-description: "A new Flutter project."
-# The following line prevents the package from being accidentally published to
-# pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
-
-# The following defines the version and build number for your application.
-# A version number is three numbers separated by dots, like 1.2.43
-# followed by an optional build number separated by a +.
-# Both the version and the builder number may be overridden in flutter
-# build by specifying --build-name and --build-number, respectively.
-# In Android, build-name is used as versionName while build-number used as versionCode.
-# Read more about Android versioning at https://developer.android.com/studio/publish/versioning
-# In iOS, build-name is used as CFBundleShortVersionString while build-number is used as CFBundleVersion.
-# Read more about iOS versioning at
-# https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-# In Windows, build-name is used as the major, minor, and patch parts
-# of the product and file versions while build-number is used as the build suffix.
+description: "Aabhash Rai's portfolio, blog and a small game, built for the web."
+publish_to: 'none'
 version: 1.0.0+1
 
 environment:
   sdk: ^3.8.0
-
-# Dependencies specify other packages that your package needs in order to work.
-# To automatically upgrade your package dependencies to the latest versions
-# consider running `flutter pub upgrade --major-versions`. Alternatively,
-# dependencies can be manually updated by changing the version numbers below to
-# the latest version available on pub.dev. To see which dependencies have newer
-# versions available, run `flutter pub outdated`.
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  cupertino_icons: ^1.0.8
   universal_html: ^2.3.0
   url_launcher: ^6.3.2
-  google_fonts: ^6.3.2
   font_awesome_flutter: ^11.0.0
-  mockito: ^5.6.4
-  emailjs: ^4.0.0
-  youtube_player_iframe: ^5.2.2
-  flutter_bloc: ^9.1.1
   equatable: ^2.0.8
   go_router: ^16.2.1
   get_it: ^8.2.0
@@ -49,88 +21,50 @@ dependencies:
   cloud_firestore: ^6.1.3
   firebase_analytics: ^12.1.3
   firebase_app_check: ^0.4.1+5
-  flutter_markdown_plus: ^1.0.7
-  markdown: ^7.3.0
-  dartz: ^0.10.1
   cloud_functions: ^6.3.2
   flame: ^1.38.2
   flame_audio: ^2.12.2
   vector_math: ^2.4.4
 
-
-
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  # The "flutter_lints" package below contains a set of recommended lints to
-  # encourage good coding practices. The lint set provided by the package is
-  # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
-  flutter_lints: ^6.0.0
   very_good_analysis: ^9.0.0
-  build_runner: ^2.4.13
+  crypto: ^3.0.8
+  yaml: ^3.1.4
 
-# For information on the generic Dart part of this file, see the
-# following page: https://dart.dev/tools/pub/pubspec
-
-# The following section is specific to Flutter packages.
 flutter:
-
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
   assets:
     - assets/images/
-    - assets/projects/
-    - assets/audio/neon_protocol/
-    - assets/images/neon_protocol/
+    - assets/audio/bunk/
+    - assets/images/bunk/
 
   fonts:
     - family: ArchivoExtraCondensed
       fonts:
         - asset: assets/fonts/ArchivoExtraCondensed-Black.ttf
           weight: 900
-    - family: ArchivoCondensed
-      fonts:
-        - asset: assets/fonts/ArchivoCondensed-ExtraBold.ttf
-          weight: 800
     - family: IBMPlexMono
       fonts:
         - asset: assets/fonts/IBMPlexMono-Medium.ttf
           weight: 500
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-400.woff2
+          weight: 400
+        - asset: assets/fonts/Poppins-500.woff2
+          weight: 500
+        - asset: assets/fonts/Poppins-600.woff2
+          weight: 600
+        - asset: assets/fonts/Poppins-700.woff2
+          weight: 700
+    # Flutter fetches this family from Google unless the app has one of the name.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Poppins-400.woff2
     - family: BunkPixel
       fonts:
         - asset: assets/fonts/BunkPixel.ttf
-
-
-  # An image asset can refer to one or more resolution-specific "variants", see
-  # https://flutter.dev/to/resolution-aware-images
-
-  # For details regarding adding assets from package dependencies, see
-  # https://flutter.dev/to/asset-from-package
-
-  # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
-  # example:
-  # fonts:
-  #   - family: Schyler
-  #     fonts:
-  #       - asset: fonts/Schyler-Regular.ttf
-  #       - asset: fonts/Schyler-Italic.ttf
-  #         style: italic
-  #   - family: Trajan Pro
-  #     fonts:
-  #       - asset: fonts/TrajanPro.ttf
-  #       - asset: fonts/TrajanPro_Bold.ttf
-  #         weight: 700
-  #
-  # For details regarding fonts from package dependencies,
-  # see https://flutter.dev/to/font-from-package

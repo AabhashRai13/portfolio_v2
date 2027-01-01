@@ -1,0 +1,91 @@
+name: Checks
+
+on:
+  pull_request:
+    branches: [development, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install lftp, Apache and an FTP server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lftp apache2 proftpd-core proftpd-mod-crypto
+
+      # The real keys stay out of pull requests; nothing here sends or signs in.
+      - name: Create keys.dart
+        run: |
+          cat > lib/keys.dart <<EOF
+          const String firebaseAppCheckWebSiteKey = '';
+          EOF
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+      # A deploy runs these tests too, and nothing it knows about the live site
+      # may change what they find.
+      - name: Test the release tools as a deploy does
+        env:
+          KEEP_UNLISTED: 1
+          LIVE: 20261229T032254Z-2817c1a
+        run: flutter test test/tool
+
+      - name: Test what only a browser can show
+        timeout-minutes: 10
+        run: flutter test --platform chrome test/features/bunk/presentation/engine/sound_address_test.dart
+
+      - name: Rehearse the upload over encrypted FTP
+        run: |
+          test/helpers/start_ftp_server.sh "$RUNNER_TEMP/ftp" 2121
+          UPLOAD_TEST_SERVER=ftp://127.0.0.1:2121 UPLOAD_TEST_ROOT="$RUNNER_TEMP/ftp/site" \
+            FTP_USERNAME=site FTP_PASSWORD=rehearsal \
+            flutter test test/tool/upload_release_test.dart
+
+      # The key only has to be there: the browser test puts a stand-in behind it.
+      - name: Write and check the HTML pages
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
+          PUBLIC_APP_CHECK_SITE_KEY: rehearsal
+        run: |
+          npm ci
+          npm test
+          npm run test:odd-posts
+          node tools/snapshot.mjs --nothing-live
+          npm run check
+          npm run build
+          npm run test:pages
+          npm run test:browser
+
+      - name: Build and assemble a release
+        run: |
+          flutter build web --release
+          flutter build web --release -t lib/main_phone.dart -o build/phone
+          dart run tool/assemble_site.dart --games build/web --phone build/phone --html site/dist --snapshot site/snapshot.json --output build/release --commit "$(git rev-parse HEAD)"
+
+      - name: Use the real phone on the home page
+        working-directory: site
+        run: npm run test:phone

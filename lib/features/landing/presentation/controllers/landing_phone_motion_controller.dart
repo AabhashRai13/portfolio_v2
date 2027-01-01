@@ -22,7 +22,6 @@ class LandingPhoneMotionController extends ChangeNotifier {
         reverseDuration: const Duration(milliseconds: 320),
       ) {
     emphasis = _hover;
-    textScale = emphasis.drive(Tween<double>(begin: 1, end: 0.84));
     _float.addListener(notifyListeners);
     _x.addListener(notifyListeners);
     _y.addListener(notifyListeners);
@@ -44,7 +43,6 @@ class LandingPhoneMotionController extends ChangeNotifier {
   final AnimationController _dragRotation;
   final AnimationController _hover;
   late final Animation<double> emphasis;
-  late final Animation<double> textScale;
 
   bool _enabled = true;
   bool _locked = false;
@@ -59,6 +57,9 @@ class LandingPhoneMotionController extends ChangeNotifier {
   bool get locked => _locked;
   bool get hovered => _hovered;
   bool get dragging => _dragging;
+
+  /// Straight and enlarged, over whatever is around it.
+  bool get isForward => _locked || (_enabled && _hovered);
 
   Matrix4 get transform {
     final scale = 1 + (0.22 * emphasis.value);
@@ -84,14 +85,10 @@ class LandingPhoneMotionController extends ChangeNotifier {
     );
   }
 
-  /// The phone moves only on desktop, while the landing is the current route
-  /// and the platform has not asked for reduced motion.
-  void sync({
-    required bool routeActive,
-    required bool reduceMotion,
-    required bool isDesktop,
-  }) {
-    setEnabled(isEnabled: routeActive && !reduceMotion && isDesktop);
+  /// The phone moves only while it is in view and the platform has not asked
+  /// for reduced motion.
+  void sync({required bool isInView, required bool reduceMotion}) {
+    setEnabled(isEnabled: isInView && !reduceMotion);
     start();
   }
 
@@ -110,8 +107,7 @@ class LandingPhoneMotionController extends ChangeNotifier {
       _y
         ..stop()
         ..value = 0;
-      // Motion also switches off while a menu or page covers the landing, so
-      // a locked phone keeps facing forward.
+      // A locked phone keeps facing forward even out of view.
       _hover
         ..stop()
         ..value = _locked ? 1 : 0;
@@ -136,7 +132,7 @@ class LandingPhoneMotionController extends ChangeNotifier {
 
   /// Holds the forward-facing hover pose and ignores drag, so the phone stays
   /// still while its screen is used, e.g. for the contact form. The pose
-  /// applies even while motion is off (reduced motion, covered route).
+  /// applies even while motion is off (reduced motion, out of view).
   /// Unlocking only starts animations, which notify on later frames, so it is
   /// safe to call from a widget's dispose.
   void setLocked({required bool isLocked}) {

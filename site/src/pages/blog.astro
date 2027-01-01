@@ -1,0 +1,9 @@
+---
+import { blogPage } from '../features/blog/page-info';
+import PostList from '../features/blog/PostList.astro';
+import Page from '../shared/layout/Page.astro';
+---
+
+<Page {...blogPage}>
+  <PostList />
+</Page>

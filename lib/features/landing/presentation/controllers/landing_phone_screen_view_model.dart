@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
-import 'package:my_portfolio/app/navigation/site_navigation.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 
-/// What the desktop phone's screen shows: the tile grid, or the contact
-/// form. While the form is open the phone holds its forward-facing pose and
-/// ignores drag, so typing and scrolling never move it.
+enum _Opened { contact, games }
+
+/// What the desktop phone's screen shows: the tile grid, the games folder
+/// over it, or the contact form. While either is open the phone holds its
+/// forward-facing pose and ignores drag, so using the screen never moves it.
 ///
 /// Owned by the phone stage (built in `initState`, disposed in `dispose`).
 /// The phone's motion controller is borrowed and outlives it.
@@ -13,39 +14,39 @@ class LandingPhoneScreenViewModel extends ChangeNotifier {
     : _motion = motion;
 
   final LandingPhoneMotionController _motion;
-  bool _contactOpen = false;
+  _Opened? _opened;
 
-  bool get contactOpen => _contactOpen;
+  bool get contactOpen => _opened == _Opened.contact;
 
-  /// A tile on the phone's screen: Contact opens right here, every other
-  /// tile goes to its page through [navigate].
-  void open(
-    SiteSection section, {
-    required ValueChanged<SiteSection> navigate,
-  }) {
-    if (section == SiteSection.contact) {
-      openContact();
-    } else {
-      navigate(section);
-    }
+  bool get gamesOpen => _opened == _Opened.games;
+
+  /// Something is open over the tiles, so a drag belongs to the screen.
+  bool get inUse => _opened != null;
+
+  void openContact() => _show(_Opened.contact);
+
+  void closeContact() {
+    if (contactOpen) _show(null);
   }
 
-  void openContact() => _setContactOpen(open: true);
+  void openGames() => _show(_Opened.games);
 
-  void closeContact() => _setContactOpen(open: false);
+  void closeGames() {
+    if (gamesOpen) _show(null);
+  }
 
-  void _setContactOpen({required bool open}) {
-    if (_contactOpen == open) return;
-    _contactOpen = open;
-    _motion.setLocked(isLocked: open);
+  void _show(_Opened? opened) {
+    if (_opened == opened) return;
+    _opened = opened;
+    _motion.setLocked(isLocked: inUse);
     notifyListeners();
   }
 
-  /// Frees the phone if the stage goes away with the form open, e.g. when
-  /// the window shrinks to the mobile layout.
+  /// Frees the phone if the stage goes away with something open, e.g. when
+  /// the page takes its box away.
   @override
   void dispose() {
-    if (_contactOpen) _motion.setLocked(isLocked: false);
+    if (inUse) _motion.setLocked(isLocked: false);
     super.dispose();
   }
 }

@@ -1,0 +1,9 @@
+---
+import About from '../features/about/About.astro';
+import { aboutPage } from '../features/about/page-info';
+import Page from '../shared/layout/Page.astro';
+---
+
+<Page {...aboutPage}>
+  <About />
+</Page>

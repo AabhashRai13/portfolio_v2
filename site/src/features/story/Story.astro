@@ -1,0 +1,73 @@
+---
+import '../../shared/ui/phone.css';
+import './story.css';
+import './stage.css';
+import TopBar from '../../shared/layout/TopBar.astro';
+import RisingWords from './RisingWords.astro';
+
+interface Link {
+  name: string;
+  address: string;
+}
+
+interface Step {
+  id: string;
+  title: string;
+  words: string;
+  details?: string;
+  stores?: Link[];
+  room: string;
+  ink: string;
+}
+
+interface Props {
+  route: string;
+  title: string;
+  words: string;
+  steps: Step[];
+}
+
+const { route, title, words, steps } = Astro.props;
+---
+
+<!-- Without this, in a browser that cannot nest styles, or when the page's script never comes, the steps stand below each other. -->
+<script is:inline>
+  document.documentElement.classList.toggle('staged', CSS.supports('selector(&)'));
+  addEventListener('error', ({ target }) => target.type === 'module' && document.documentElement.classList.remove('staged'), true);
+</script>
+
+<!-- The phone of the first screen stays on a stage while the words and the room around it change. -->
+<div class="story" style={`--steps:${steps.length}`}>
+  <div class="stage">
+    <div class="rooms" aria-hidden="true">
+      <i data-step="0"></i>
+      {steps.map(({ room }, index) => <i data-step={index + 1} style={`--room:${room}`} />)}
+    </div>
+    <TopBar route={route} />
+    <div id="words">
+      <section class="step on">
+        <h1><RisingWords text={title} /></h1>
+        <div class="told"><p>{words}</p></div>
+      </section>
+      {
+        steps.map(({ id, title, words, details, stores = [], room, ink }) => (
+          <section class="step" id={id} style={`--room:${room};--ink:${ink}`}>
+            <h2><RisingWords text={title} /></h2>
+            <div class="told">
+              <p>{words}</p>
+              {details && <p class="details">{details}</p>}
+              {stores.length > 0 && <p class="stores">{stores.map(({ name, address }) => <a href={address}>{name}</a>)}</p>}
+            </div>
+          </section>
+        ))
+      }
+    </div>
+    <div class="place" aria-hidden="true"><div class="swinging"><slot /></div></div>
+  </div>
+</div>
+
+<script>
+  import { startStory } from './story';
+
+  if (document.documentElement.classList.contains('staged')) startStory(document.querySelector('.story')!);
+</script>

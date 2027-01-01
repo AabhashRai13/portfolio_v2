@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/constants/sns_links.dart';
@@ -20,6 +22,22 @@ void main() {
     await service.openExternalUrl(SnsLinks.github);
 
     expect(inner.opened, <String>[SnsLinks.github]);
+  });
+
+  test('opens the link while analytics is still starting', () async {
+    service = AnalyticsAppLaunchService(
+      inner: inner,
+      analytics: SiteAnalyticsService(
+        analytics: () => throw StateError('not ready'),
+        ready: () => Completer<void>().future,
+      ),
+    );
+
+    await service
+        .openExternalUrl(SnsLinks.resume)
+        .timeout(const Duration(seconds: 1));
+
+    expect(inner.opened, <String>[SnsLinks.resume]);
   });
 
   test('logs a named outbound click for known social links', () async {
@@ -49,6 +67,9 @@ class _RecordingInner implements AppLaunchService {
 
   @override
   Future<void> openExternalUrl(String url) async => opened.add(url);
+
+  @override
+  Future<void> openPage(String route) async => opened.add(route);
 }
 
 class _RecordingAnalytics extends SiteAnalyticsService {

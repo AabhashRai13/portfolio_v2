@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:my_portfolio/app/navigation/site_navigation.dart';
+import 'package:my_portfolio/app/navigation/site_section.dart';
 import 'package:my_portfolio/app/navigation/site_text_link.dart';
 import 'package:my_portfolio/app/router/app_routes.dart';
 import 'package:my_portfolio/constants/breakpoints.dart';
@@ -19,6 +19,7 @@ class SiteTopBar extends StatelessWidget {
   final SiteSection? current;
 
   static const String _resumeChoice = 'resume';
+  static const String _servicesChoice = 'services';
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +38,7 @@ class SiteTopBar extends StatelessWidget {
               link: true,
               label: 'Home',
               child: InkWell(
-                onTap: () => context.go(AppRoutes.home),
+                onTap: () => openHtmlPage(AppRoutes.home),
                 borderRadius: BorderRadius.circular(6),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
@@ -54,7 +55,7 @@ class SiteTopBar extends StatelessWidget {
           ),
         ),
         if (isDesktop) ...[
-          for (final section in SiteSection.values)
+          for (final section in SiteSection.values) ...[
             Padding(
               padding: const EdgeInsets.only(left: 12),
               child: SiteTextLink(
@@ -62,9 +63,20 @@ class SiteTopBar extends StatelessWidget {
                 plain: true,
                 fontSize: 16,
                 selected: section == current,
-                onTap: () => openSiteSection(context, section),
+                onTap: () => openHtmlPage(section.route),
               ),
             ),
+            if (section == SiteSection.work)
+              Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: SiteTextLink(
+                  label: 'Services',
+                  plain: true,
+                  fontSize: 16,
+                  onTap: () => openHtmlPage(AppRoutes.services),
+                ),
+              ),
+          ],
           Padding(
             padding: const EdgeInsets.only(left: 12, right: 8),
             child: SiteTextLink(
@@ -95,25 +107,37 @@ class SiteTopBar extends StatelessWidget {
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final section in SiteSection.values)
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final section in SiteSection.values) ...[
+                  SiteTextLink(
+                    label: section.label,
+                    plain: true,
+                    fontSize: 18,
+                    selected: section == current,
+                    onTap: () => Navigator.of(sheetContext).pop(section),
+                  ),
+                  if (section == SiteSection.work)
+                    SiteTextLink(
+                      label: 'Services',
+                      plain: true,
+                      fontSize: 18,
+                      onTap: () =>
+                          Navigator.of(sheetContext).pop(_servicesChoice),
+                    ),
+                ],
                 SiteTextLink(
-                  label: section.label,
+                  label: 'Résumé',
                   plain: true,
                   fontSize: 18,
-                  selected: section == current,
-                  onTap: () => Navigator.of(sheetContext).pop(section),
+                  onTap: () => Navigator.of(sheetContext).pop(_resumeChoice),
                 ),
-              SiteTextLink(
-                label: 'Résumé',
-                plain: true,
-                fontSize: 18,
-                onTap: () => Navigator.of(sheetContext).pop(_resumeChoice),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -121,7 +145,8 @@ class SiteTopBar extends StatelessWidget {
 
     // Act after the sheet closes, from the page's context.
     if (!context.mounted) return;
-    if (choice is SiteSection) openSiteSection(context, choice);
+    if (choice is SiteSection) openHtmlPage(choice.route);
+    if (choice == _servicesChoice) openHtmlPage(AppRoutes.services);
     if (choice == _resumeChoice) await openResume();
   }
 }
