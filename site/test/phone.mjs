@@ -222,14 +222,19 @@ test('Games opens its folder where the screen was, Escape closes it, and Bunk in
 const isFocused = (name) => `document.activeElement.matches('.box [flt-tappable]') && [document.activeElement.textContent, document.activeElement.ariaLabel].includes('Open ${name}')`;
 const isGamesFolderOpen = `!!document.querySelector('${tile('/game/bunk')}')`;
 
-/** The home page with the Games folder opened by Enter, and the focus on Bunk in it. */
-async function openGamesByKey(reducedMotion = false) {
-  const page = await openHome({ reducedMotion });
+async function tabTo(page, tileName) {
+  const names = ['Work', 'About', 'Writing', 'Contact', 'Games'];
   await page.run(`document.querySelector('${tile('/work')}').focus()`);
-  for (const name of ['About', 'Writing', 'Contact', 'Games']) {
+  for (const name of names.slice(1, names.indexOf(tileName) + 1)) {
     await page.press('Tab');
     await page.until(isFocused(name));
   }
+}
+
+/** The home page with the Games folder opened by Enter, and the focus on Bunk in it. */
+async function openGamesByKey(reducedMotion = false) {
+  const page = await openHome({ reducedMotion });
+  await tabTo(page, 'Games');
   await page.press('Enter');
   await page.until(isFocused('Bunk'));
   await page.settle();
@@ -245,6 +250,23 @@ for (const reducedMotion of [false, true]) {
     assert.ok(await page.run(isFocused('Games')), 'Games does not have the focus');
     await page.press('Enter');
     await page.until(isFocused('Bunk'));
+  });
+}
+
+for (const [way, openContact] of [
+  ['a click', async (page) => page.click(await centreOfButton(page, 'Contact'))],
+  ['a key', async (page) => {
+    await tabTo(page, 'Contact');
+    await page.press('Enter');
+  }],
+]) {
+  test(`Escape closes the form as soon as ${way} has opened it`, async () => {
+    const page = await openHome();
+    await openContact(page);
+    await page.until(`document.querySelector('.box textarea')`);
+    await page.settle();
+    await page.press('Escape');
+    await page.until(`document.querySelector('${tile('/work')}')`);
   });
 }
 

@@ -47,6 +47,22 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
     }
   }
 
+  Widget _layOut(Widget? arriving, List<Widget> leaving) => Stack(
+    alignment: Alignment.center,
+    children: [
+      for (final child in leaving) _place(child, isLeaving: true),
+      if (arriving != null) _place(arriving, isLeaving: false),
+    ],
+  );
+
+  /// What leaves is only a picture. Still there for the keyboard and for screen
+  /// readers, it would take the focus from what arrives.
+  Widget _place(Widget child, {required bool isLeaving}) => ExcludeFocus(
+    key: child.key,
+    excluding: isLeaving,
+    child: ExcludeSemantics(excluding: isLeaving, child: child),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -60,6 +76,7 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
               : const Duration(milliseconds: 260),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: _layOut,
           child: _screen.contactOpen
               ? PhoneContactForm(
                   key: const ValueKey<String>('phone-contact-form'),

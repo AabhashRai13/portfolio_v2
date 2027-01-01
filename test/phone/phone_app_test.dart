@@ -76,6 +76,17 @@ Future<FakeHost> showPhone(WidgetTester tester, {double scale = 1}) async {
   return host;
 }
 
+void focusTile(WidgetTester tester, HomeTile tile) =>
+    tester.binding.performSemanticsAction(
+      SemanticsActionEvent(
+        type: SemanticsAction.focus,
+        nodeId: tester
+            .getSemantics(find.bySemanticsLabel('Open ${tile.label}'))
+            .id,
+        viewId: tester.view.viewId,
+      ),
+    );
+
 void main() {
   testWidgets('the phone stands where the page puts it', (tester) async {
     final host = await showPhone(tester, scale: 0.8);
@@ -413,29 +424,18 @@ void main() {
       expect(scrolled(tester).pixels, 0);
     });
 
-    void focus(WidgetTester tester, HomeTile tile) =>
-        tester.binding.performSemanticsAction(
-          SemanticsActionEvent(
-            type: SemanticsAction.focus,
-            nodeId: tester
-                .getSemantics(find.bySemanticsLabel('Open ${tile.label}'))
-                .id,
-            viewId: tester.view.viewId,
-          ),
-        );
-
     testWidgets('a tile that Tab reaches from the page comes into view', (
       tester,
     ) async {
       await showPhone(tester);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.tab);
 
-      focus(tester, HomeTile.games);
+      focusTile(tester, HomeTile.games);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(scrolled(tester).pixels, scrolled(tester).maxScrollExtent);
 
-      focus(tester, HomeTile.work);
+      focusTile(tester, HomeTile.work);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(scrolled(tester).pixels, 0);
@@ -448,7 +448,7 @@ void main() {
       await showPhone(tester);
       await wheel(tester, tileOf(HomeTile.work), 2000);
 
-      focus(tester, HomeTile.work);
+      focusTile(tester, HomeTile.work);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(scrolled(tester).pixels, scrolled(tester).maxScrollExtent);
@@ -699,6 +699,20 @@ void main() {
       expect(find.byType(LandingWidgetGrid), findsNothing);
     });
 
+    testWidgets('tiles that are still fading out are no longer read out', (
+      tester,
+    ) async {
+      await showPhone(tester);
+      await tester.tap(
+        find.byKey(LandingWidgetGrid.keyFor(HomeTile.contact)),
+      );
+      await tester.pump(LandingGridViewModel.openDelay);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(LandingWidgetGrid), findsOneWidget);
+      expect(find.semantics.byLabel('Open Work'), findsNothing);
+    });
+
     testWidgets('back restores the grid ', (
       tester,
     ) async {
@@ -712,6 +726,23 @@ void main() {
 
     testWidgets('escape restores the grid', (tester) async {
       await openPhoneContact(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleSwitch(tester);
+      expect(find.byType(LandingWidgetGrid), findsOneWidget);
+      expect(find.text('Send message'), findsNothing);
+    });
+
+    testWidgets('escape restores the grid from a form that a key opened', (
+      tester,
+    ) async {
+      await showPhone(tester);
+      focusTile(tester, HomeTile.contact);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(LandingGridViewModel.openDelay);
+      await settleSwitch(tester);
+      expect(find.text('Send message'), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleSwitch(tester);
