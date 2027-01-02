@@ -16,7 +16,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       <span>{site.country}</span><span aria-hidden="true">·</span><a href={`mailto:${site.email}`}>{site.email}</a>
     </p>
     <h1>{name.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</h1>
-    <p class="role">{site.jobTitle} <span aria-hidden="true">·</span> Flutter &amp; Android</p>
+    <p class="role"><span>{site.jobTitle}</span> <span aria-hidden="true">·</span> <span>Flutter &amp; Android</span></p>
     <div class="phone">
       <div class="phone-frame"><div class="phone-case"><Tiles /></div></div>
     </div>
@@ -185,6 +185,19 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     }
   }
 
+  /* Too narrow for two facts on a line: one stands below the other, without the dot. */
+  @media (width < 355px) {
+    .meta,
+    .role {
+      display: grid;
+    }
+
+    .meta [aria-hidden],
+    .role [aria-hidden] {
+      display: none;
+    }
+  }
+
   @media (width >= 500px) {
     .phone {
       min-height: 448px;
@@ -267,6 +280,8 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       inset: 0;
       display: block;
       overflow: hidden;
+      /* Or a second phone would stand behind the drawing until that one goes. */
+      visibility: hidden;
       /* It covers the first screen so that nothing cuts off a flung phone. Only
          the phone in it takes pointers; see landing_phone.dart. */
       pointer-events: none;
@@ -282,6 +297,10 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     .phone-ready .phone {
       visibility: hidden;
       opacity: 0;
+    }
+
+    .phone-ready .box {
+      visibility: visible;
     }
 
     @keyframes arrive {

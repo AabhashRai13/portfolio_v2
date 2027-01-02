@@ -8,11 +8,11 @@ class LandingGameIcon extends StatelessWidget {
 
   final PhoneGame game;
 
+  static ImageProvider pictureOf(PhoneGame game) => AssetImage(switch (game) {
+    PhoneGame.bunk => 'assets/images/bunk_icon.webp',
+  });
+
   @override
-  Widget build(BuildContext context) => Image.asset(
-    switch (game) {
-      PhoneGame.bunk => 'assets/images/bunk_icon.webp',
-    },
-    fit: BoxFit.cover,
-  );
+  Widget build(BuildContext context) =>
+      Image(image: pictureOf(game), fit: BoxFit.cover);
 }

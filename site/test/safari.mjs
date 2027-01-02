@@ -50,14 +50,20 @@ async function partsInChrome(t, route, size) {
   return page.run(`(${measureParts})()`);
 }
 
-async function partsInSafari(t, route, size) {
+/** `edit` changes what the page is given, such as its styles. */
+async function openSafari(t, route, size, edit = (body) => body) {
   const page = await safari.newPage({ viewport: size });
   t.after(() => page.close());
   await page.route('**', (call) => {
     const file = answer({ url: call.request().url() });
-    return file ? call.fulfill({ status: file.status, contentType: file.type, body: file.body }) : call.abort();
+    return file ? call.fulfill({ status: file.status, contentType: file.type, body: edit(file.body, file.type) }) : call.abort();
   });
   await page.goto(live + route);
+  return page;
+}
+
+async function partsInSafari(t, route, size) {
+  const page = await openSafari(t, route, size);
   return page.evaluate(measureParts);
 }
 
@@ -78,3 +84,16 @@ for (const route of routes) {
     });
   }
 }
+
+/** Before version 18 Safari knew this property by its old name only. */
+const asSafari17Reads = (body, type) =>
+  type === 'text/css' ? body.toString().replaceAll(/(?<!-webkit-)backdrop-filter/g, 'not-yet-known') : body;
+
+test('the open Games folder lies over blurred tiles in Safari 17 too', async (t) => {
+  const page = await openSafari(t, '/', { width: 390, height: 664 }, asSafari17Reads);
+  const blur = await page.evaluate(() => {
+    document.querySelector('.games').open = true;
+    return getComputedStyle(document.querySelector('.games summary')).webkitBackdropFilter;
+  });
+  assert.equal(blur, 'blur(16px)');
+});

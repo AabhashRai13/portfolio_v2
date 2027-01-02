@@ -15,6 +15,10 @@ class AboutTilePreview extends StatelessWidget {
   final double progress;
   final Color color;
 
+  static const ImageProvider picture = AssetImage(
+    'assets/images/intro_video_thumb.jpg',
+  );
+
   @override
   Widget build(BuildContext context) {
     final zoom = 1 + (0.05 * (0.5 - (0.5 * math.cos(progress * math.pi * 2))));
@@ -23,10 +27,7 @@ class AboutTilePreview extends StatelessWidget {
       children: [
         Transform.scale(
           scale: zoom,
-          child: Image.asset(
-            'assets/images/intro_video_thumb.jpg',
-            fit: BoxFit.cover,
-          ),
+          child: const Image(image: picture, fit: BoxFit.cover),
         ),
         ColoredBox(
           color: Theme.of(

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
+import 'package:my_portfolio/features/landing/domain/models/phone_game.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_folder_icon.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_icon.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/new_tab_keys.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/previews/about_tile_preview.dart';
 import 'package:url_launcher/link.dart';
 
 /// The phone's home screen: the four pages, and the Games folder below them.
@@ -13,6 +16,7 @@ class LandingWidgetGrid extends StatefulWidget {
     required this.onOpen,
     required this.onFollowByKey,
     required this.gamesFocus,
+    required this.focusesContact,
     super.key,
   });
 
@@ -25,8 +29,17 @@ class LandingWidgetGrid extends StatefulWidget {
   /// The shut folder's, for whoever closes it.
   final FocusNode gamesFocus;
 
+  /// The tiles arrive with the focus on Contact.
+  final bool focusesContact;
+
   static Key keyFor(HomeTile tile) =>
       ValueKey<String>('landing-widget-${tile.name}');
+
+  /// What the tiles show that arrives later than the app itself.
+  static final List<ImageProvider> pictures = [
+    AboutTilePreview.picture,
+    for (final game in PhoneGame.values) LandingGameIcon.pictureOf(game),
+  ];
 
   @override
   State<LandingWidgetGrid> createState() => _LandingWidgetGridState();
@@ -87,6 +100,7 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
     active: _viewModel.isActive(tile),
     focused: _viewModel.isFocused(tile),
     isLink: isLink,
+    autofocus: widget.focusesContact && tile == HomeTile.contact,
     onHover: (value) => _viewModel.setHovered(tile, isHovered: value),
     onFocusChange: (value) => _viewModel.setFocused(tile, isFocused: value),
     onTap: onTap,

@@ -394,6 +394,16 @@ test('the phone takes the place of its drawing, and hears of the theme and of sc
   await page.until('!told.setting.isInView');
 });
 
+test('the phone stays out of sight until it takes the place of its drawing', async (t) => {
+  services.flutter = flutterScript.replace('initialData.showDrawn();', '');
+  const isPhoneShown = `document.querySelector('.box').checkVisibility({ visibilityProperty: true })`;
+  const page = await open(t, `${live}/`);
+  await page.until('told.page');
+  assert.equal(await page.run(isPhoneShown), false);
+  await page.run('told.page.showDrawn()');
+  await page.until(`${isPhoneShown} && !${isDrawingShown}`);
+});
+
 test('a narrow window has no phone, and a wide one gets it back', async (t) => {
   services.flutter = flutterScript;
   const page = await open(t, `${live}/`, { width: 390, height: 844 });
@@ -423,6 +433,23 @@ test('the lines around the name stay whole on a narrow phone', async (t) => {
   await page.until('document.fonts.status === "loaded"');
   const whole = await heightsAt(480);
   for (const width of [390, 375, 360]) assert.deepEqual(await heightsAt(width), whole, `a line breaks at ${width} px`);
+});
+
+test('on the narrowest phones each fact around the name has a line of its own, and no dot is left over', async (t) => {
+  const page = await open(t, `${live}/`, iPhone);
+  await page.until('document.fonts.status === "loaded"');
+  for (const width of [354, 320]) {
+    await page.resize({ width });
+    const { facts, rows } = await page.run(`(() => {
+      const facts = [...document.querySelectorAll('.meta > *, .role > *')].filter((part) => part.checkVisibility());
+      const words = document.createRange();
+      const rows = facts.flatMap((fact) => (words.selectNodeContents(fact), [...words.getClientRects()].map(({ top }) => top)));
+      return { facts: facts.map((fact) => fact.textContent), rows };
+    })()`);
+    assert.equal(facts.length, 4, `${width} px shows ${facts.join(' | ')}`);
+    assert.ok(!facts.includes('·'));
+    assert.ok(rows.length === 4 && new Set(rows).size === 4, `the lines start at ${rows.join(', ')} at ${width} px`);
+  }
 });
 
 test('without Flutter the drawing stays, and its tiles are links', async (t) => {

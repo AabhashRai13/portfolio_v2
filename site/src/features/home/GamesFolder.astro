@@ -126,6 +126,13 @@ import { games } from './games';
     animation: appear 0.28s cubic-bezier(0.33, 1, 0.68, 1);
   }
 
+  /* Safari before 18 knows the blur by its old name only. In the rule above the build would take it out. */
+  @supports not (backdrop-filter: none) {
+    .games[open] summary {
+      -webkit-backdrop-filter: blur(16px);
+    }
+  }
+
   .games[open] summary > * {
     visibility: hidden;
   }
