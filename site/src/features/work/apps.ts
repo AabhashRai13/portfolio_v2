@@ -24,7 +24,7 @@ interface Store {
   address: string;
 }
 
-export interface OwnApp extends App {
+export interface FeaturedApp extends App {
   id: string;
   /** The author of an app owns it. One made for somebody else has a contributor. */
   role: 'author' | 'contributor';
@@ -44,7 +44,7 @@ export interface TeamApp extends App {
 const googlePlay = (id: string) => `https://play.google.com/store/apps/details?id=${id}`;
 
 /** Built end to end by me, strongest first. */
-export const ownApps: OwnApp[] = [
+export const featuredApps: FeaturedApp[] = [
   {
     id: 'babe-get-this',
     name: 'Babe, Get This',

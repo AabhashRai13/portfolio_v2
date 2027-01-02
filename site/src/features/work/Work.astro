@@ -2,11 +2,11 @@
 import '../../shared/ui/sections.css';
 import ContactCall from '../../shared/ui/ContactCall.astro';
 import Story from '../story/Story.astro';
-import { ownApps } from './apps';
+import { featuredApps } from './apps';
 import AppsPhone from './AppsPhone.astro';
 import TeamApps from './TeamApps.astro';
 
-const steps = ownApps.map(({ id, name, about, madeWith, stores, room }) => ({
+const steps = featuredApps.map(({ id, name, about, madeWith, stores, room }) => ({
   id,
   title: name,
   words: about,
