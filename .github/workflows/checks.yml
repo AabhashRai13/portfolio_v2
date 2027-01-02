@@ -89,3 +89,26 @@ jobs:
       - name: Use the real phone on the home page
         working-directory: site
         run: npm run test:phone
+
+  # The tests above use Chrome, and every browser on an iPhone has Safari's engine.
+  safari:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Look at the HTML pages in Safari's engine
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
+        run: |
+          npm ci
+          node tools/snapshot.mjs --nothing-live
+          npm run build
+          npx playwright-core install --with-deps webkit
+          npm run test:safari
