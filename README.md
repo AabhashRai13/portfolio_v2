@@ -157,6 +157,7 @@ functions/               # The newsletter sign-up
 | The services | `site/src/features/services/services.ts` |
 | The games in the phone's folder | `lib/features/landing/domain/models/phone_game.dart` and `site/src/features/home/games.ts` |
 | Colours and contact details | `shared/` |
+| What search engines and AI assistants read | The `page-info.ts` of each feature, `shared/site.json`, and `index.md`, `llms.txt` and `robots.txt` in `web/` |
 | An address the game answers | `lib/app/router/` and `web/.htaccess` |
 
 ## The game's art and sound

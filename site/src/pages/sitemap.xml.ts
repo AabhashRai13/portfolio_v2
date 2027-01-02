@@ -1,4 +1,5 @@
 import { posts, routeOf } from '../features/blog/posts';
+import { games } from '../features/home/games';
 import { addressOf } from '../shared/site';
 
 const newestPost = posts.map((post) => post.modifiedAt).sort().at(-1);
@@ -11,6 +12,7 @@ const publicPages: { route: string; changed?: string }[] = [
   { route: '/contact' },
   { route: '/newsletter' },
   { route: '/services' },
+  ...games.map(({ route }) => ({ route })),
   { route: '/blog', changed: newestPost },
   ...posts.map((post) => ({ route: routeOf(post), changed: post.modifiedAt })),
 ];

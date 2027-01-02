@@ -18,10 +18,10 @@ import { ownApps, teamApps } from './apps';
         }
       </div>
       {
-        ownApps.map(({ id, icon, screen, colour }, index) => (
+        ownApps.map(({ id, name, icon, screen, colour }, index) => (
           <div class="app" data-step={index + 1} data-app={id} style={`--colour:${colour}`}>
             <Image class="splash" src={icon} alt="" width={210} height={210} loading="eager" fetchpriority="low" />
-            <Image class="shown" src={screen} alt="" widths={[320, 470, 760]} sizes="(width >= 800px) 330px, 240px" loading="eager" fetchpriority="low" />
+            <Image class="shown" src={screen} alt={`${name} on a phone`} widths={[320, 470, 760]} sizes="(width >= 800px) 330px, 240px" loading="eager" fetchpriority="low" />
           </div>
         ))
       }

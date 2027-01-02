@@ -1,5 +1,6 @@
 import type { PageInfo } from '../../shared/layout/page-info';
 import { addressOf, site } from '../../shared/site';
+import { website } from '../../shared/website';
 import { person } from '../about/person';
 
 const home = addressOf('/');
@@ -10,12 +11,10 @@ export const homePage: PageInfo = {
   description: site.description,
   data: [
     {
-      '@type': 'WebSite',
-      '@id': `${home}#website`,
-      url: home,
-      name: site.name,
+      ...website,
+      alternateName: new URL(site.url).hostname,
       description: site.description,
-      inLanguage: 'en',
+      inLanguage: 'en-AU',
       publisher: { '@id': person['@id'] },
     },
     {
@@ -23,7 +22,7 @@ export const homePage: PageInfo = {
       '@id': `${home}#profile`,
       url: home,
       name: site.title,
-      isPartOf: { '@id': `${home}#website` },
+      isPartOf: { '@id': website['@id'] },
       mainEntity: person,
     },
   ],

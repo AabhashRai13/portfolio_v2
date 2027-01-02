@@ -3,19 +3,17 @@ import { Image } from 'astro:assets';
 
 import introVideo from '../../assets/images/intro-video.jpg';
 import { site } from '../../shared/site';
-
-const video = 'jRT0dsBE3Tg';
-const address = `https://www.youtube.com/watch?v=${video}`;
+import { intro } from './intro-video';
 ---
 
 <figure>
   <div class="video">
-    <a href={address} data-video={video}>
+    <a href={intro.address} data-video={intro.id}>
       <Image src={introVideo} alt={`${site.name} in the intro video`} widths={[480, 960, 1280]} sizes="(width >= 720px) 640px, 92vw" loading="eager" fetchpriority="high" />
       <span>▶ Play intro · 1:02</span>
     </a>
   </div>
-  <figcaption><a href={address}>Watch on YouTube ↗</a></figcaption>
+  <figcaption><a href={intro.address}>Watch on YouTube ↗</a></figcaption>
 </figure>
 
 <script>

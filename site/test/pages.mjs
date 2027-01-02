@@ -32,6 +32,9 @@ const picturesWithoutSize = Object.values(pictures).filter(({ width }) => !width
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
 
 const dataOf = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))['@graph'];
+const everyThingIn = (data) =>
+  data && typeof data === 'object' ? [data, ...Object.values(data).flatMap(everyThingIn)] : [];
+const guideNamed = (name) => fs.readFileSync(path.join(served, name), 'utf8');
 const pageAt = (route) => pages.find((page) => page.route === route).html;
 
 test('there is a page for every section and post', () => {
@@ -132,10 +135,37 @@ test('the fonts at the top of a page are asked for before its styles are read', 
 });
 
 test('the guides for crawlers know every page that is not a post', () => {
-  const guides = ['llms.txt', 'index.md'].map((name) => fs.readFileSync(path.join(served, name), 'utf8'));
+  const guides = ['llms.txt', 'index.md'].map(guideNamed);
   for (const { route } of pages.filter(({ route }) => route !== '/' && !isPost(route))) {
     for (const guide of guides) assert.ok(guide.includes(`(${site.url}${route})`), route);
   }
+});
+
+test('the Markdown profile describes the services and apps as the pages do', () => {
+  const profile = guideNamed('index.md');
+  assert.ok(profile.includes(`Based in ${site.country}.`));
+  const services = dataOf(pageAt('/services'))[0].mainEntity.itemListElement.map(({ itemOffered }) => itemOffered);
+  const apps = dataOf(pageAt('/work'))[0].hasPart;
+  for (const { name, description } of [...services, ...apps]) {
+    for (const words of [name, description]) assert.ok(profile.includes(words), words);
+  }
+  for (const address of apps.flatMap(({ sameAs = [] }) => sameAs)) assert.ok(profile.includes(`(${address})`), address);
+});
+
+test('every page is part of the same site and credits the same person', () => {
+  for (const { route, html } of pages) {
+    for (const [id, type] of [['website', 'WebSite'], ['person', 'Person']]) {
+      const named = everyThingIn(dataOf(html)).filter((thing) => thing['@id'] === `${site.url}/#${id}` && thing['@type']);
+      assert.ok(named.length > 0, `${route} names no ${id}`);
+      for (const thing of named) assert.deepEqual([thing['@type'], thing.name, thing.url], [type, site.name, `${site.url}/`]);
+    }
+  }
+});
+
+test('only my own app names me as its author', () => {
+  const apps = dataOf(pageAt('/work'))[0].hasPart;
+  assert.deepEqual(apps.filter(({ author }) => author).map(({ name }) => name), ['Babe, Get This']);
+  assert.ok(apps.every(({ author, contributor }) => !author !== !contributor));
 });
 
 test('every section can be reached in two steps from home', () => {
@@ -174,8 +204,10 @@ test('each post is in its page, readable without JavaScript', () => {
   }
 });
 
-test('the sitemap lists every page, without .html', () => {
+test('the sitemap lists every page and game, without .html', () => {
   const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
   const listed = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
-  assert.deepEqual(listed.sort(), pages.map(({ route }) => site.url + route).sort());
+  const games = listed.filter((address) => appRoutes.some((pattern) => pattern.test(new URL(address).pathname.slice(1))));
+  assert.ok(games.length > 0);
+  assert.deepEqual(listed.sort(), [...pages.map(({ route }) => site.url + route), ...games].sort());
 });
