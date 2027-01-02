@@ -320,6 +320,14 @@ test('what About shows further down arrives when it is scrolled to', async (t) =
   await page.until(`getComputedStyle(document.querySelector('.fit li:last-child')).opacity === '1'`);
 });
 
+test('the clock on About names the country and keeps time', async (t) => {
+  const page = await open(t, `${live}/about`);
+  const clock = `document.querySelector('[data-clock]').textContent`;
+  const first = await page.run(clock);
+  assert.match(first, /^Australia · \d+:\d\d:\d\d\s[ap]m AE[SD]T$/);
+  await page.until(`${clock} !== ${JSON.stringify(first)}`);
+});
+
 test('a rolling link keeps its words for whoever listens to it', async (t) => {
   const page = await open(t, `${live}/about`);
   assert.equal(await page.run(`document.querySelector('.call').getAttribute('aria-label')`), "Tell me what you're building");
