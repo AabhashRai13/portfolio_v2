@@ -133,8 +133,10 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
   .phone {
     order: 1;
     display: grid;
-    flex: 1 0 330px;
+    flex: 1 0 auto;
     width: min(560px, 100%);
+    /* Safari would not pass it on to the tiles if it were the flex-basis. */
+    min-height: 330px;
     max-height: min(125vw + 104px, 724px);
   }
 
@@ -175,7 +177,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
 
   @media (width >= 500px) {
     .phone {
-      flex-basis: 464px;
+      min-height: 464px;
     }
   }
 
@@ -213,6 +215,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       flex: none;
       width: calc(300 * var(--u));
       height: calc(550 * var(--u));
+      min-height: 0;
       max-height: none;
       margin: calc(68 * var(--u)) 0 calc(84 * var(--u));
     }
