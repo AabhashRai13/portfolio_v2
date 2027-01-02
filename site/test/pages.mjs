@@ -164,6 +164,24 @@ test('every page is part of the same site and credits the same person', () => {
   }
 });
 
+test('everything a page refers to is described on some page', () => {
+  const things = pages.flatMap(({ html }) => everyThingIn(dataOf(html))).filter((thing) => thing['@id']);
+  const described = new Set(things.filter((thing) => thing['@type']).map((thing) => thing['@id']));
+  const referredTo = things.filter((thing) => !thing['@type']).map((thing) => thing['@id']);
+  assert.ok(referredTo.length > 0);
+  for (const id of referredTo) assert.ok(described.has(id), id);
+});
+
+
+test('the video About describes is the one it plays', () => {
+  const html = pageAt('/about');
+  const id = one(html, / data-video="(.*?)"/g);
+  const { url, embedUrl } = dataOf(html)[0].video;
+  assert.ok(html.includes(`<a href="${url}" data-video="${id}"`));
+  assert.ok(embedUrl.endsWith(`/${id}`));
+});
+
+
 test('only my own app names me as its author', () => {
   const apps = dataOf(pageAt('/work'))[0].hasPart;
   assert.deepEqual(apps.filter(({ author }) => author).map(({ name }) => name), ['Babe, Get This']);
