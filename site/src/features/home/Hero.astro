@@ -129,13 +129,15 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     text-wrap: balance;
   }
 
-  /* It takes the room a tall window has left. The Games tile below the four pages has 104 px of it. */
+  /* It takes the room a tall window has left. The Games folder below the four pages has 88 px of it. */
   .phone {
     order: 1;
     display: grid;
-    flex: 1 0 330px;
+    flex: 1 0 auto;
     width: min(560px, 100%);
-    max-height: min(125vw + 104px, 724px);
+    /* Safari would not pass it on to the tiles if it were the flex-basis. */
+    min-height: 312px;
+    max-height: min(125vw + 88px, 708px);
   }
 
   .phone > div,
@@ -173,9 +175,19 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     }
   }
 
+  @media (width < 390px) {
+    .meta {
+      letter-spacing: 0.12em;
+    }
+
+    .role {
+      letter-spacing: 0.05em;
+    }
+  }
+
   @media (width >= 500px) {
     .phone {
-      flex-basis: 464px;
+      min-height: 448px;
     }
   }
 
@@ -213,6 +225,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       flex: none;
       width: calc(300 * var(--u));
       height: calc(550 * var(--u));
+      min-height: 0;
       max-height: none;
       margin: calc(68 * var(--u)) 0 calc(84 * var(--u));
     }

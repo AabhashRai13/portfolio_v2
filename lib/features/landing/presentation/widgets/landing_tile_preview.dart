@@ -3,7 +3,6 @@ import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_looping_preview.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/previews/about_tile_preview.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/previews/contact_tile_preview.dart';
-import 'package:my_portfolio/features/landing/presentation/widgets/previews/games_tile_preview.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/previews/work_tile_preview.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/previews/writing_tile_preview.dart';
 
@@ -44,7 +43,7 @@ class LandingTilePreview extends StatelessWidget {
           color: foreground,
         ),
       ),
-      HomeTile.games => GamesTilePreview(color: foreground),
+      HomeTile.games => throw ArgumentError('Games is a folder'),
     };
   }
 }

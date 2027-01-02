@@ -13,7 +13,6 @@ class LandingTile extends StatelessWidget {
     required this.onFocusChange,
     required this.onTap,
     this.isLink = false,
-    this.focusNode,
     super.key,
   });
 
@@ -24,7 +23,6 @@ class LandingTile extends StatelessWidget {
   final ValueChanged<bool> onFocusChange;
   final VoidCallback onTap;
   final bool isLink;
-  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +52,6 @@ class LandingTile extends StatelessWidget {
             child: Material(
               color: background,
               child: InkWell(
-                focusNode: focusNode,
                 onTap: onTap,
                 onHover: onHover,
                 onFocusChange: onFocusChange,
@@ -116,12 +113,7 @@ class LandingTile extends StatelessWidget {
         palette.sectionBackground,
       ),
       HomeTile.contact => (palette.primaryAccent, onTan, onTan),
-      // A folder is see-through on a phone: a little lighter than the screen.
-      HomeTile.games => (
-        Color.lerp(palette.shadowColor, palette.mediaForeground, 0.2)!,
-        palette.mediaForeground,
-        palette.mediaForeground,
-      ),
+      HomeTile.games => throw ArgumentError('Games is a folder'),
     };
   }
 }

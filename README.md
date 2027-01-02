@@ -93,11 +93,13 @@ comments and sends no mail, so nothing you try locally touches real data.
 | `npm run check` | The types |
 | `npm run test:pages` | Every finished page: links, titles, structured data, headings |
 | `npm run test:browser` | The pages in Chrome, with stand-ins for Firebase |
+| `npm run test:safari` | The pages in Safari's engine, as an iPhone shows them |
 | `npm run test:phone` | The real phone in Chrome |
 | `npm run test:odd-posts` | The pages again, with oddly written posts. It replaces `snapshot.json` |
 
-Run the `npm` ones in `site/`. `test:pages` and `test:browser` look at the last `npm run build`,
-and `test:phone` at the last whole site. Every pull request runs all of them.
+Run the `npm` ones in `site/`. `test:pages`, `test:browser` and `test:safari` look at the last
+`npm run build`, and `test:phone` at the last whole site. Before its first run, `test:safari` needs
+`npx playwright-core install webkit`. Every pull request runs all of them.
 
 ## Release it
 

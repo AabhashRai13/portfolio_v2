@@ -26,6 +26,24 @@ abstract final class SiteText {
     color: color,
   );
 
+  /// The name under an icon on the phone.
+  static TextStyle iconName(Color color) => TextStyle(
+    fontFamily: bodyFamily,
+    fontWeight: FontWeight.w500,
+    fontSize: 11,
+    height: 1.2,
+    color: color,
+  );
+
+  /// The name over an open folder on the phone.
+  static TextStyle folderName(Color color) => TextStyle(
+    fontFamily: bodyFamily,
+    fontWeight: FontWeight.w700,
+    fontSize: 24,
+    height: 1.2,
+    color: color,
+  );
+
   /// Readable body copy in the app's default text font.
   static TextStyle body(Color color, {double size = 18}) =>
       TextStyle(fontSize: size, height: 1.6, color: color);

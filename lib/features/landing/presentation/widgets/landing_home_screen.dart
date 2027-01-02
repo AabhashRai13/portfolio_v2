@@ -30,9 +30,9 @@ class LandingHomeScreen extends StatefulWidget {
 }
 
 /// Owns the focus that goes to the first game as the folder opens, and back to
-/// the Games tile when a key closes it.
+/// the shut one when a key closes it.
 class _LandingHomeScreenState extends State<LandingHomeScreen> {
-  static const double _blurBehindFolder = 9;
+  static const double _blurBehindFolder = 16;
 
   final _gamesFocus = FocusNode();
   final _firstGameFocus = FocusNode();

@@ -33,7 +33,8 @@ export async function openChrome(answer) {
   );
   const { send, listen, disconnect } = await connect(await addressOf(chrome));
 
-  async function openPage({ width = 1440, height = 900 } = {}) {
+  /** A `mobile` page has its scrollbar over it, as on a phone. On a desktop it can take its width from the page. */
+  async function openPage({ width = 1440, height = 900, mobile = false } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const command = (method, params) => send(method, params, sessionId);
@@ -51,7 +52,7 @@ export async function openChrome(answer) {
     await command('Page.enable');
     await command('Fetch.enable', {});
     const resize = (size) =>
-      command('Emulation.setDeviceMetricsOverride', { height, deviceScaleFactor: 1, mobile: false, ...size });
+      command('Emulation.setDeviceMetricsOverride', { height, deviceScaleFactor: 1, mobile, ...size });
     await resize({ width });
 
     async function run(expression) {

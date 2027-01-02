@@ -103,11 +103,16 @@ test('home introduces its owner to search engines, and has one phone to fill', (
   assert.equal(html.split('data-phone-app="/"').length, 2, 'the release writes the folder of the phone here');
 });
 
-test('the icons of the team apps are sharp on a phone', () => {
-  const icons = [...pageAt('/work').matchAll(/<img [^>]*width="56"[^>]*>/g)].map(([icon]) => icon);
-  assert.ok(icons.length > 0);
-  for (const icon of icons) assert.match(icon, / srcset="[^"]* 2x, [^"]* 3x"/);
-});
+for (const [whose, route, size] of [
+  ['the team apps', '/work', 56],
+  ['the games', '/', 52],
+]) {
+  test(`the icons of ${whose} are sharp on a phone`, () => {
+    const icons = [...pageAt(route).matchAll(new RegExp(`<img [^>]*width="${size}"[^>]*>`, 'g'))].map(([icon]) => icon);
+    assert.ok(icons.length > 0);
+    for (const icon of icons) assert.match(icon, / srcset="[^"]* 2x, [^"]* 3x"/);
+  });
+}
 
 test('an app is described with the stores its page links to', () => {
   const html = pageAt('/work');

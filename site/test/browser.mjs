@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
+import sharp from 'sharp';
 
 import { builtFile } from './built_site.mjs';
 import { openChrome } from './chrome.mjs';
@@ -14,6 +15,8 @@ import { handsOn } from './hands.mjs';
 
 const { posts } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
 const live = 'https://aabhashrai.com';
+/** What Safari's bars leave of an iPhone 14. */
+const iPhone = { width: 390, height: 664, mobile: true };
 const address = `${live}/blog/${posts[0].slug}`;
 
 /** What the stand-ins do in the test at hand. */
@@ -411,6 +414,17 @@ for (const width of [360, 390, 768]) {
   });
 }
 
+test('the lines around the name stay whole on a narrow phone', async (t) => {
+  const page = await open(t, `${live}/`, iPhone);
+  const heightsAt = async (width) => {
+    await page.resize({ width });
+    return page.run(`['.meta', '.role'].map((line) => document.querySelector(line).offsetHeight)`);
+  };
+  await page.until('document.fonts.status === "loaded"');
+  const whole = await heightsAt(480);
+  for (const width of [390, 375, 360]) assert.deepEqual(await heightsAt(width), whole, `a line breaks at ${width} px`);
+});
+
 test('without Flutter the drawing stays, and its tiles are links', async (t) => {
   const page = await open(t, `${live}/`);
   assert.ok(requests.some(({ url }) => url.endsWith('/flutter_bootstrap.js')));
@@ -444,16 +458,16 @@ for (const [width, height] of [[1440, 900], [1366, 641], [1000, 625], [1093, 513
   });
 }
 
-test('the words on the tiles can be read, in both themes', async (t) => {
+test('the words on every tile without a photo behind them can be read, in both themes', async (t) => {
   const page = await open(t, `${live}/`, { width: 390, height: 844 });
   for (const theme of ['light', 'dark']) {
     await page.run(`document.documentElement.dataset.theme = '${theme}'`);
-    const tiles = await page.run(`[...document.querySelectorAll('.tiles .tile:not(:has(img))')].map((tile) => ({
+    const tiles = await page.run(`[...document.querySelectorAll('.tiles .tile:not([href="/about"])')].map((tile) => ({
       name: tile.querySelector('.label').textContent,
       behind: getComputedStyle(tile).backgroundColor,
       words: getComputedStyle(tile.querySelector('.label')).color,
     }))`);
-    assert.deepEqual(tiles.map(({ name }) => name), ['Work', 'Writing', 'Contact', 'Games']);
+    assert.deepEqual(tiles.map(({ name }) => name), ['Work', 'Writing', 'Contact']);
     for (const { name, words, behind } of tiles) {
       const found = contrast(...[words, behind].map((colour) => colour.match(/\d+/g).map(Number)));
       assert.ok(found >= 4.5, `${name} in ${theme} is ${found.toFixed(2)}:1`);
@@ -461,12 +475,39 @@ test('the words on the tiles can be read, in both themes', async (t) => {
   }
 });
 
+test('the shut Games folder is a small see-through square with nothing in it but its games', async (t) => {
+  const page = await open(t, `${live}/`, iPhone);
+  const { width, height, opacity, inside, games } = await page.run(`(() => {
+    const pane = document.querySelector('.games .pane');
+    return {
+      width: pane.offsetWidth,
+      height: pane.offsetHeight,
+      opacity: Number(getComputedStyle(pane).backgroundColor.match(/\\/ ([.\\d]+)/)[1]),
+      inside: [...pane.children].map((part) => part.localName),
+      games: document.querySelectorAll('.games li').length,
+    };
+  })()`);
+  assert.equal(width, height);
+  assert.ok(width <= 64, `it is ${width} px wide`);
+  assert.ok(opacity < 0.4, `its glass is ${opacity} opaque`);
+  assert.deepEqual(inside, Array(games).fill('img'));
+});
+
+test('an iPhone shows the Games folder down to its name without scrolling', async (t) => {
+  const page = await open(t, `${live}/`, iPhone);
+  await page.until('document.fonts.status === "loaded"');
+  const end = await page.run(`document.querySelector('.games .name').getBoundingClientRect().bottom`);
+  assert.ok(end <= iPhone.height, `its name ends at ${end} px`);
+});
+
 const gamesFolder = `document.querySelector('.tiles details')`;
 const bunk = '.tiles details a[href="/game/bunk"]';
 
-async function openGames(t, size) {
+async function openGames(t, size, theme = 'light') {
   const page = await open(t, `${live}/`, size);
   const hands = handsOn(page);
+  await page.run(`document.documentElement.dataset.theme = '${theme}'`);
+  await page.until(`document.querySelector('.phone').getAnimations().length === 0`);
   await hands.click(await hands.centreOf('.tiles summary'));
   await page.until(`${gamesFolder}.open && document.querySelector('${bunk}').checkVisibility() && document.querySelector('.tiles .folder').getAnimations().length === 0`);
   return { ...page, ...hands };
@@ -486,6 +527,39 @@ test('the Games folder opens over the tiles, and Escape or a tap beside its game
 
 const isHandleNamed = (name) => `document.querySelector('.tiles summary').ariaLabel === '${name}'`;
 const focused = `(document.activeElement.ariaLabel ?? document.activeElement.textContent).trim()`;
+
+/** The least contrast between the words of an element and what shines through behind them. */
+async function contrastOf(page, element) {
+  const { words, ...clip } = await page.run(`(() => {
+    const element = ${element};
+    const text = document.createRange();
+    text.selectNode([...element.childNodes].findLast((node) => node.nodeType === Node.TEXT_NODE && node.data.trim()));
+    const { x, y, width, height } = text.getBoundingClientRect();
+    const words = getComputedStyle(element).color;
+    element.style.color = 'transparent';
+    // On the tilted phone the box of a word reaches into what stands above it.
+    return { words, x, y: y + 2, width, height: height - 4 };
+  })()`);
+  const { data } = await page.command('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: 1 } });
+  const pixels = await sharp(Buffer.from(data, 'base64')).removeAlpha().raw().toBuffer();
+  const colour = words.match(/\d+/g).map(Number);
+  let least = Infinity;
+  for (let at = 0; at < pixels.length; at += 3) least = Math.min(least, contrast(colour, [...pixels.subarray(at, at + 3)]));
+  return least;
+}
+
+for (const [where, size] of [['on a phone', iPhone], ['in the drawn phone', { width: 1440, height: 900 }]]) {
+  for (const theme of ['light', 'dark']) {
+    test(`the words in the open Games folder can be read ${where}, in the ${theme} theme`, async (t) => {
+      const page = await openGames(t, size, theme);
+      // The glass is drawn a little later than the folder has grown.
+      await aMoment();
+      const title = await contrastOf(page, `document.querySelector('.folder p')`);
+      const game = await contrastOf(page, `document.querySelector('${bunk}')`);
+      assert.ok(title >= 3 && game >= 4.5, `the title is ${title.toFixed(2)}:1, Bunk ${game.toFixed(2)}:1`);
+    });
+  }
+}
 
 test('no key reaches the tiles behind the open Games folder, nor does a screen reader', async (t) => {
   const page = await openGames(t, { width: 390, height: 844 });
@@ -508,7 +582,7 @@ test('no key reaches the tiles behind the open Games folder, nor does a screen r
   assert.equal(await page.run(focused), 'Open Contact');
 });
 
-test('Escape on a game gives the Games tile the focus back, and one elsewhere leaves it alone', async (t) => {
+test('Escape on a game gives the shut folder the focus back, and one elsewhere leaves it alone', async (t) => {
   const page = await openGames(t, { width: 390, height: 844 });
   await page.run(`document.querySelector('${bunk}').focus()`);
   await page.press('Escape');
@@ -530,18 +604,13 @@ test('a game in the folder leads to the game', async (t) => {
   assert.ok(requests.some(({ url }) => url === `${live}/game/bunk`));
 });
 
-test('the drawn phone scrolls down to its Games folder, and a narrow window shows it at once', async (t) => {
+test('the screen of the drawn phone has room for the Games folder down to its name', async (t) => {
   const page = await open(t, `${live}/`);
-  const hands = handsOn(page);
-  const home = `document.querySelector('.tiles .home')`;
-  await page.until(`document.querySelector('.phone').getAnimations().length === 0`);
-  const below = await page.run(`${home}.scrollHeight - ${home}.clientHeight`);
-  assert.ok(below > 60, `${below} px of the screen lie below its edge`);
-  await hands.scroll(await hands.centreOf('.tiles a'), 0, 300);
-  await page.until(`${home}.scrollTop > 60`);
-  assert.equal(await page.run('scrollY'), 0);
-  await page.resize({ width: 390 });
-  await page.until(`${home}.scrollHeight === ${home}.clientHeight`);
+  const { end, room } = await page.run(`(() => {
+    const name = document.querySelector('.games .name');
+    return { end: name.offsetTop + name.offsetHeight, room: document.querySelector('.tiles').offsetHeight };
+  })()`);
+  assert.ok(end > room - 20 && end <= room, `its name ends at ${end} of ${room} px`);
 });
 
 test('whoever is on a tile of the drawing keeps it until they leave', async (t) => {

@@ -190,28 +190,19 @@ test('the phone comes forward under the mouse and goes back when it leaves', asy
   await page.until(`!document.querySelector('.hero.forward')`);
 });
 
-test('the wheel scrolls the screen of the phone first, and the page after it', async () => {
+test('the wheel scrolls the page over the phone', async () => {
   const page = await openHome();
-  const over = await page.centreOf(tile('/blog'));
-  await page.scroll(over, 0, 300);
-  await page.settle();
-  assert.equal(await page.run('scrollY'), 0);
-  assert.ok((await page.centreOf(tile('/blog'))).y < over.y - 40, 'the screen stayed where it was');
-  await page.scroll(over, 0, 300);
+  await page.scroll(await page.centreOf(tile('/blog')), 0, 300);
   await page.hasScrolled();
 });
 
-test('Games opens its folder where the screen was, Escape closes it, and Bunk in it leads to the game', async () => {
+test('Games opens its folder, Escape closes it, and Bunk in it leads to the game', async () => {
   const page = await openHome();
-  await page.scroll(await page.centreOf(tile('/blog')), 0, 300);
-  await page.settle();
-  const writing = await page.centreOf(tile('/blog'));
   await page.click(await centreOfButton(page, 'Games'));
   await page.until(`document.querySelector('${tile('/game/bunk')}')`);
   await page.press('Escape');
   await page.until(`document.querySelector('${tile('/blog')}')`);
   await page.settle();
-  assert.ok(Math.abs((await page.centreOf(tile('/blog'))).y - writing.y) < 4, 'the screen went back to its top');
   await page.click(await centreOfButton(page, 'Games'));
   await page.until(`document.querySelector('${tile('/game/bunk')}')`);
   await page.settle();
@@ -222,14 +213,19 @@ test('Games opens its folder where the screen was, Escape closes it, and Bunk in
 const isFocused = (name) => `document.activeElement.matches('.box [flt-tappable]') && [document.activeElement.textContent, document.activeElement.ariaLabel].includes('Open ${name}')`;
 const isGamesFolderOpen = `!!document.querySelector('${tile('/game/bunk')}')`;
 
-/** The home page with the Games folder opened by Enter, and the focus on Bunk in it. */
-async function openGamesByKey(reducedMotion = false) {
-  const page = await openHome({ reducedMotion });
+async function tabTo(page, tileName) {
+  const names = ['Work', 'About', 'Writing', 'Contact', 'Games'];
   await page.run(`document.querySelector('${tile('/work')}').focus()`);
-  for (const name of ['About', 'Writing', 'Contact', 'Games']) {
+  for (const name of names.slice(1, names.indexOf(tileName) + 1)) {
     await page.press('Tab');
     await page.until(isFocused(name));
   }
+}
+
+/** The home page with the Games folder opened by Enter, and the focus on Bunk in it. */
+async function openGamesByKey(reducedMotion = false) {
+  const page = await openHome({ reducedMotion });
+  await tabTo(page, 'Games');
   await page.press('Enter');
   await page.until(isFocused('Bunk'));
   await page.settle();
@@ -245,6 +241,23 @@ for (const reducedMotion of [false, true]) {
     assert.ok(await page.run(isFocused('Games')), 'Games does not have the focus');
     await page.press('Enter');
     await page.until(isFocused('Bunk'));
+  });
+}
+
+for (const [way, openContact] of [
+  ['a click', async (page) => page.click(await centreOfButton(page, 'Contact'))],
+  ['a key', async (page) => {
+    await tabTo(page, 'Contact');
+    await page.press('Enter');
+  }],
+]) {
+  test(`Escape closes the form as soon as ${way} has opened it`, async () => {
+    const page = await openHome();
+    await openContact(page);
+    await page.until(`document.querySelector('.box textarea')`);
+    await page.settle();
+    await page.press('Escape');
+    await page.until(`document.querySelector('${tile('/work')}')`);
   });
 }
 
