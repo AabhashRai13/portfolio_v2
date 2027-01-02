@@ -17,6 +17,13 @@ export function handsOn({ command, run }) {
     for (const at of path(from, across, down)) await mouse('mouseMoved', at);
   }
 
+  /** Leaves the finger down. */
+  async function pullByFinger(from, across, down = 0) {
+    await touch('touchStart', from);
+    for (const at of path(from, across, down)) await touch('touchMove', at);
+  }
+  const liftFinger = () => touch('touchEnd');
+
   async function press(key, modifiers = 0) {
     const event = { key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: keys[key], modifiers };
     await command('Input.dispatchKeyEvent', { type: written[key] ? 'keyDown' : 'rawKeyDown', text: written[key], ...event });
@@ -44,10 +51,11 @@ export function handsOn({ command, run }) {
       await pull(from, across, down);
       await letGo({ x: from.x + across, y: from.y + down });
     },
+    pullByFinger,
+    liftFinger,
     async swipe(from, across, down = 0) {
-      await touch('touchStart', from);
-      for (const at of path(from, across, down)) await touch('touchMove', at);
-      await touch('touchEnd');
+      await pullByFinger(from, across, down);
+      await liftFinger();
     },
     hold: (at) => touch('touchStart', at),
     scroll: (at, deltaX, deltaY = 0) =>

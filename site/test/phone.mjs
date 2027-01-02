@@ -147,6 +147,22 @@ test('a phone held by a tile follows the pointer out of its outline, and springs
   assert.equal(await page.run('location.pathname'), '/');
 });
 
+test('a finger picks the phone up instead of scrolling the page, and the phone springs back', async () => {
+  const page = await openHome({ width: 1180, height: 712, touch: true });
+  const start = await page.centreOf(phone);
+  await page.pullByFinger(await page.centreOf(tile('/blog')), 0, -200);
+  await page.settle();
+  const pulled = await page.centreOf(phone);
+  assert.equal(await page.run('scrollY'), 0, 'the page scrolled');
+  assert.ok(start.y - pulled.y > 100, `it moved ${start.y - pulled.y} px`);
+  await page.liftFinger();
+  await page.settle();
+  await page.settle();
+  const home = await page.centreOf(phone);
+  assert.ok(Math.abs(home.y - start.y) < 10, `it stopped ${home.y - start.y} px from its place`);
+  assert.equal(await page.run('location.pathname'), '/');
+});
+
 test('a click without a mouse, as a screen reader makes, still counts after a pull', async () => {
   const page = await openHome();
   await page.drag(await page.centreOf(tile('/blog')), 200);
