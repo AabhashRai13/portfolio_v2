@@ -56,6 +56,7 @@ const odd = [
   post('only-a-picture', '🎉', '![x](https://elsewhere.test/tall.png)'),
   // The Flutter service page recommends this one, and another that is not here.
   post('flutter-recommended-architecture', 'Recommended', 'Words.'),
+  post('from-a-city', 'Hello Sydney', 'Words.', { summary: text('Written in Sydney.') }),
   post('other-letters', '世界', '## 世界\n\nनमस्ते संसार\n\n## 世界'),
 ];
 

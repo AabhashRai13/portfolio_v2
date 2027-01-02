@@ -155,6 +155,21 @@ test('the Markdown profile describes the services and apps as the pages do', () 
   for (const address of apps.flatMap(({ sameAs = [] }) => sameAs)) assert.ok(profile.includes(`(${address})`), address);
 });
 
+test('the guide for AI assistants introduces the site as the home page does', () => {
+  assert.ok(servedFile('llms.txt').includes(site.description));
+});
+
+/** A post may name any city, and the list on /blog repeats what the posts say. */
+const withoutPosts = (html) => html.replace(/<ol class="stories"[\s\S]*?<\/ol>/, '').replace(/"blogPost":[\s\S]*?<\/script>/, '');
+
+test('the site names a country and no city, except in the time zone of its clock', () => {
+  const timeZone = 'Australia/Sydney';
+  const [, city] = timeZone.split('/');
+  const own = pages.filter(({ route }) => !isPost(route)).map(({ route, html }) => [route, withoutPosts(html)]);
+  const writtenByHand = ['index.html', 'index.md', 'llms.txt'].map((name) => [name, servedFile(name)]);
+  for (const [name, words] of [...own, ...writtenByHand]) assert.ok(!words.replaceAll(timeZone, '').includes(city), name);
+});
+
 test('every page is part of the same site and credits the same person', () => {
   for (const { route, html } of pages) {
     for (const [id, type] of [['website', 'WebSite'], ['person', 'Person']]) {
@@ -173,7 +188,6 @@ test('everything a page refers to is described on some page', () => {
   for (const id of referredTo) assert.ok(described.has(id), id);
 });
 
-
 test('the video About describes is the one it plays', () => {
   const html = pageAt('/about');
   const id = one(html, / data-video="(.*?)"/g);
@@ -181,7 +195,6 @@ test('the video About describes is the one it plays', () => {
   assert.ok(html.includes(`<a href="${url}" data-video="${id}"`));
   assert.ok(embedUrl.endsWith(`/${id}`));
 });
-
 
 test('the page the games share tells of a game, its maker and the site as the other pages do', () => {
   const html = servedFile('index.html');
@@ -192,7 +205,6 @@ test('the page the games share tells of a game, its maker and the site as the ot
   const social = { site_name: site.name, image: site.url + site.socialImage, 'image:alt': site.socialImageAlt };
   for (const [tag, content] of Object.entries(social)) assert.ok(html.includes(`<meta property="og:${tag}" content="${content}">`), tag);
 });
-
 
 test('only my own app names me as its author', () => {
   const apps = dataOf(pageAt('/work'))[0].hasPart;
