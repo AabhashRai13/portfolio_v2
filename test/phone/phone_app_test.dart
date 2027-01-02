@@ -14,8 +14,11 @@ import 'package:my_portfolio/features/contact/presentation/views/contact_section
 import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
 import 'package:my_portfolio/features/landing/domain/models/phone_game.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_folder_glass.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_folder_icon.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_icon.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_link.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_games_folder.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
@@ -88,6 +91,30 @@ void focusTile(WidgetTester tester, HomeTile tile) =>
       ),
     );
 
+Color tileColor(WidgetTester tester, HomeTile tile) => tester
+    .widget<Material>(
+      find.descendant(
+        of: find.byKey(LandingWidgetGrid.keyFor(tile)),
+        matching: find.byType(Material),
+      ),
+    )
+    .color!;
+
+Color glassColor(WidgetTester tester, Finder around) {
+  final pane = tester.widget<Container>(
+    find
+        .descendant(
+          of: find.descendant(
+            of: around,
+            matching: find.byType(LandingFolderGlass),
+          ),
+          matching: find.byType(Container),
+        )
+        .first,
+  );
+  return (pane.decoration! as BoxDecoration).color!;
+}
+
 void main() {
   testWidgets('the phone stands where the page puts it', (tester) async {
     final host = await showPhone(tester, scale: 0.8);
@@ -142,19 +169,12 @@ void main() {
         HomeTile.work,
         HomeTile.writing,
         HomeTile.contact,
-        HomeTile.games,
       ]) {
         final words = tester.widget<Text>(
           find.text(tile.label.toUpperCase()),
         );
-        final behind = tester.widget<Material>(
-          find.descendant(
-            of: find.byKey(LandingWidgetGrid.keyFor(tile)),
-            matching: find.byType(Material),
-          ),
-        );
         expect(
-          _contrast(words.style!.color!, behind.color!),
+          _contrast(words.style!.color!, tileColor(tester, tile)),
           greaterThanOrEqualTo(4.5),
           reason: '${tile.label}, ${isDark ? 'dark' : 'light'}',
         );
@@ -303,8 +323,6 @@ void main() {
       tester.getCenter(find.byKey(LandingPhone.motionKey)),
       kind: PointerDeviceKind.mouse,
     );
-    // A mouse scrolls with its wheel, so its drag is the phone's from the
-    // first move.
     await gesture.moveBy(const Offset(0, 30));
     await tester.pump();
     await gesture.moveBy(const Offset(0, 30));
@@ -328,15 +346,6 @@ void main() {
       return box.localToGlobal(Offset.zero, ancestor: screen) & box.size;
     }
 
-    ScrollPosition scrolled(WidgetTester tester) => tester
-        .state<ScrollableState>(
-          find.descendant(
-            of: find.byType(LandingWidgetGrid),
-            matching: find.byType(Scrollable),
-          ),
-        )
-        .position;
-
     double screenHeight(WidgetTester tester) =>
         tester.getSize(find.byType(LandingWidgetGrid)).height;
 
@@ -355,58 +364,40 @@ void main() {
       return pageMayScroll;
     }
 
-    testWidgets('the Games tile peeks out below the four pages', (
+    testWidgets('the Games folder lies below the pages, down to its name', (
       tester,
     ) async {
       await showPhone(tester);
-      final games = onScreen(tester, tileOf(HomeTile.games));
-      expect(games.top, lessThan(screenHeight(tester) - 24));
-      expect(games.bottom, greaterThan(screenHeight(tester)));
+      final folder = onScreen(tester, tileOf(HomeTile.games));
+      final writing = onScreen(tester, tileOf(HomeTile.writing));
+      expect(folder.top, greaterThan(writing.bottom));
+      expect(folder.left, writing.left);
+      expect(folder.bottom, closeTo(screenHeight(tester), 0.5));
+    });
+
+    testWidgets('the shut folder is small glass with its games and no more', (
+      tester,
+    ) async {
+      await showPhone(tester);
+      final folder = find.byType(LandingFolderIcon);
+      final glass = find.descendant(
+        of: folder,
+        matching: find.byType(LandingFolderGlass),
+      );
+      expect(tester.getSize(glass).width, lessThanOrEqualTo(64));
+      expect(tester.getSize(glass).height, tester.getSize(glass).width);
+      expect(glassColor(tester, folder).a, lessThan(0.4));
       expect(
-        onScreen(tester, tileOf(HomeTile.contact)).bottom,
-        lessThan(games.top),
+        find.descendant(of: folder, matching: find.byType(ClipRRect)),
+        findsNWidgets(PhoneGame.values.length),
       );
     });
 
-    testWidgets('the wheel scrolls the screen, and the page only after it', (
+    testWidgets('the wheel scrolls the page over the phone too', (
       tester,
     ) async {
       await showPhone(tester);
-      final before = onScreen(tester, tileOf(HomeTile.games)).top;
-
-      expect(await wheel(tester, tileOf(HomeTile.work), 40), isFalse);
-      expect(
-        onScreen(tester, tileOf(HomeTile.games)).top,
-        closeTo(before - 40, 0.5),
-      );
-
-      await wheel(tester, tileOf(HomeTile.writing), 2000);
-      expect(
-        onScreen(tester, tileOf(HomeTile.games)).bottom,
-        closeTo(screenHeight(tester), 0.5),
-      );
-      expect(await wheel(tester, tileOf(HomeTile.writing), 40), isTrue);
-    });
-
-    testWidgets('a finger swipes the screen and leaves the phone in place', (
-      tester,
-    ) async {
-      await showPhone(tester);
-      final phone = find.byKey(LandingPhone.motionKey);
-      final before = onScreen(tester, tileOf(HomeTile.games)).top;
-
-      await tester.drag(tileOf(HomeTile.work), const Offset(0, -80));
-      await tester.pump();
-
-      expect(
-        onScreen(tester, tileOf(HomeTile.games)).top,
-        lessThan(before - 40),
-      );
-      expect(
-        tester.widget<Transform>(phone).transform.getTranslation().y.abs(),
-        lessThan(1),
-      );
-      await tester.pump(const Duration(seconds: 2));
+      expect(await wheel(tester, tileOf(HomeTile.work), 40), isTrue);
     });
 
     testWidgets('the keys that scroll stay with the page', (tester) async {
@@ -421,38 +412,6 @@ void main() {
       ]) {
         expect(await tester.sendKeyEvent(key), isFalse, reason: key.keyLabel);
       }
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(scrolled(tester).pixels, 0);
-    });
-
-    testWidgets('a tile that Tab reaches from the page comes into view', (
-      tester,
-    ) async {
-      await showPhone(tester);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.tab);
-
-      focusTile(tester, HomeTile.games);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(scrolled(tester).pixels, scrolled(tester).maxScrollExtent);
-
-      focusTile(tester, HomeTile.work);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(scrolled(tester).pixels, 0);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.tab);
-    });
-
-    testWidgets('the focus a click leaves on the first tile scrolls nothing', (
-      tester,
-    ) async {
-      await showPhone(tester);
-      await wheel(tester, tileOf(HomeTile.work), 2000);
-
-      focusTile(tester, HomeTile.work);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(scrolled(tester).pixels, scrolled(tester).maxScrollExtent);
     });
   });
 
@@ -463,9 +422,11 @@ void main() {
     Offset besideTheGames(WidgetTester tester) =>
         tester.getCenter(find.byType(LandingWidgetGrid)) - const Offset(0, 190);
 
-    HomeTile? tileInFocus() => FocusManager.instance.primaryFocus!.context!
-        .findAncestorWidgetOfExactType<LandingTile>()
-        ?.tile;
+    BuildContext inFocus() => FocusManager.instance.primaryFocus!.context!;
+    bool isTileInFocus() =>
+        inFocus().findAncestorWidgetOfExactType<LandingTile>() != null;
+    bool isShutFolderInFocus() =>
+        inFocus().findAncestorWidgetOfExactType<LandingFolderIcon>() != null;
 
     Future<void> settleFolder(WidgetTester tester) async {
       await tester.pump();
@@ -474,20 +435,13 @@ void main() {
 
     Future<FakeHost> openGames(WidgetTester tester) async {
       final host = await showPhone(tester);
-      await tester.sendEventToBinding(
-        PointerScrollEvent(
-          position: tester.getCenter(tileOf(HomeTile.work)),
-          scrollDelta: const Offset(0, 2000),
-        ),
-      );
-      await tester.pump();
       await tester.tap(tileOf(HomeTile.games));
       await tester.pump(LandingGridViewModel.openDelay);
       await settleFolder(tester);
       return host;
     }
 
-    testWidgets('the Games tile opens its folder and holds the phone still', (
+    testWidgets('the shut folder opens on a tap and holds the phone still', (
       tester,
     ) async {
       final host = await openGames(tester);
@@ -517,6 +471,38 @@ void main() {
       }
     });
 
+    testWidgets('its words can be read over every tile, in both themes', (
+      tester,
+    ) async {
+      final host = await openGames(tester);
+      for (final isDark in [false, true]) {
+        host.setting.value = _setting(isDark: isDark);
+        await settleFolder(tester);
+        final folder = find.byType(LandingGamesFolder);
+        final veil = tester.widget<ColoredBox>(
+          find.descendant(of: folder, matching: find.byType(ColoredBox)).first,
+        );
+        for (final tile in [
+          HomeTile.work,
+          HomeTile.writing,
+          HomeTile.contact,
+        ]) {
+          final behind = Color.alphaBlend(
+            glassColor(tester, folder),
+            Color.alphaBlend(veil.color, tileColor(tester, tile)),
+          );
+          expect(
+            _contrast(
+              tester.widget<Text>(find.text('Bunk')).style!.color!,
+              behind,
+            ),
+            greaterThanOrEqualTo(4.5),
+            reason: '${tile.label}, ${isDark ? 'dark' : 'light'}',
+          );
+        }
+      }
+    });
+
     testWidgets('a game in the folder is a link to its page', (tester) async {
       await openGames(tester);
       final link = tester.widget<Link>(
@@ -543,7 +529,7 @@ void main() {
       for (var step = 0; step < 4; step++) {
         FocusManager.instance.primaryFocus!.nextFocus();
         await tester.pump();
-        expect(tileInFocus(), isNull);
+        expect(isTileInFocus() || isShutFolderInFocus(), isFalse);
       }
     });
 
@@ -560,7 +546,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(tileInFocus(), isNull);
+      expect(isTileInFocus() || isShutFolderInFocus(), isFalse);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleFolder(tester);
@@ -623,7 +609,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleFolder(tester);
       expect(find.text('Bunk'), findsNothing);
-      expect(tileInFocus(), HomeTile.games);
+      expect(isShutFolderInFocus(), isTrue);
     });
 
     testWidgets('a closing folder starts no game', (tester) async {
@@ -637,7 +623,7 @@ void main() {
       expect(host.opened, isEmpty);
     });
 
-    testWidgets('a key that opened the folder gets its tile back', (
+    testWidgets('a key that opened the folder can open it again after Escape', (
       tester,
     ) async {
       final host = await showPhone(tester);

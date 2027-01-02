@@ -1,15 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_grid_view_model.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_folder_icon.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_tile.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/new_tab_keys.dart';
 import 'package:url_launcher/link.dart';
 
-/// The phone's home screen: the four pages, and the Games folder a scroll
-/// below them.
+/// The phone's home screen: the four pages, and the Games folder below them.
 class LandingWidgetGrid extends StatefulWidget {
   const LandingWidgetGrid({
     required this.onOpen,
@@ -24,7 +22,7 @@ class LandingWidgetGrid extends StatefulWidget {
   /// Opens a page for a key press. `Link` would open it in a new tab.
   final ValueChanged<String> onFollowByKey;
 
-  /// The Games tile's, for whoever closes its folder.
+  /// The shut folder's, for whoever closes it.
   final FocusNode gamesFocus;
 
   static Key keyFor(HomeTile tile) =>
@@ -38,24 +36,10 @@ class LandingWidgetGrid extends StatefulWidget {
 class _LandingWidgetGridState extends State<LandingWidgetGrid> {
   static const double _gap = 8;
 
-  /// How much of the Games tile shows under the pages, to say there is more.
-  static const double _peek = 38;
-  static const double _gamesHeight = 132;
-
   /// As on any link of a page. Flutter would open the tile.
   static const _spaceScrollsThePage = {
     SingleActivator(LogicalKeyboardKey.space):
         DoNothingAndStopPropagationIntent(),
-  };
-
-  /// The arrow and page keys belong to the page around the phone. The
-  /// screen's own scrolling would keep them.
-  static final _keysScrollThePage = <Type, Action<Intent>>{
-    ScrollIntent: DoNothingAction(consumesKey: false),
-  };
-
-  final Map<HomeTile, GlobalKey> _places = {
-    for (final tile in HomeTile.values) tile: GlobalKey(),
   };
 
   late final _viewModel = LandingGridViewModel(
@@ -75,6 +59,7 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
   }
 
   Widget _tileFor(HomeTile tile) {
+    if (tile == HomeTile.games) return _folder(tile);
     final route = tile.route;
     if (route == null) {
       return _tile(tile, onTap: () => _viewModel.activate(tile));
@@ -102,13 +87,18 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
     active: _viewModel.isActive(tile),
     focused: _viewModel.isFocused(tile),
     isLink: isLink,
-    focusNode: tile == HomeTile.games ? widget.gamesFocus : null,
     onHover: (value) => _viewModel.setHovered(tile, isHovered: value),
-    onFocusChange: (value) {
-      _viewModel.setFocused(tile, isFocused: value);
-      if (value && _tabIsDown) _bringIntoView(tile);
-    },
+    onFocusChange: (value) => _viewModel.setFocused(tile, isFocused: value),
     onTap: onTap,
+  );
+
+  Widget _folder(HomeTile tile) => LandingFolderIcon(
+    key: LandingWidgetGrid.keyFor(tile),
+    focused: _viewModel.isFocused(tile),
+    focusNode: widget.gamesFocus,
+    onHover: (value) => _viewModel.setHovered(tile, isHovered: value),
+    onFocusChange: (value) => _viewModel.setFocused(tile, isFocused: value),
+    onTap: () => _viewModel.activate(tile),
   );
 
   void _follow(HomeTile tile, String route, VoidCallback? followLink) {
@@ -119,36 +109,9 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
     }
   }
 
-  /// Tab is what brings the focus in from the page. After a click Flutter
-  /// hands the first tile the focus too, and that must not scroll.
-  bool get _tabIsDown => HardwareKeyboard.instance.isLogicalKeyPressed(
-    LogicalKeyboardKey.tab,
-  );
-
-  /// Scrolls no further than the tile needs, and not at all if it shows.
-  /// Its place is measured, since hover and focus change the tile's own size.
-  void _bringIntoView(HomeTile tile) {
-    for (final edge in [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      unawaited(
-        Scrollable.ensureVisible(
-          _places[tile]!.currentContext!,
-          alignmentPolicy: edge,
-          duration: _viewModel.reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    }
-  }
-
   Widget _pressable(HomeTile tile) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return ListenableBuilder(
-      key: _places[tile],
       listenable: _viewModel,
       builder: (context, _) {
         final pressed = _viewModel.isPressed(tile);
@@ -184,57 +147,27 @@ class _LandingWidgetGridState extends State<LandingWidgetGrid> {
     );
   }
 
-  Widget _pages(HomeTile left, HomeTile right, {required double height}) =>
-      SizedBox(
-        height: height,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: _gap,
-          children: [
-            Expanded(child: _pressable(left)),
-            Expanded(child: _pressable(right)),
-          ],
-        ),
-      );
+  Widget _pages(HomeTile left, HomeTile right) => Expanded(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: _gap,
+      children: [
+        Expanded(child: _pressable(left)),
+        Expanded(child: _pressable(right)),
+      ],
+    ),
+  );
 
+  // Nothing here scrolls: a scrollable would keep Page Down and the arrow keys,
+  // which belong to the page around the phone.
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, screen) {
-      final pageHeight = (screen.maxHeight - _peek) / 2 - _gap;
-      return Actions(
-        actions: _keysScrollThePage,
-        child: Scrollable(
-          physics: const BouncingScrollPhysics(),
-          // A browser gives its scrolling keys to the scroller that was last
-          // pressed, and it would find this one through its semantics.
-          excludeFromSemantics: true,
-          viewportBuilder: (context, scrolled) => Viewport(
-            offset: scrolled,
-            // The phone clips its screen, a little further out than this.
-            clipBehavior: Clip.none,
-            slivers: [
-              SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: _gap,
-                  children: [
-                    _pages(HomeTile.work, HomeTile.about, height: pageHeight),
-                    _pages(
-                      HomeTile.writing,
-                      HomeTile.contact,
-                      height: pageHeight,
-                    ),
-                    SizedBox(
-                      height: _gamesHeight,
-                      child: _pressable(HomeTile.games),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: _gap,
+    children: [
+      _pages(HomeTile.work, HomeTile.about),
+      _pages(HomeTile.writing, HomeTile.contact),
+      _pressable(HomeTile.games),
+    ],
   );
 }

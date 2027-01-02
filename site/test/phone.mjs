@@ -190,28 +190,19 @@ test('the phone comes forward under the mouse and goes back when it leaves', asy
   await page.until(`!document.querySelector('.hero.forward')`);
 });
 
-test('the wheel scrolls the screen of the phone first, and the page after it', async () => {
+test('the wheel scrolls the page over the phone', async () => {
   const page = await openHome();
-  const over = await page.centreOf(tile('/blog'));
-  await page.scroll(over, 0, 300);
-  await page.settle();
-  assert.equal(await page.run('scrollY'), 0);
-  assert.ok((await page.centreOf(tile('/blog'))).y < over.y - 40, 'the screen stayed where it was');
-  await page.scroll(over, 0, 300);
+  await page.scroll(await page.centreOf(tile('/blog')), 0, 300);
   await page.hasScrolled();
 });
 
-test('Games opens its folder where the screen was, Escape closes it, and Bunk in it leads to the game', async () => {
+test('Games opens its folder, Escape closes it, and Bunk in it leads to the game', async () => {
   const page = await openHome();
-  await page.scroll(await page.centreOf(tile('/blog')), 0, 300);
-  await page.settle();
-  const writing = await page.centreOf(tile('/blog'));
   await page.click(await centreOfButton(page, 'Games'));
   await page.until(`document.querySelector('${tile('/game/bunk')}')`);
   await page.press('Escape');
   await page.until(`document.querySelector('${tile('/blog')}')`);
   await page.settle();
-  assert.ok(Math.abs((await page.centreOf(tile('/blog'))).y - writing.y) < 4, 'the screen went back to its top');
   await page.click(await centreOfButton(page, 'Games'));
   await page.until(`document.querySelector('${tile('/game/bunk')}')`);
   await page.settle();

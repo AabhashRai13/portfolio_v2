@@ -39,7 +39,7 @@ after(async () => {
 async function measureParts() {
   await document.fonts.ready;
   return [...document.querySelectorAll('main :not(select, option, br, :has(select))')]
-    .filter((part) => part instanceof HTMLElement)
+    .filter((part) => part instanceof HTMLElement && part.checkVisibility())
     .map((part) => ({ name: [part.localName, ...part.classList].join('.'), width: part.offsetWidth, height: part.offsetHeight }));
 }
 
