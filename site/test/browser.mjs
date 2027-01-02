@@ -386,6 +386,17 @@ for (const width of [360, 390, 768]) {
   });
 }
 
+test('the lines around the name stay whole on a narrow phone', async (t) => {
+  const page = await open(t, `${live}/`, { height: 664 });
+  const heightsAt = async (width) => {
+    await page.resize({ width, mobile: true });
+    return page.run(`['.meta', '.role'].map((line) => document.querySelector(line).offsetHeight)`);
+  };
+  await page.until('document.fonts.status === "loaded"');
+  const whole = await heightsAt(480);
+  for (const width of [390, 375, 360]) assert.deepEqual(await heightsAt(width), whole, `a line breaks at ${width} px`);
+});
+
 test('without Flutter the drawing stays, and its tiles are links', async (t) => {
   const page = await open(t, `${live}/`);
   assert.ok(requests.some(({ url }) => url.endsWith('/flutter_bootstrap.js')));
