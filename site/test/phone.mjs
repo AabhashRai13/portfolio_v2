@@ -267,6 +267,36 @@ for (const [way, openContact] of [
   });
 }
 
+test('the keys go on from Contact when its form is closed, by Escape or by the arrow in it', async () => {
+  const page = await openHome();
+  for (const wayOut of [['Escape'], ['Tab', 'Enter']]) {
+    await tabTo(page, 'Contact');
+    await page.press('Enter');
+    await page.until(`document.querySelector('.box textarea')`);
+    await page.settle();
+    for (const key of wayOut) await page.press(key);
+    await page.until(isFocused('Contact'));
+    await page.settle();
+    await page.press('Tab');
+    await page.until(isFocused('Games'));
+  }
+});
+
+test('a click on the arrow closes the form too, and every tile can have the focus, but none has it', async () => {
+  const page = await openHome();
+  await page.click(await centreOfButton(page, 'Contact'));
+  await page.until(`document.querySelector('.box textarea')`);
+  await page.settle();
+  await page.click(await page.centreOf('.box [flt-tappable][role=button]'));
+  await page.until(`document.querySelector('${tile('/work')}')`);
+  await page.settle();
+  const { focusable, focused } = await page.run(`(() => {
+    const tiles = [...document.querySelectorAll('.box [flt-tappable]')];
+    return { focusable: tiles.filter(({ tabIndex }) => tabIndex >= 0).length, focused: tiles.includes(document.activeElement) };
+  })()`);
+  assert.deepEqual({ focusable, focused }, { focusable: 5, focused: false });
+});
+
 test('whoever tabs out of the open folder can come back, and close it or start the game', async () => {
   const page = await openGamesByKey();
   // Past the last link of the page Tab would go on into the browser's own buttons.

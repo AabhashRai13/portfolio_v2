@@ -13,6 +13,7 @@ class LandingHomeScreen extends StatefulWidget {
     required this.onOpen,
     required this.onCloseGames,
     required this.onFollowByKey,
+    required this.focusesContact,
     super.key,
   });
 
@@ -24,6 +25,7 @@ class LandingHomeScreen extends StatefulWidget {
 
   /// Opens a page for a key press.
   final ValueChanged<String> onFollowByKey;
+  final bool focusesContact;
 
   @override
   State<LandingHomeScreen> createState() => _LandingHomeScreenState();
@@ -65,6 +67,7 @@ class _LandingHomeScreenState extends State<LandingHomeScreen> {
     onOpen: widget.onOpen,
     onFollowByKey: widget.onFollowByKey,
     gamesFocus: _gamesFocus,
+    focusesContact: widget.focusesContact,
   );
 
   Widget _behindFolder(Widget tiles, double opened) => ExcludeFocus(

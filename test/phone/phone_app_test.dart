@@ -98,6 +98,11 @@ void focusTile(WidgetTester tester, HomeTile tile) =>
       ),
     );
 
+BuildContext inFocus() => FocusManager.instance.primaryFocus!.context!;
+
+HomeTile? tileInFocus() =>
+    inFocus().findAncestorWidgetOfExactType<LandingTile>()?.tile;
+
 Color tileColor(WidgetTester tester, HomeTile tile) => tester
     .widget<Material>(
       find.descendant(
@@ -478,9 +483,6 @@ void main() {
     Offset besideTheGames(WidgetTester tester) =>
         tester.getCenter(find.byType(LandingWidgetGrid)) - const Offset(0, 190);
 
-    BuildContext inFocus() => FocusManager.instance.primaryFocus!.context!;
-    bool isTileInFocus() =>
-        inFocus().findAncestorWidgetOfExactType<LandingTile>() != null;
     bool isShutFolderInFocus() =>
         inFocus().findAncestorWidgetOfExactType<LandingFolderIcon>() != null;
 
@@ -593,7 +595,7 @@ void main() {
       for (var step = 0; step < 4; step++) {
         FocusManager.instance.primaryFocus!.nextFocus();
         await tester.pump();
-        expect(isTileInFocus() || isShutFolderInFocus(), isFalse);
+        expect(tileInFocus() != null || isShutFolderInFocus(), isFalse);
       }
     });
 
@@ -610,7 +612,7 @@ void main() {
         );
         await tester.pump();
       }
-      expect(isTileInFocus() || isShutFolderInFocus(), isFalse);
+      expect(tileInFocus() != null || isShutFolderInFocus(), isFalse);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settleFolder(tester);
@@ -791,7 +793,7 @@ void main() {
       expect(find.semantics.byLabel('Open Work'), findsNothing);
     });
 
-    testWidgets('back restores the grid ', (
+    testWidgets('back restores the grid, and a tap leaves no tile the focus', (
       tester,
     ) async {
       await openPhoneContact(tester);
@@ -800,7 +802,26 @@ void main() {
       await settleSwitch(tester);
       expect(find.byType(LandingWidgetGrid), findsOneWidget);
       expect(find.text('Send message'), findsNothing);
+      expect(tileInFocus(), isNull);
     });
+
+    for (final (way, keys) in [
+      ('Escape', [LogicalKeyboardKey.escape]),
+      ('the arrow', [LogicalKeyboardKey.tab, LogicalKeyboardKey.enter]),
+    ]) {
+      testWidgets('a key that closes the form by $way goes on from Contact', (
+        tester,
+      ) async {
+        await openPhoneContact(tester);
+        for (final key in keys) {
+          await tester.sendKeyEvent(key);
+          await tester.pump();
+        }
+        await settleSwitch(tester);
+        expect(find.text('Send message'), findsNothing);
+        expect(tileInFocus(), HomeTile.contact);
+      });
+    }
 
     testWidgets('escape restores the grid', (tester) async {
       await openPhoneContact(tester);
@@ -826,6 +847,27 @@ void main() {
       await settleSwitch(tester);
       expect(find.byType(LandingWidgetGrid), findsOneWidget);
       expect(find.text('Send message'), findsNothing);
+    });
+
+    testWidgets('a form opened again while it closes can be closed again', (
+      tester,
+    ) async {
+      await openPhoneContact(tester);
+      for (var turn = 0; turn < 3; turn++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump(LandingGridViewModel.openDelay);
+        await tester.pump();
+      }
+      await settleSwitch(tester);
+      expect(find.text('Send message'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settleSwitch(tester);
+      expect(find.text('Send message'), findsNothing);
+      expect(tileInFocus(), HomeTile.contact);
     });
 
     testWidgets('phone ignores drag while the form is open', (tester) async {
