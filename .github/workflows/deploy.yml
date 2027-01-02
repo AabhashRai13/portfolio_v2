@@ -137,6 +137,20 @@ jobs:
           npm run test:pages
           npm run test:browser || npm run test:browser
 
+      # Every browser on an iPhone has this engine. It comes from Playwright's
+      # server, and a day when that is down must not keep a fix from going live:
+      # the checks of its pull request look at the pages in this engine too.
+      - name: Look at the HTML pages in Safari's engine
+        if: env.ROLLBACK_TO == ''
+        timeout-minutes: 10
+        working-directory: site
+        run: |
+          if timeout 5m npx playwright-core install --with-deps webkit; then
+            npm run test:safari || npm run test:safari
+          else
+            echo "::warning::Safari's engine could not be fetched, so this deploy did not look at the pages in it."
+          fi
+
       - name: Build the release
         if: env.ROLLBACK_TO == ''
         run: |

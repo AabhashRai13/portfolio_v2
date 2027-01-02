@@ -130,8 +130,13 @@ app with it.
 `blog-media/`, where blog images are uploaded by hand, is never touched.
 
 A merge deploys whether or not its checks have finished, so the deploy runs the tests
-again, the pages and the phone in Chrome included, before it stores anything. Those two
-get a second try: they play gestures in real time, and a busy runner can spoil one.
+again, those in Chrome and in Safari's engine included, before it stores anything. Those
+get a second try: most of them play gestures in real time, and a busy runner can spoil one.
+
+Safari's engine comes from Playwright's server. A page that is wrong in it stops the
+deploy, but a day when it cannot be fetched only leaves a warning in the run. The checks
+of the pull request look at the pages in it too, and an outage elsewhere must not keep a
+fix from going live.
 
 Each release is stored before it is uploaded, so one that goes wrong half way can still
 be fetched. After the upload every file on the live site is compared with what was sent.
