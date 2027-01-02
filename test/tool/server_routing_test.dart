@@ -138,6 +138,19 @@ void main() {
       expect(answer.headers['vary'], contains('Accept'));
     });
 
+    test(
+      'the home page names its guide, and its Markdown names the page',
+      () async {
+        final page = await site.get('/');
+        expect(page.headers['link'], '</llms.txt>; rel=describedby');
+        final profile = await site.get('/index.md');
+        expect(
+          profile.headers['link'],
+          '<https://aabhashrai.com/>; rel=canonical',
+        );
+      },
+    );
+
     test('files with fixed names are checked on every visit', () async {
       for (final path in [
         '/',

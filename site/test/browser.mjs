@@ -320,6 +320,31 @@ test('what About shows further down arrives when it is scrolled to', async (t) =
   await page.until(`getComputedStyle(document.querySelector('.fit li:last-child')).opacity === '1'`);
 });
 
+test('the clock on About names the country and keeps time', async (t) => {
+  const page = await open(t, `${live}/about`);
+  const clock = `document.querySelector('[data-clock]').textContent`;
+  const first = await page.run(clock);
+  assert.match(first, /^Australia · \d+:\d\d:\d\d\s[ap]m AE[SD]T$/);
+  await page.until(`${clock} !== ${JSON.stringify(first)}`);
+});
+
+for (const width of [320, 340]) {
+  test(`the clock on About stays on one line at ${width} px, also at the longest time`, async (t) => {
+    const page = await open(t, `${live}/about`);
+    await page.resize({ width, mobile: true });
+    // What a scrollbar takes from a desktop window that is zoomed in to this width.
+    await page.run(`document.body.style.marginRight = '4px'`);
+    await page.until(`document.fonts.status === 'loaded' && document.querySelector('[data-clock]').textContent.includes('·')`);
+    const [country, longestTime] = await page.run(`(() => {
+      const clock = document.querySelector('[data-clock]');
+      const heightWith = (words) => ((clock.textContent = words), clock.offsetHeight);
+      const now = clock.textContent;
+      return [heightWith(now.split(' · ')[0]), heightWith(now.replace(/\\d+:/, '12:'))];
+    })()`);
+    assert.equal(longestTime, country);
+  });
+}
+
 test('a rolling link keeps its words for whoever listens to it', async (t) => {
   const page = await open(t, `${live}/about`);
   assert.equal(await page.run(`document.querySelector('.call').getAttribute('aria-label')`), "Tell me what you're building");

@@ -1,6 +1,6 @@
 # Aabhash Rai
 
-Senior mobile engineer, specialising in Flutter and native Android. Based in Sydney, Australia.
+Senior mobile engineer and freelance Flutter developer, who also builds native Android apps. Based in Australia.
 
 For six years I've taken mobile apps from first idea to the App Store and Google Play. I own the whole build, from first screen to launch and every update after, so you can stay focused on the business.
 
@@ -10,8 +10,8 @@ Open to freelance projects and full-time roles. I reply within one business day.
 
 - Email: [raiaabhash3@gmail.com](mailto:raiaabhash3@gmail.com)
 - Contact form: <https://aabhashrai.com/contact>
-- LinkedIn: <https://linkedin.com/in/aabhashrai/>
-- GitHub: <https://github.com/AabhashRai13/>
+- LinkedIn: <https://www.linkedin.com/in/aabhashrai/>
+- GitHub: <https://github.com/AabhashRai13>
 - Instagram: <https://www.instagram.com/_aabhash13/>
 - Resume: <https://aabhashrai.com/resume.pdf>
 - Intro video: <https://www.youtube.com/watch?v=jRT0dsBE3Tg>
@@ -40,38 +40,35 @@ Open to freelance projects and full-time roles. I reply within one business day.
 
 iOS, Android, Kotlin, Jetpack Compose, Flutter, Firebase, Stripe, Apple Pay, Google Pay, Node.js, Testing, CI/CD.
 
-## Apps built end to end
+## My own app
 
 ### Babe, Get This
 
-Shared shopping list for couples. Solo developer, design to release.
+Shared shopping list for couples. A native Android app I designed, built and own.
 
-- **Problem:** Shopping for two gets messy when the list lives in one person's head or a lost text thread.
-- **Built:** A native Android app with offline-first lists, sign-in, and voice notes that AI turns into named shopping lists.
-- **Result:** Live on Google Play, with unit, Compose and end-to-end tests that fail the build below 100% logic coverage.
-- **Stack:** Kotlin, Jetpack Compose, Hilt, Room, Supabase
+- **Made with:** Kotlin, Jetpack Compose, Room, Supabase
 - [Google Play](https://play.google.com/store/apps/details?id=com.babegetthis.android)
+
+## Apps I built for others
+
+They belong to the organisations they were made for.
 
 ### Sadaqa
 
-Donation and ticketing app for a charity. Founding mobile engineer, first build to release.
+Donation and ticketing app for a charity.
 
-- **Problem:** A Sydney charity could only take donations and sell event tickets through its website.
-- **Built:** An iOS and Android app with Stripe, Apple Pay and Google Pay, and real-time ticket booking.
-- **Result:** 60% of donations moved from web to app, and ticket sales beat a 10K target with 13K-14K sold.
-- **Stack:** Flutter, BLoC, Stripe, Firebase
+- **Made with:** Flutter, BLoC, Stripe, Firebase
 - [App Store](https://apps.apple.com/us/app/sadaqa/id6474403245) and [Google Play](https://play.google.com/store/apps/details?id=org.sadaqa.sadaqa)
 
 ### Public IDPoor
 
-Government social-support app in Cambodia. Solo mobile developer, built from scratch.
+Government social-support app in Cambodia.
 
-- **Problem:** Cambodian households had to visit local offices to ask for an IDPoor interview or check their Equity Card.
-- **Built:** An app for Cambodia's Ministry of Planning: interview requests, objections and feedback, ID-card scanning and Equity Card checks.
-- **Result:** Started from an empty project and built every screen alone, on a clean architecture with BLoC.
-- **Stack:** Flutter, BLoC, Clean Architecture
+- **Made with:** Flutter, BLoC
 
-## Team projects
+## Built with a team
+
+I was one of the developers of these. They belong to the organisations that publish them.
 
 - [Humanity & Inclusion EO](https://apps.apple.com/au/app/hi-eo/id1672194507): Explosive-ordnance guide for field teams.
 - [National Cardiac Centre](https://play.google.com/store/apps/details?id=org.prixa.ncc): Connects heart patients with their doctors.

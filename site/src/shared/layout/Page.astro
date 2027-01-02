@@ -27,22 +27,24 @@ interface Props extends PageInfo {
 const { route, title, description, type = 'website', screen = route, data, hasTopBar = true, isStory = false } = Astro.props;
 const address = addressOf(route);
 const image = new URL(Astro.props.image ?? site.socialImage, site.url).href;
-const imageAlt = Astro.props.imageAlt ?? site.title;
+const imageAlt = Astro.props.imageAlt ?? site.socialImageAlt;
 /** Asked for at once, or the top of the page would jump when they arrive. */
 const fontsAtTheTop = hasTopBar ? [display, poppinsRegular, poppinsBold] : [display, tagline, mono];
 const graph = { '@context': 'https://schema.org', '@graph': data };
 ---
 
 <!doctype html>
-<html lang="en" data-screen={screen}>
+<html lang={site.language} data-screen={screen}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={address} />
+    <meta name="robots" content="max-image-preview:large" />
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={site.name} />
+    <meta property="og:locale" content={site.language.replace('-', '_')} />
     <meta property="og:url" content={address} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -51,6 +53,7 @@ const graph = { '@context': 'https://schema.org', '@graph': data };
     <meta name="twitter:card" content="summary_large_image" />
     {fontsAtTheTop.map((font) => <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />)}
     <slot name="head" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/android-chrome-192x192.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="120x120" href="/icons/apple-touch-icon.png" />

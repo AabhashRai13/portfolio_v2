@@ -34,6 +34,15 @@ void main() {
     }
   });
 
+  // Apache takes backslashes away. LiteSpeed, the live server, sends them.
+  test('no header is written with backslashes in its value', () {
+    final headers = File('web/.htaccess').readAsLinesSync().where(
+      (line) => line.trim().startsWith('Header '),
+    );
+    expect(headers, isNotEmpty);
+    expect(headers, everyElement(isNot(contains(r'\'))));
+  });
+
   // Every game answers with this one HTML file.
   test('the page every address shares names no canonical address', () {
     expect(

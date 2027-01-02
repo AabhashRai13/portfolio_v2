@@ -9,6 +9,8 @@ import { test } from 'node:test';
 
 import { marked } from 'marked';
 
+import { games } from '../src/features/home/games.ts';
+
 const root = new URL('../dist/', import.meta.url).pathname;
 const site = JSON.parse(fs.readFileSync(new URL('../../shared/site.json', import.meta.url), 'utf8'));
 const { posts, pictures } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
@@ -31,7 +33,11 @@ const article = /<article class="card prose">[\s\S]*?<\/article>/;
 const picturesWithoutSize = Object.values(pictures).filter(({ width }) => !width).map(({ src }) => src);
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
 
-const dataOf = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))['@graph'];
+const structuredDataIn = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g));
+const dataOf = (html) => structuredDataIn(html)['@graph'];
+const everyThingIn = (data) =>
+  data && typeof data === 'object' ? [data, ...Object.values(data).flatMap(everyThingIn)] : [];
+const servedFile = (name) => fs.readFileSync(path.join(served, name), 'utf8');
 const pageAt = (route) => pages.find((page) => page.route === route).html;
 
 test('there is a page for every section and post', () => {
@@ -132,10 +138,78 @@ test('the fonts at the top of a page are asked for before its styles are read', 
 });
 
 test('the guides for crawlers know every page that is not a post', () => {
-  const guides = ['llms.txt', 'index.md'].map((name) => fs.readFileSync(path.join(served, name), 'utf8'));
+  const guides = ['llms.txt', 'index.md'].map(servedFile);
   for (const { route } of pages.filter(({ route }) => route !== '/' && !isPost(route))) {
     for (const guide of guides) assert.ok(guide.includes(`(${site.url}${route})`), route);
   }
+});
+
+test('the Markdown profile describes the services and apps as the pages do', () => {
+  const profile = servedFile('index.md');
+  assert.ok(profile.includes(`Based in ${site.country}.`));
+  const services = dataOf(pageAt('/services'))[0].mainEntity.itemListElement.map(({ itemOffered }) => itemOffered);
+  const apps = dataOf(pageAt('/work'))[0].hasPart;
+  for (const { name, description } of [...services, ...apps]) {
+    for (const words of [name, description]) assert.ok(profile.includes(words), words);
+  }
+  for (const address of apps.flatMap(({ sameAs = [] }) => sameAs)) assert.ok(profile.includes(`(${address})`), address);
+});
+
+test('the guide for AI assistants introduces the site as the home page does', () => {
+  assert.ok(servedFile('llms.txt').includes(site.description));
+});
+
+/** A post may name any city, and the list on /blog repeats what the posts say. */
+const withoutPosts = (html) => html.replace(/<ol class="stories"[\s\S]*?<\/ol>/, '').replace(/"blogPost":[\s\S]*?<\/script>/, '');
+
+test('the site names a country and no city, except in the time zone of its clock', () => {
+  const timeZone = 'Australia/Sydney';
+  const [, city] = timeZone.split('/');
+  const own = pages.filter(({ route }) => !isPost(route)).map(({ route, html }) => [route, withoutPosts(html)]);
+  const writtenByHand = ['index.html', 'index.md', 'llms.txt'].map((name) => [name, servedFile(name)]);
+  for (const [name, words] of [...own, ...writtenByHand]) assert.ok(!words.replaceAll(timeZone, '').includes(city), name);
+});
+
+test('every page is part of the same site and credits the same person', () => {
+  for (const { route, html } of pages) {
+    for (const [id, type] of [['website', 'WebSite'], ['person', 'Person']]) {
+      const named = everyThingIn(dataOf(html)).filter((thing) => thing['@id'] === `${site.url}/#${id}` && thing['@type']);
+      assert.ok(named.length > 0, `${route} names no ${id}`);
+      for (const thing of named) assert.deepEqual([thing['@type'], thing.name, thing.url], [type, site.name, `${site.url}/`]);
+    }
+  }
+});
+
+test('everything a page refers to is described on some page', () => {
+  const things = pages.flatMap(({ html }) => everyThingIn(dataOf(html))).filter((thing) => thing['@id']);
+  const described = new Set(things.filter((thing) => thing['@type']).map((thing) => thing['@id']));
+  const referredTo = things.filter((thing) => !thing['@type']).map((thing) => thing['@id']);
+  assert.ok(referredTo.length > 0);
+  for (const id of referredTo) assert.ok(described.has(id), id);
+});
+
+test('the video About describes is the one it plays', () => {
+  const html = pageAt('/about');
+  const id = one(html, / data-video="(.*?)"/g);
+  const { url, embedUrl } = dataOf(html)[0].video;
+  assert.ok(html.includes(`<a href="${url}" data-video="${id}"`));
+  assert.ok(embedUrl.endsWith(`/${id}`));
+});
+
+test('the page the games share tells of a game, its maker and the site as the other pages do', () => {
+  const html = servedFile('index.html');
+  const { name, url, author } = structuredDataIn(html);
+  assert.ok(games.some((game) => game.name === name && site.url + game.route === url));
+  const person = everyThingIn(dataOf(pageAt('/'))).find((thing) => thing['@type'] === 'Person');
+  for (const fact of ['@type', '@id', 'name', 'url']) assert.equal(author[fact], person[fact]);
+  const social = { site_name: site.name, image: site.url + site.socialImage, 'image:alt': site.socialImageAlt };
+  for (const [tag, content] of Object.entries(social)) assert.ok(html.includes(`<meta property="og:${tag}" content="${content}">`), tag);
+});
+
+test('only my own app names me as its author', () => {
+  const apps = dataOf(pageAt('/work'))[0].hasPart;
+  assert.deepEqual(apps.filter(({ author }) => author).map(({ name }) => name), ['Babe, Get This']);
+  assert.ok(apps.every(({ author, contributor }) => !author !== !contributor));
 });
 
 test('every section can be reached in two steps from home', () => {
@@ -174,8 +248,8 @@ test('each post is in its page, readable without JavaScript', () => {
   }
 });
 
-test('the sitemap lists every page, without .html', () => {
+test('the sitemap lists every page and game, without .html', () => {
   const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
   const listed = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
-  assert.deepEqual(listed.sort(), pages.map(({ route }) => site.url + route).sort());
+  assert.deepEqual(listed.sort(), [...pages, ...games].map(({ route }) => site.url + route).sort());
 });
