@@ -31,7 +31,6 @@ export const servicesPage: PageInfo = {
             name,
             description: about,
             provider: author,
-            areaServed: { '@type': 'Country', name: site.country },
           },
         })),
       },
