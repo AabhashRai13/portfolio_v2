@@ -15,6 +15,8 @@ import { handsOn } from './hands.mjs';
 
 const { posts } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
 const live = 'https://aabhashrai.com';
+/** What Safari's bars leave of an iPhone 14. */
+const iPhone = { width: 390, height: 664, mobile: true };
 const address = `${live}/blog/${posts[0].slug}`;
 
 /** What the stand-ins do in the test at hand. */
@@ -388,9 +390,9 @@ for (const width of [360, 390, 768]) {
 }
 
 test('the lines around the name stay whole on a narrow phone', async (t) => {
-  const page = await open(t, `${live}/`, { height: 664 });
+  const page = await open(t, `${live}/`, iPhone);
   const heightsAt = async (width) => {
-    await page.resize({ width, mobile: true });
+    await page.resize({ width });
     return page.run(`['.meta', '.role'].map((line) => document.querySelector(line).offsetHeight)`);
   };
   await page.until('document.fonts.status === "loaded"');
@@ -449,7 +451,7 @@ test('the words on every tile without a photo behind them can be read, in both t
 });
 
 test('the shut Games folder is a small see-through square with nothing in it but its games', async (t) => {
-  const page = await open(t, `${live}/`, { width: 390, height: 664 });
+  const page = await open(t, `${live}/`, iPhone);
   const { width, height, opacity, inside, games } = await page.run(`(() => {
     const pane = document.querySelector('.games .pane');
     return {
@@ -467,10 +469,10 @@ test('the shut Games folder is a small see-through square with nothing in it but
 });
 
 test('an iPhone shows the Games folder down to its name without scrolling', async (t) => {
-  const page = await open(t, `${live}/`, { width: 390, height: 664 });
+  const page = await open(t, `${live}/`, iPhone);
   await page.until('document.fonts.status === "loaded"');
   const end = await page.run(`document.querySelector('.games .name').getBoundingClientRect().bottom`);
-  assert.ok(end <= 664, `its name ends at ${end} px`);
+  assert.ok(end <= iPhone.height, `its name ends at ${end} px`);
 });
 
 const gamesFolder = `document.querySelector('.tiles details')`;
@@ -521,7 +523,7 @@ async function contrastOf(page, element) {
   return least;
 }
 
-for (const [where, size] of [['on a phone', { width: 390, height: 664 }], ['in the drawn phone', { width: 1440, height: 900 }]]) {
+for (const [where, size] of [['on a phone', iPhone], ['in the drawn phone', { width: 1440, height: 900 }]]) {
   for (const theme of ['light', 'dark']) {
     test(`the words in the open Games folder can be read ${where}, in the ${theme} theme`, async (t) => {
       const page = await openGames(t, size, theme);

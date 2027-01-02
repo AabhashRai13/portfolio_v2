@@ -44,10 +44,8 @@ async function measureParts() {
 }
 
 async function partsInChrome(t, route, size) {
-  const page = await chrome.openPage(size);
+  const page = await chrome.openPage({ ...size, mobile: true });
   t.after(page.close);
-  // A phone lays its scrollbar over the page, and a desktop can take the width from it.
-  await page.resize({ ...size, mobile: true });
   await page.open(live + route);
   return page.run(`(${measureParts})()`);
 }
