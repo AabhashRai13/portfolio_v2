@@ -34,7 +34,7 @@ const graph = { '@context': 'https://schema.org', '@graph': data };
 ---
 
 <!doctype html>
-<html lang="en-AU" data-screen={screen}>
+<html lang={site.language} data-screen={screen}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -44,7 +44,7 @@ const graph = { '@context': 'https://schema.org', '@graph': data };
     <meta name="robots" content="max-image-preview:large" />
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={site.name} />
-    <meta property="og:locale" content="en_AU" />
+    <meta property="og:locale" content={site.language.replace('-', '_')} />
     <meta property="og:url" content={address} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />

@@ -14,7 +14,7 @@ export const homePage: PageInfo = {
       ...website,
       alternateName: new URL(site.url).hostname,
       description: site.description,
-      inLanguage: 'en-AU',
+      inLanguage: site.language,
       publisher: { '@id': person['@id'] },
     },
     {

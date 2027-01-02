@@ -23,7 +23,7 @@ export const blogPage: PageInfo = {
     {
       ...blog,
       description,
-      inLanguage: 'en',
+      inLanguage: site.language,
       author,
       blogPost: posts.map((post) => ({ '@type': 'BlogPosting', headline: post.title, url: addressOf(routeOf(post)), datePublished: post.publishedAt })),
     },
@@ -53,7 +53,7 @@ export function postPage(post: Post): PageInfo {
         datePublished: post.publishedAt,
         dateModified: post.modifiedAt,
         keywords: post.tags,
-        inLanguage: 'en',
+        inLanguage: site.language,
         author,
         publisher: author,
       },
