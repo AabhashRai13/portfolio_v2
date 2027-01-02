@@ -13,6 +13,7 @@
     "test": "node --test test/*.test.mjs",
     "test:pages": "node --test test/pages.mjs",
     "test:browser": "node --test test/browser.mjs test/story.mjs",
+    "test:safari": "node --test test/safari.mjs",
     "test:phone": "node --test test/phone.mjs",
     "test:odd-posts": "node test/odd_posts.mjs && npm run build && npm run test:pages && npm run test:browser"
   },
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "playwright-core": "1.66.1",
     "simple-icons": "16.42.0",
     "typescript": "6.0.3"
   }

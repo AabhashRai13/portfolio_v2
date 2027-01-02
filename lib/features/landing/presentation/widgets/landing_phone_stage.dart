@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:my_portfolio/features/contact/presentation/controllers/contact_controller.dart';
 import 'package:my_portfolio/features/contact/presentation/views/phone_contact_form.dart';
 import 'package:my_portfolio/features/landing/domain/models/home_tile.dart';
@@ -30,6 +31,9 @@ class LandingPhoneStage extends StatefulWidget {
 class _LandingPhoneStageState extends State<LandingPhoneStage> {
   late final _screen = LandingPhoneScreenViewModel(motion: widget.motion);
 
+  /// The next key goes on from the tile that the form came from.
+  bool _contactClosedByKey = false;
+
   @override
   void dispose() {
     _screen.dispose();
@@ -47,6 +51,28 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
     }
   }
 
+  void _closeContact() {
+    _contactClosedByKey =
+        HardwareKeyboard.instance.logicalKeysPressed.isNotEmpty;
+    _screen.closeContact();
+  }
+
+  Widget _layOut(Widget? arriving, List<Widget> leaving) => Stack(
+    alignment: Alignment.center,
+    children: [
+      for (final child in leaving) _place(child, isLeaving: true),
+      if (arriving != null) _place(arriving, isLeaving: false),
+    ],
+  );
+
+  /// What leaves is only a picture. Still there for the keyboard and for screen
+  /// readers, it would take the focus from what arrives.
+  Widget _place(Widget child, {required bool isLeaving}) => ExcludeFocus(
+    key: child.key,
+    excluding: isLeaving,
+    child: ExcludeSemantics(excluding: isLeaving, child: child),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -60,11 +86,16 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
               : const Duration(milliseconds: 260),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
+          // Flutter's own brings back a screen that is still leaving, and one
+          // that comes back that way does not take the focus again.
+          transitionBuilder: (child, fading) =>
+              FadeTransition(opacity: fading, child: child),
+          layoutBuilder: _layOut,
           child: _screen.contactOpen
               ? PhoneContactForm(
                   key: const ValueKey<String>('phone-contact-form'),
                   newController: widget.newContact,
-                  onClose: _screen.closeContact,
+                  onClose: _closeContact,
                 )
               : LandingHomeScreen(
                   key: const ValueKey<String>('phone-home-screen'),
@@ -72,6 +103,7 @@ class _LandingPhoneStageState extends State<LandingPhoneStage> {
                   onOpen: _open,
                   onCloseGames: _screen.closeGames,
                   onFollowByKey: widget.onFollowByKey,
+                  focusesContact: _contactClosedByKey,
                 ),
         ),
       ),

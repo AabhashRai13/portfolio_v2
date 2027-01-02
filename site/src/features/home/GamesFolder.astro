@@ -1,0 +1,228 @@
+---
+import GameIcon from './GameIcon.astro';
+import { games } from './games';
+---
+
+<details class="games">
+  <summary aria-label="Open Games">
+    <span class="pane" aria-hidden="true">{games.map(({ id }) => <GameIcon game={id} />)}</span>
+    <span class="name" aria-hidden="true">Games</span>
+  </summary>
+  <div class="folder">
+    <p>Games</p>
+    <ul>
+      {
+        games.map(({ id, name, route }) => (
+          <li>
+            <a href={route}>
+              <GameIcon game={id} />
+              {name}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</details>
+
+<script>
+  const games = document.querySelector<HTMLDetailsElement>('.tiles .games')!;
+  const handle = games.querySelector('summary')!;
+  const pages = document.querySelectorAll<HTMLElement>('.tiles .home > a');
+
+  games.addEventListener('toggle', () => {
+    handle.ariaLabel = games.open ? 'Close Games' : 'Open Games';
+    for (const page of pages) page.inert = games.open;
+  });
+
+  addEventListener('keydown', ({ key }) => {
+    if (key !== 'Escape' || !games.open) return;
+    if (games.contains(document.activeElement)) handle.focus();
+    games.open = false;
+  });
+</script>
+
+<style>
+  /* Glass, as on an iPhone, and for a dark screen: the phone's own is black in both themes. */
+  .games {
+    --icon: calc(60 * var(--u));
+    --gap: calc(6 * var(--u));
+    --name: calc(1.2 * 11 * var(--word));
+    --ink: var(--home-media-foreground);
+    --glass: color-mix(in srgb, var(--home-media-foreground) 18%, transparent);
+    --edge: color-mix(in srgb, var(--home-media-foreground) 20%, transparent);
+    --veil: color-mix(in srgb, var(--home-shadow-color) 52%, transparent);
+
+    grid-column: 1 / -1;
+    height: calc(var(--icon) + var(--gap) + var(--name));
+  }
+
+  /* The tiles are lighter in this theme, and the folder's white words lie over them. */
+  :global([data-theme='dark']) .games {
+    --veil: color-mix(in srgb, var(--home-shadow-color) 65%, transparent);
+  }
+
+  @media (width < 1000px) {
+    :global(:root:not([data-theme='dark'])) .games {
+      --ink: var(--home-text-strong);
+      --glass: color-mix(in srgb, var(--home-media-foreground) 30%, transparent);
+      --edge: color-mix(in srgb, var(--home-media-foreground) 45%, transparent);
+      --veil: color-mix(in srgb, var(--home-section-background) 50%, transparent);
+    }
+  }
+
+  summary {
+    display: grid;
+    justify-items: center;
+    gap: var(--gap);
+    width: var(--icon);
+    color: var(--ink);
+    font: 500 calc(11 * var(--word)) / 1.2 Poppins, system-ui, sans-serif;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .pane {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-content: start;
+    gap: calc(0.06 * var(--icon));
+    width: var(--icon);
+    height: var(--icon);
+    padding: calc(0.12 * var(--icon));
+    border-radius: 23%;
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    transition: scale 0.2s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .pane :global(img) {
+    width: 100%;
+    border-radius: 23%;
+  }
+
+  summary:is(:hover, :focus-visible) .pane {
+    scale: 1.06;
+  }
+
+  summary:active .pane {
+    scale: 0.93;
+  }
+
+  /* The handle of the open folder is what lies beside the games: a tap there shuts it. */
+  .games[open] summary {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: auto;
+    border-radius: calc(18 * var(--u));
+    background: var(--veil);
+    backdrop-filter: blur(calc(16 * var(--u)));
+    cursor: default;
+    animation: appear 0.28s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  /* Safari before 18 knows the blur by its old name only. In the rule above the build would take it out. */
+  @supports not (backdrop-filter: none) {
+    .games[open] summary {
+      -webkit-backdrop-filter: blur(16px);
+    }
+  }
+
+  .games[open] summary > * {
+    visibility: hidden;
+  }
+
+  .folder {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: calc(12 * var(--u));
+    color: var(--ink);
+    /* Only the games take a tap. One beside them reaches the handle below. */
+    pointer-events: none;
+    /* The middle of the shut folder. */
+    transform-origin: calc(var(--icon) / 2) calc(100% - var(--name) - var(--gap) - var(--icon) / 2);
+    animation: grow 0.28s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .folder p {
+    margin: 0;
+    font: 700 calc(24 * var(--word)) / 1.2 Poppins, system-ui, sans-serif;
+  }
+
+  .folder ul {
+    display: grid;
+    grid-template-columns: repeat(3, calc(52 * var(--u)));
+    gap: calc(14 * var(--u)) calc(16 * var(--u));
+    margin: 0;
+    padding: calc(20 * var(--u));
+    border-radius: calc(32 * var(--u));
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    list-style: none;
+    pointer-events: auto;
+  }
+
+  .folder a {
+    display: grid;
+    gap: var(--gap);
+    justify-items: center;
+    color: inherit;
+    font: 500 calc(11 * var(--word)) / 1.2 Poppins, system-ui, sans-serif;
+    text-decoration: none;
+    transition: scale 0.2s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .folder a:active {
+    scale: 0.92;
+  }
+
+  .folder a :global(img) {
+    width: calc(52 * var(--u));
+    height: calc(52 * var(--u));
+    border-radius: 23%;
+  }
+
+  @keyframes appear {
+    from { opacity: 0; }
+  }
+
+  @keyframes grow {
+    from {
+      opacity: 0;
+      scale: 0.3;
+    }
+  }
+
+  /* On the drawn phone. */
+  @media (width >= 1000px) {
+    .games {
+      --icon: calc(54 * var(--u));
+    }
+
+    .games[open] summary {
+      inset: calc(-6 * var(--u));
+      border-radius: calc(24 * var(--u));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pane,
+    .folder a {
+      transition: none;
+    }
+
+    .folder,
+    .games[open] summary {
+      animation: none;
+    }
+  }
+</style>

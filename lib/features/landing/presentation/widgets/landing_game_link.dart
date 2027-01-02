@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
+import 'package:my_portfolio/core/resources/styles/site_text.dart';
 import 'package:my_portfolio/core/services/tap_feedback.dart';
 import 'package:my_portfolio/features/landing/domain/models/phone_game.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_game_icon.dart';
@@ -100,25 +101,20 @@ class _LandingGameLinkState extends State<LandingGameLink> {
                     width: LandingGameLink.iconSize,
                     height: LandingGameLink.iconSize,
                     foregroundDecoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _showsFocus ? words : Colors.transparent,
                         width: 2,
                       ),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(12),
                       child: LandingGameIcon(game: widget.game),
                     ),
                   ),
                   Text(
                     widget.game.label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      height: 1.2,
-                      color: words,
-                    ),
+                    style: SiteText.iconName(words),
                   ),
                 ],
               ),

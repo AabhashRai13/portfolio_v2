@@ -24,8 +24,10 @@ interface Store {
   address: string;
 }
 
-export interface OwnApp extends App {
+export interface FeaturedApp extends App {
   id: string;
+  /** The author of an app owns it. One made for somebody else has a contributor. */
+  role: 'author' | 'contributor';
   madeWith: string[];
   systems: string[];
   stores: Store[];
@@ -42,11 +44,12 @@ export interface TeamApp extends App {
 const googlePlay = (id: string) => `https://play.google.com/store/apps/details?id=${id}`;
 
 /** Built end to end by me, strongest first. */
-export const ownApps: OwnApp[] = [
+export const featuredApps: FeaturedApp[] = [
   {
     id: 'babe-get-this',
     name: 'Babe, Get This',
     about: 'Shared shopping list for couples.',
+    role: 'author',
     madeWith: ['Kotlin', 'Jetpack Compose', 'Room', 'Supabase'],
     systems: ['Android'],
     stores: [{ name: 'Google Play', address: googlePlay('com.babegetthis.android') }],
@@ -59,6 +62,7 @@ export const ownApps: OwnApp[] = [
     id: 'sadaqa',
     name: 'Sadaqa',
     about: 'Donation and ticketing app for a charity.',
+    role: 'contributor',
     madeWith: ['Flutter', 'BLoC', 'Stripe', 'Firebase'],
     systems: ['iOS', 'Android'],
     stores: [
@@ -74,6 +78,7 @@ export const ownApps: OwnApp[] = [
     id: 'idpoor',
     name: 'Public IDPoor',
     about: 'Government social-support app in Cambodia.',
+    role: 'contributor',
     madeWith: ['Flutter', 'BLoC'],
     systems: [],
     stores: [],

@@ -1,10 +1,19 @@
 import { author } from '../../shared/author';
 import type { PageInfo } from '../../shared/layout/page-info';
 import { addressOf, site } from '../../shared/site';
+import { website } from '../../shared/website';
 import { posts, routeOf, type Post } from './posts';
 
 const title = `Writing on Flutter, Android and software | ${site.name}`;
 const description = `Articles by ${site.name}, a senior mobile engineer, on Flutter architecture, mobile development and the craft of building software.`;
+
+const blog = {
+  '@type': 'Blog',
+  '@id': `${addressOf('/blog')}#blog`,
+  url: addressOf('/blog'),
+  name: `Writing by ${site.name}`,
+  isPartOf: website,
+};
 
 export const blogPage: PageInfo = {
   route: '/blog',
@@ -12,12 +21,9 @@ export const blogPage: PageInfo = {
   description,
   data: [
     {
-      '@type': 'Blog',
-      '@id': `${addressOf('/blog')}#blog`,
-      url: addressOf('/blog'),
-      name: `Writing by ${site.name}`,
+      ...blog,
       description,
-      inLanguage: 'en',
+      inLanguage: site.language,
       author,
       blogPost: posts.map((post) => ({ '@type': 'BlogPosting', headline: post.title, url: addressOf(routeOf(post)), datePublished: post.publishedAt })),
     },
@@ -39,6 +45,7 @@ export function postPage(post: Post): PageInfo {
         '@type': 'BlogPosting',
         '@id': `${address}#article`,
         mainEntityOfPage: address,
+        isPartOf: blog,
         url: address,
         headline: post.title,
         description: post.summary,
@@ -46,7 +53,7 @@ export function postPage(post: Post): PageInfo {
         datePublished: post.publishedAt,
         dateModified: post.modifiedAt,
         keywords: post.tags,
-        inLanguage: 'en',
+        inLanguage: site.language,
         author,
         publisher: author,
       },

@@ -13,6 +13,7 @@ class LandingHomeScreen extends StatefulWidget {
     required this.onOpen,
     required this.onCloseGames,
     required this.onFollowByKey,
+    required this.focusesContact,
     super.key,
   });
 
@@ -24,15 +25,16 @@ class LandingHomeScreen extends StatefulWidget {
 
   /// Opens a page for a key press.
   final ValueChanged<String> onFollowByKey;
+  final bool focusesContact;
 
   @override
   State<LandingHomeScreen> createState() => _LandingHomeScreenState();
 }
 
 /// Owns the focus that goes to the first game as the folder opens, and back to
-/// the Games tile when a key closes it.
+/// the shut one when a key closes it.
 class _LandingHomeScreenState extends State<LandingHomeScreen> {
-  static const double _blurBehindFolder = 9;
+  static const double _blurBehindFolder = 16;
 
   final _gamesFocus = FocusNode();
   final _firstGameFocus = FocusNode();
@@ -65,6 +67,7 @@ class _LandingHomeScreenState extends State<LandingHomeScreen> {
     onOpen: widget.onOpen,
     onFollowByKey: widget.onFollowByKey,
     gamesFocus: _gamesFocus,
+    focusesContact: widget.focusesContact,
   );
 
   Widget _behindFolder(Widget tiles, double opened) => ExcludeFocus(
@@ -82,16 +85,19 @@ class _LandingHomeScreenState extends State<LandingHomeScreen> {
   /// While it closes only its picture is left.
   Widget _folder(double opened) => ExcludeFocus(
     excluding: !widget.gamesOpen,
-    child: IgnorePointer(
-      ignoring: !widget.gamesOpen,
-      child: BlockSemantics(
-        blocking: widget.gamesOpen,
-        child: LandingGamesFolder(
-          opened: opened,
-          onClose: widget.onCloseGames,
-          onCloseByKey: _closeGamesByKey,
-          onFollowByKey: widget.onFollowByKey,
-          firstGameFocus: _firstGameFocus,
+    child: ExcludeSemantics(
+      excluding: !widget.gamesOpen,
+      child: IgnorePointer(
+        ignoring: !widget.gamesOpen,
+        child: BlockSemantics(
+          blocking: widget.gamesOpen,
+          child: LandingGamesFolder(
+            opened: opened,
+            onClose: widget.onCloseGames,
+            onCloseByKey: _closeGamesByKey,
+            onFollowByKey: widget.onFollowByKey,
+            firstGameFocus: _firstGameFocus,
+          ),
         ),
       ),
     ),

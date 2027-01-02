@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 
-import { ownApps, teamApps } from './apps';
+import { featuredApps, teamApps } from './apps';
 ---
 
 <div class="phone-frame">
@@ -9,7 +9,7 @@ import { ownApps, teamApps } from './apps';
     <div class="screen">
       <div class="home">
         {
-          [...ownApps.map(({ id, ...app }) => ({ ...app, address: `#${id}` })), ...teamApps].map(({ name, icon, address }) => (
+          [...featuredApps.map(({ id, ...app }) => ({ ...app, address: `#${id}` })), ...teamApps].map(({ name, icon, address }) => (
             <a href={address} tabindex="-1">
               <Image src={icon} alt="" width={64} height={64} densities={[1, 2, 3]} loading="eager" />
               <span>{name}</span>
@@ -18,7 +18,7 @@ import { ownApps, teamApps } from './apps';
         }
       </div>
       {
-        ownApps.map(({ id, icon, screen, colour }, index) => (
+        featuredApps.map(({ id, icon, screen, colour }, index) => (
           <div class="app" data-step={index + 1} data-app={id} style={`--colour:${colour}`}>
             <Image class="splash" src={icon} alt="" width={210} height={210} loading="eager" fetchpriority="low" />
             <Image class="shown" src={screen} alt="" widths={[320, 470, 760]} sizes="(width >= 800px) 330px, 240px" loading="eager" fetchpriority="low" />

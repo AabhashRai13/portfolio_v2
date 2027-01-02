@@ -28,6 +28,12 @@ echo "$asked" >> "$CALLS"
 [ -n "${FAILURES:-}" ] && [ "$(grep -cF "$FAILING" "$CALLS")" -gt "$FAILURES" ]
 ''';
 
+/// Runs a command without the limit. A Mac has no `timeout` of its own.
+const _timeoutStandIn = r'''
+#!/usr/bin/env bash
+"${@:2}"
+''';
+
 /// The steps of the deploy, run as GitHub runs them but with stand-ins for
 /// everything outside this repository.
 void main() {
@@ -38,6 +44,7 @@ void main() {
   late Map<String, String> environment;
   late ReleaseManifest manifest;
   final steps = _stepsOf('.github/workflows/deploy.yml');
+  const lookInSafari = "Look at the HTML pages in Safari's engine";
 
   setUp(() async {
     home = await Directory.systemTemp.createTemp('deploy_');
@@ -56,6 +63,7 @@ void main() {
       'PATH': pathWith({
         'gh': githubStandIn,
         'curl': _curlStandIn,
+        'timeout': _timeoutStandIn,
         for (final tool in [
           'dart',
           'flutter',
@@ -63,6 +71,7 @@ void main() {
           'lftp',
           'node',
           'npm',
+          'npx',
           'sudo',
         ])
           tool: _notingStandIn,
@@ -160,6 +169,7 @@ void main() {
 
     for (final (check, step) in [
       ('test:browser', 'Write the HTML pages'),
+      ('test:safari', lookInSafari),
       ('test:phone', 'Use the real phone on the home page'),
     ]) {
       test('a release that fails $check is neither stored nor sent', () {
@@ -177,12 +187,22 @@ void main() {
       });
     }
 
+    test("a deploy goes on without Safari's engine, and says so", () {
+      environment['FAILING'] = 'npx playwright-core install';
+      expect(runAll(), endOfDeploy);
+      expect(asked(), isNot(contains('npm run test:safari')));
+      expect(run(lookInSafari).stdout, contains('::warning::'));
+    });
+
     test('a rollback builds and tests nothing', () {
       goBack();
       expect(runAll(), endOfRollback);
       expect(
         asked(),
-        allOf(isNot(contains('flutter build')), isNot(contains('npm'))),
+        allOf([
+          for (final tool in ['flutter build', 'npm', 'npx'])
+            isNot(contains(tool)),
+        ]),
       );
     });
 
@@ -235,6 +255,7 @@ void main() {
   test('no step that waits for others can hold up later deploys for hours', () {
     for (final name in [
       'Write the HTML pages',
+      lookInSafari,
       'Use the real phone on the home page',
       'Upload',
       'Check the live site',

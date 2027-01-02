@@ -1,4 +1,8 @@
-<p class="label" data-clock>Sydney</p>
+---
+import { site } from '../../shared/site';
+---
+
+<p class="label" data-clock>{site.country}</p>
 <p class="label available">Open to freelance projects and full-time roles</p>
 
 <script>
@@ -10,6 +14,12 @@
 <style>
   .label[data-clock] {
     margin-top: 32px;
+  }
+
+  @media (width < 340px) {
+    .label[data-clock] {
+      letter-spacing: 0.13em;
+    }
   }
 
   .available::before {

@@ -16,7 +16,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       <span>{site.country}</span><span aria-hidden="true">·</span><a href={`mailto:${site.email}`}>{site.email}</a>
     </p>
     <h1>{name.map((word, index) => <Fragment><span class="word" style={`--turn:${index}`}>{word}</span>{' '}</Fragment>)}</h1>
-    <p class="role">{site.jobTitle} <span aria-hidden="true">·</span> Flutter &amp; Android</p>
+    <p class="role"><span>{site.jobTitle}</span> <span aria-hidden="true">·</span> <span>Flutter &amp; Android</span></p>
     <div class="phone">
       <div class="phone-frame"><div class="phone-case"><Tiles /></div></div>
     </div>
@@ -129,13 +129,15 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     text-wrap: balance;
   }
 
-  /* It takes the room a tall window has left. The Games tile below the four pages has 104 px of it. */
+  /* It takes the room a tall window has left. The Games folder below the four pages has 88 px of it. */
   .phone {
     order: 1;
     display: grid;
-    flex: 1 0 330px;
+    flex: 1 0 auto;
     width: min(560px, 100%);
-    max-height: min(125vw + 104px, 724px);
+    /* Safari would not pass it on to the tiles if it were the flex-basis. */
+    min-height: 312px;
+    max-height: min(125vw + 88px, 708px);
   }
 
   .phone > div,
@@ -173,9 +175,32 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     }
   }
 
+  @media (width < 390px) {
+    .meta {
+      letter-spacing: 0.12em;
+    }
+
+    .role {
+      letter-spacing: 0.05em;
+    }
+  }
+
+  /* Too narrow for two facts on a line: one stands below the other, without the dot. */
+  @media (width < 355px) {
+    .meta,
+    .role {
+      display: grid;
+    }
+
+    .meta [aria-hidden],
+    .role [aria-hidden] {
+      display: none;
+    }
+  }
+
   @media (width >= 500px) {
     .phone {
-      flex-basis: 464px;
+      min-height: 448px;
     }
   }
 
@@ -213,6 +238,7 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       flex: none;
       width: calc(300 * var(--u));
       height: calc(550 * var(--u));
+      min-height: 0;
       max-height: none;
       margin: calc(68 * var(--u)) 0 calc(84 * var(--u));
     }
@@ -254,6 +280,8 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       inset: 0;
       display: block;
       overflow: hidden;
+      /* Or a second phone would stand behind the drawing until that one goes. */
+      visibility: hidden;
       /* It covers the first screen so that nothing cuts off a flung phone. Only
          the phone in it takes pointers; see landing_phone.dart. */
       pointer-events: none;
@@ -269,6 +297,10 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     .phone-ready .phone {
       visibility: hidden;
       opacity: 0;
+    }
+
+    .phone-ready .box {
+      visibility: visible;
     }
 
     @keyframes arrive {
