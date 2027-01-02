@@ -425,6 +425,23 @@ test('the lines around the name stay whole on a narrow phone', async (t) => {
   for (const width of [390, 375, 360]) assert.deepEqual(await heightsAt(width), whole, `a line breaks at ${width} px`);
 });
 
+test('on the narrowest phones each fact around the name has a line of its own, and no dot is left over', async (t) => {
+  const page = await open(t, `${live}/`, iPhone);
+  await page.until('document.fonts.status === "loaded"');
+  for (const width of [354, 320]) {
+    await page.resize({ width });
+    const { facts, rows } = await page.run(`(() => {
+      const facts = [...document.querySelectorAll('.meta > *, .role > *')].filter((part) => part.checkVisibility());
+      const words = document.createRange();
+      const rows = facts.flatMap((fact) => (words.selectNodeContents(fact), [...words.getClientRects()].map(({ top }) => top)));
+      return { facts: facts.map((fact) => fact.textContent), rows };
+    })()`);
+    assert.equal(facts.length, 4, `${width} px shows ${facts.join(' | ')}`);
+    assert.ok(!facts.includes('·'));
+    assert.ok(rows.length === 4 && new Set(rows).size === 4, `the lines start at ${rows.join(', ')} at ${width} px`);
+  }
+});
+
 test('without Flutter the drawing stays, and its tiles are links', async (t) => {
   const page = await open(t, `${live}/`);
   assert.ok(requests.some(({ url }) => url.endsWith('/flutter_bootstrap.js')));
