@@ -328,9 +328,12 @@ test('the clock on About names the country and keeps time', async (t) => {
   await page.until(`${clock} !== ${JSON.stringify(first)}`);
 });
 
-for (const width of [320, 332]) {
+for (const width of [320, 340]) {
   test(`the clock on About stays on one line at ${width} px, also at the longest time`, async (t) => {
-    const page = await open(t, `${live}/about`, { width });
+    const page = await open(t, `${live}/about`);
+    await page.resize({ width, mobile: true });
+    // What a scrollbar takes from a desktop window that is zoomed in to this width.
+    await page.run(`document.body.style.marginRight = '4px'`);
     await page.until(`document.fonts.status === 'loaded' && document.querySelector('[data-clock]').textContent.includes('·')`);
     const [country, longestTime] = await page.run(`(() => {
       const clock = document.querySelector('[data-clock]');
