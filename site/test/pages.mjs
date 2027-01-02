@@ -33,10 +33,11 @@ const article = /<article class="card prose">[\s\S]*?<\/article>/;
 const picturesWithoutSize = Object.values(pictures).filter(({ width }) => !width).map(({ src }) => src);
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
 
-const dataOf = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g))['@graph'];
+const structuredDataIn = (html) => JSON.parse(one(html, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g));
+const dataOf = (html) => structuredDataIn(html)['@graph'];
 const everyThingIn = (data) =>
   data && typeof data === 'object' ? [data, ...Object.values(data).flatMap(everyThingIn)] : [];
-const guideNamed = (name) => fs.readFileSync(path.join(served, name), 'utf8');
+const servedFile = (name) => fs.readFileSync(path.join(served, name), 'utf8');
 const pageAt = (route) => pages.find((page) => page.route === route).html;
 
 test('there is a page for every section and post', () => {
@@ -137,14 +138,14 @@ test('the fonts at the top of a page are asked for before its styles are read', 
 });
 
 test('the guides for crawlers know every page that is not a post', () => {
-  const guides = ['llms.txt', 'index.md'].map(guideNamed);
+  const guides = ['llms.txt', 'index.md'].map(servedFile);
   for (const { route } of pages.filter(({ route }) => route !== '/' && !isPost(route))) {
     for (const guide of guides) assert.ok(guide.includes(`(${site.url}${route})`), route);
   }
 });
 
 test('the Markdown profile describes the services and apps as the pages do', () => {
-  const profile = guideNamed('index.md');
+  const profile = servedFile('index.md');
   assert.ok(profile.includes(`Based in ${site.country}.`));
   const services = dataOf(pageAt('/services'))[0].mainEntity.itemListElement.map(({ itemOffered }) => itemOffered);
   const apps = dataOf(pageAt('/work'))[0].hasPart;
@@ -179,6 +180,17 @@ test('the video About describes is the one it plays', () => {
   const { url, embedUrl } = dataOf(html)[0].video;
   assert.ok(html.includes(`<a href="${url}" data-video="${id}"`));
   assert.ok(embedUrl.endsWith(`/${id}`));
+});
+
+
+test('the page the games share tells of a game, its maker and the site as the other pages do', () => {
+  const html = servedFile('index.html');
+  const { name, url, author } = structuredDataIn(html);
+  assert.ok(games.some((game) => game.name === name && site.url + game.route === url));
+  const person = everyThingIn(dataOf(pageAt('/'))).find((thing) => thing['@type'] === 'Person');
+  for (const fact of ['@type', '@id', 'name', 'url']) assert.equal(author[fact], person[fact]);
+  const social = { site_name: site.name, image: site.url + site.socialImage, 'image:alt': site.socialImageAlt };
+  for (const [tag, content] of Object.entries(social)) assert.ok(html.includes(`<meta property="og:${tag}" content="${content}">`), tag);
 });
 
 
