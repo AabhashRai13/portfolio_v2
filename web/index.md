@@ -55,14 +55,14 @@ They belong to the organisations they were made for.
 
 ### Sadaqa
 
-Donation and ticketing app for a charity. I am its founding mobile engineer.
+Donation and ticketing app for a charity.
 
 - **Made with:** Flutter, BLoC, Stripe, Firebase
 - [App Store](https://apps.apple.com/us/app/sadaqa/id6474403245) and [Google Play](https://play.google.com/store/apps/details?id=org.sadaqa.sadaqa)
 
 ### Public IDPoor
 
-Government social-support app in Cambodia. I was its mobile developer.
+Government social-support app in Cambodia.
 
 - **Made with:** Flutter, BLoC
 
