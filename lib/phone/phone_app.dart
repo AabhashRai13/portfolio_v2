@@ -7,6 +7,7 @@ import 'package:my_portfolio/features/contact/presentation/controllers/contact_c
 import 'package:my_portfolio/features/landing/presentation/controllers/landing_phone_motion_controller.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone.dart';
 import 'package:my_portfolio/features/landing/presentation/widgets/landing_phone_stage.dart';
+import 'package:my_portfolio/features/landing/presentation/widgets/landing_widget_grid.dart';
 import 'package:my_portfolio/phone/page_services.dart';
 import 'package:my_portfolio/phone/phone_host.dart';
 
@@ -32,7 +33,7 @@ class _PhoneAppState extends State<PhoneApp> with TickerProviderStateMixin {
     super.initState();
     _motion.addListener(_reportPose);
     _host.setting.addListener(_syncMotion);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _host.showDrawn());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeOver());
   }
 
   @override
@@ -49,6 +50,16 @@ class _PhoneAppState extends State<PhoneApp> with TickerProviderStateMixin {
     _host.setting.removeListener(_syncMotion);
     _motion.dispose();
     super.dispose();
+  }
+
+  /// The drawing of the page has its pictures already, so it stays until the
+  /// phone has them too. One that is lost counts as there.
+  Future<void> _takeOver() async {
+    await Future.wait([
+      for (final picture in LandingWidgetGrid.pictures)
+        precacheImage(picture, context),
+    ]);
+    if (mounted) _host.showDrawn();
   }
 
   void _syncMotion() => _motion.sync(

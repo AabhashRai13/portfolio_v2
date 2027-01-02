@@ -5,8 +5,7 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart'
     show SemanticsAction, SemanticsActionEvent;
-import 'package:flutter/services.dart'
-    show LogicalKeyboardKey, MethodCall, SystemChannels;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_portfolio/core/resources/styles/home_palette.dart';
 import 'package:my_portfolio/features/contact/domain/models/contact_message.dart';
@@ -51,6 +50,14 @@ class FakeHost implements PhoneHost {
 
   @override
   void showDrawn() => isDrawn = true;
+}
+
+/// Loses every picture on its way.
+class BundleWithoutPictures extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => key.startsWith('assets/images/')
+      ? Future.error(FlutterError('$key is lost'))
+      : rootBundle.load(key);
 }
 
 PhoneSetting _setting({
@@ -117,13 +124,62 @@ Color glassColor(WidgetTester tester, Finder around) {
 
 void main() {
   testWidgets('the phone stands where the page puts it', (tester) async {
-    final host = await showPhone(tester, scale: 0.8);
-    expect(host.isDrawn, isTrue);
+    await showPhone(tester, scale: 0.8);
     final box = find.byType(FittedBox).first;
     expect(
       tester.getRect(box),
       const Offset(570, 160) & (LandingPhone.size * 0.8),
     );
+  });
+
+  group('the drawing of the page', () {
+    Iterable<ImageProvider> picturesOnTheScreen(WidgetTester tester) => tester
+        .widgetList<Image>(find.byType(Image))
+        .map((picture) => picture.image);
+
+    /// They take real time.
+    Future<void> waitForPictures(WidgetTester tester) async {
+      final context = tester.element(find.byType(LandingPhone));
+      await tester.runAsync(
+        () => Future.wait([
+          for (final picture in picturesOnTheScreen(tester))
+            precacheImage(picture, context, onError: (_, _) {}),
+        ]),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('stays until the pictures of the phone are there', (
+      tester,
+    ) async {
+      final host = await showPhone(tester);
+      expect(host.isDrawn, isFalse);
+      await waitForPictures(tester);
+      expect(host.isDrawn, isTrue);
+    });
+
+    testWidgets('waits for every picture that the screen shows', (
+      tester,
+    ) async {
+      await showPhone(tester);
+      expect(
+        LandingWidgetGrid.pictures,
+        unorderedEquals(picturesOnTheScreen(tester)),
+      );
+    });
+
+    testWidgets('goes even if a picture is lost', (tester) async {
+      final host = FakeHost();
+      await tester.pumpWidget(
+        DefaultAssetBundle(
+          bundle: BundleWithoutPictures(),
+          child: PhoneApp(host: host),
+        ),
+      );
+      await waitForPictures(tester);
+      expect(host.isDrawn, isTrue);
+      tester.takeException();
+    });
   });
 
   testWidgets('the phone changes theme with the page', (tester) async {

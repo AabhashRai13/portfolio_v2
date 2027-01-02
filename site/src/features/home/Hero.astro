@@ -280,6 +280,8 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
       inset: 0;
       display: block;
       overflow: hidden;
+      /* Or a second phone would stand behind the drawing until that one goes. */
+      visibility: hidden;
       /* It covers the first screen so that nothing cuts off a flung phone. Only
          the phone in it takes pointers; see landing_phone.dart. */
       pointer-events: none;
@@ -295,6 +297,10 @@ const tagline = 'I help founders & tech teams build mobile apps'.split(' ');
     .phone-ready .phone {
       visibility: hidden;
       opacity: 0;
+    }
+
+    .phone-ready .box {
+      visibility: visible;
     }
 
     @keyframes arrive {

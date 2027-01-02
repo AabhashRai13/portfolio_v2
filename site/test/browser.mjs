@@ -394,6 +394,16 @@ test('the phone takes the place of its drawing, and hears of the theme and of sc
   await page.until('!told.setting.isInView');
 });
 
+test('the phone stays out of sight until it takes the place of its drawing', async (t) => {
+  services.flutter = flutterScript.replace('initialData.showDrawn();', '');
+  const isPhoneShown = `document.querySelector('.box').checkVisibility({ visibilityProperty: true })`;
+  const page = await open(t, `${live}/`);
+  await page.until('told.page');
+  assert.equal(await page.run(isPhoneShown), false);
+  await page.run('told.page.showDrawn()');
+  await page.until(`${isPhoneShown} && !${isDrawingShown}`);
+});
+
 test('a narrow window has no phone, and a wide one gets it back', async (t) => {
   services.flutter = flutterScript;
   const page = await open(t, `${live}/`, { width: 390, height: 844 });
