@@ -82,16 +82,19 @@ class _LandingHomeScreenState extends State<LandingHomeScreen> {
   /// While it closes only its picture is left.
   Widget _folder(double opened) => ExcludeFocus(
     excluding: !widget.gamesOpen,
-    child: IgnorePointer(
-      ignoring: !widget.gamesOpen,
-      child: BlockSemantics(
-        blocking: widget.gamesOpen,
-        child: LandingGamesFolder(
-          opened: opened,
-          onClose: widget.onCloseGames,
-          onCloseByKey: _closeGamesByKey,
-          onFollowByKey: widget.onFollowByKey,
-          firstGameFocus: _firstGameFocus,
+    child: ExcludeSemantics(
+      excluding: !widget.gamesOpen,
+      child: IgnorePointer(
+        ignoring: !widget.gamesOpen,
+        child: BlockSemantics(
+          blocking: widget.gamesOpen,
+          child: LandingGamesFolder(
+            opened: opened,
+            onClose: widget.onCloseGames,
+            onCloseByKey: _closeGamesByKey,
+            onFollowByKey: widget.onFollowByKey,
+            firstGameFocus: _firstGameFocus,
+          ),
         ),
       ),
     ),

@@ -232,6 +232,12 @@ async function openGamesByKey(reducedMotion = false) {
   return page;
 }
 
+test('a screen reader finds Bunk beside the button that closes its folder, not in it', async () => {
+  const page = await openGamesByKey();
+  assert.ok(await page.run(isGamesFolderOpen));
+  assert.equal(await page.run(`document.querySelectorAll('.box [role=button] a').length`), 0);
+});
+
 for (const reducedMotion of [false, true]) {
   test(`Escape gives Games the focus back${reducedMotion ? ', without the animation too' : ''}, and Enter opens the folder again`, async () => {
     const page = await openGamesByKey(reducedMotion);

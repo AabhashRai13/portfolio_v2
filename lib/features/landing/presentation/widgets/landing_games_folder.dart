@@ -51,6 +51,9 @@ class LandingGamesFolder extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Semantics(
+            // Or the games would lie inside this button, where a screen reader
+            // may not look for them.
+            container: true,
             button: true,
             label: 'Close Games',
             child: GestureDetector(

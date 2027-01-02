@@ -441,6 +441,14 @@ void main() {
       return host;
     }
 
+    /// The folder is on its way out and still to be seen.
+    Future<void> closeHalfway(WidgetTester tester) async {
+      await tester.tapAt(besideTheGames(tester));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Bunk'), findsOne);
+    }
+
     testWidgets('the shut folder opens on a tap and holds the phone still', (
       tester,
     ) async {
@@ -612,12 +620,26 @@ void main() {
       expect(isShutFolderInFocus(), isTrue);
     });
 
+    testWidgets('a screen reader finds Bunk beside the button that closes the '
+        'folder, not in it', (tester) async {
+      await openGames(tester);
+      final close = find.semantics.byLabel('Close Games').evaluate().single;
+      expect(bunk(), findsOne);
+      expect(close.hasChildren, isFalse);
+    });
+
+    testWidgets('a closing folder is no longer read out', (tester) async {
+      await openGames(tester);
+      await closeHalfway(tester);
+      for (final label in ['Close Games', 'Open Bunk']) {
+        expect(find.semantics.byLabel(label), findsNothing);
+      }
+      expect(find.semantics.byLabel('Open Work'), findsOne);
+    });
+
     testWidgets('a closing folder starts no game', (tester) async {
       final host = await openGames(tester);
-      await tester.tapAt(besideTheGames(tester));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Bunk'), findsOne);
+      await closeHalfway(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await settleFolder(tester);
       expect(host.opened, isEmpty);
