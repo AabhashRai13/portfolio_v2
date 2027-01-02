@@ -50,7 +50,11 @@ AddDefaultCharset UTF-8
   <FilesMatch "^index\.(html|md)$">
     Header append Vary Accept
   </FilesMatch>
+  # No quotes inside these values: the live server sends the backslashes too.
   <FilesMatch "^index\.html$">
-    Header set Link "</llms.txt>; rel=\"describedby\"; type=\"text/plain\""
+    Header set Link "</llms.txt>; rel=describedby"
+  </FilesMatch>
+  <FilesMatch "^index\.md$">
+    Header set Link "<https://aabhashrai.com/>; rel=canonical"
   </FilesMatch>
 </IfModule>
