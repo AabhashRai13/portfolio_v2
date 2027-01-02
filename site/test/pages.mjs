@@ -9,6 +9,8 @@ import { test } from 'node:test';
 
 import { marked } from 'marked';
 
+import { games } from '../src/features/home/games.ts';
+
 const root = new URL('../dist/', import.meta.url).pathname;
 const site = JSON.parse(fs.readFileSync(new URL('../../shared/site.json', import.meta.url), 'utf8'));
 const { posts, pictures } = JSON.parse(fs.readFileSync(new URL('../snapshot.json', import.meta.url), 'utf8'));
@@ -207,7 +209,5 @@ test('each post is in its page, readable without JavaScript', () => {
 test('the sitemap lists every page and game, without .html', () => {
   const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
   const listed = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, address]) => address);
-  const games = listed.filter((address) => appRoutes.some((pattern) => pattern.test(new URL(address).pathname.slice(1))));
-  assert.ok(games.length > 0);
-  assert.deepEqual(listed.sort(), [...pages.map(({ route }) => site.url + route), ...games].sort());
+  assert.deepEqual(listed.sort(), [...pages, ...games].map(({ route }) => site.url + route).sort());
 });
