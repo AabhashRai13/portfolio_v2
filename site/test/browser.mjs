@@ -328,6 +328,20 @@ test('the clock on About names the country and keeps time', async (t) => {
   await page.until(`${clock} !== ${JSON.stringify(first)}`);
 });
 
+for (const width of [320, 332]) {
+  test(`the clock on About stays on one line at ${width} px, also at the longest time`, async (t) => {
+    const page = await open(t, `${live}/about`, { width });
+    await page.until(`document.fonts.status === 'loaded' && document.querySelector('[data-clock]').textContent.includes('·')`);
+    const [country, longestTime] = await page.run(`(() => {
+      const clock = document.querySelector('[data-clock]');
+      const heightWith = (words) => ((clock.textContent = words), clock.offsetHeight);
+      const now = clock.textContent;
+      return [heightWith(now.split(' · ')[0]), heightWith(now.replace(/\\d+:/, '12:'))];
+    })()`);
+    assert.equal(longestTime, country);
+  });
+}
+
 test('a rolling link keeps its words for whoever listens to it', async (t) => {
   const page = await open(t, `${live}/about`);
   assert.equal(await page.run(`document.querySelector('.call').getAttribute('aria-label')`), "Tell me what you're building");

@@ -16,6 +16,12 @@ import { site } from '../../shared/site';
     margin-top: 32px;
   }
 
+  @media (width < 332px) {
+    .label[data-clock] {
+      letter-spacing: 0.14em;
+    }
+  }
+
   .available::before {
     content: '';
     display: inline-block;
